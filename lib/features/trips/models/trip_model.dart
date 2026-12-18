@@ -344,3 +344,154 @@ class DriverComplianceProfile {
     );
   }
 }
+
+class ManifestPassengerItem {
+  final String reservationId;
+  final int seatNo;
+  final String passengerName;
+  final String bookingCode;
+  final String channel;
+  final String status;
+  final DateTime? lockedUntil;
+
+  const ManifestPassengerItem({
+    required this.reservationId,
+    required this.seatNo,
+    required this.passengerName,
+    required this.bookingCode,
+    required this.channel,
+    required this.status,
+    this.lockedUntil,
+  });
+
+  String get channelLabel {
+    switch (channel) {
+      case 'USSD':
+        return '*842# USSD';
+      case 'WalkIn':
+        return 'Walk-in Cash';
+      case 'Web':
+        return 'Web Mobile Money';
+      case 'Mobile':
+      default:
+        return 'Mobile Money';
+    }
+  }
+
+  factory ManifestPassengerItem.fromJson(Map<String, dynamic> json) {
+    final lockedStr = json['lockedUntil'] as String?;
+    return ManifestPassengerItem(
+      reservationId: (json['reservationId'] as String?) ?? '',
+      seatNo: (json['seatNo'] as num?)?.toInt() ?? 1,
+      passengerName: (json['passengerName'] as String?) ?? 'Passenger',
+      bookingCode: (json['bookingCode'] as String?) ?? '',
+      channel: (json['channel'] as String?) ?? 'Mobile',
+      status: (json['status'] as String?) ?? 'Confirmed',
+      lockedUntil: lockedStr != null ? DateTime.tryParse(lockedStr) : null,
+    );
+  }
+}
+
+class TripManifestResponse {
+  final DriverTripModel trip;
+  final List<ManifestPassengerItem> manifest;
+  final bool isFromCache;
+  final DateTime? cachedAt;
+
+  const TripManifestResponse({
+    required this.trip,
+    required this.manifest,
+    this.isFromCache = false,
+    this.cachedAt,
+  });
+
+  factory TripManifestResponse.fromJson(
+    Map<String, dynamic> json, {
+    bool isFromCache = false,
+    DateTime? cachedAt,
+  }) {
+    final tripJson = (json['trip'] as Map<String, dynamic>?) ?? const <String, dynamic>{};
+    final listRaw = (json['manifest'] as List<dynamic>?) ?? const <dynamic>[];
+    final items = listRaw
+        .whereType<Map<String, dynamic>>()
+        .map(ManifestPassengerItem.fromJson)
+        .toList();
+
+    final mappedTrip = DriverTripModel(
+      id: (tripJson['id'] as String?) ?? '',
+      origin: (tripJson['origin'] as String?) ?? '',
+      originStationName: (tripJson['originStationName'] as String?) ?? '',
+      destination: (tripJson['destination'] as String?) ?? '',
+      destinationStationName: (tripJson['destinationStationName'] as String?) ?? '',
+      route: '${(tripJson['origin'] as String?) ?? ''} → ${(tripJson['destination'] as String?) ?? ''}',
+      departureTime: _formatTime(tripJson['plannedDeparture'] as String?),
+      plannedDeparture: tripJson['plannedDeparture'] != null
+          ? DateTime.tryParse(tripJson['plannedDeparture'] as String)
+          : null,
+      plateNo: (tripJson['plateNo'] as String?) ?? '',
+      bookedSeats: (tripJson['confirmedSeats'] as num?)?.toInt() ?? items.length,
+      lockedSeats: (tripJson['lockedSeats'] as num?)?.toInt() ?? 0,
+      capacity: (tripJson['capacity'] as num?)?.toInt() ?? 44,
+      officialFareEtb: (tripJson['officialFareEtb'] as num?)?.toDouble() ?? 0,
+      status: (tripJson['status'] as String?) ?? 'Announced',
+      isFlagged: (tripJson['isFlagged'] as bool?) ?? false,
+      approvalCode: tripJson['approvalCode'] as String?,
+      approvalDecision: tripJson['approvalDecision'] as String?,
+      approvalReason: tripJson['approvalReason'] as String?,
+      delayOrCancelNote: tripJson['delayOrCancelNote'] as String?,
+    );
+
+    return TripManifestResponse(
+      trip: mappedTrip,
+      manifest: items,
+      isFromCache: isFromCache,
+      cachedAt: cachedAt,
+    );
+  }
+
+  static String _formatTime(String? iso) {
+    if (iso == null) return '';
+    final dt = DateTime.tryParse(iso);
+    if (dt == null) return '';
+    final local = dt.toLocal();
+    return '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+  }
+}
+
+class DriverTripsResult {
+  final List<DriverTripModel> trips;
+  final bool isFromCache;
+  final DateTime? cachedAt;
+
+  const DriverTripsResult({
+    required this.trips,
+    this.isFromCache = false,
+    this.cachedAt,
+  });
+}
+
+class TripStatusUpdateResult {
+  final String tripId;
+  final String status;
+  final String delayOrCancelNote;
+  final int notificationsSent;
+  final int refundsInitiated;
+
+  const TripStatusUpdateResult({
+    required this.tripId,
+    required this.status,
+    required this.delayOrCancelNote,
+    required this.notificationsSent,
+    required this.refundsInitiated,
+  });
+
+  factory TripStatusUpdateResult.fromJson(Map<String, dynamic> json) {
+    return TripStatusUpdateResult(
+      tripId: (json['tripId'] as String?) ?? '',
+      status: (json['status'] as String?) ?? '',
+      delayOrCancelNote: (json['delayOrCancelNote'] as String?) ?? '',
+      notificationsSent: (json['notificationsSent'] as num?)?.toInt() ?? 0,
+      refundsInitiated: (json['refundsInitiated'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
