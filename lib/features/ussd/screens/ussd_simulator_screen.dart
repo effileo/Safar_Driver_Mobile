@@ -1,0 +1,394 @@
+import 'package:flutter/material.dart';
+import '../../../core/config/app_config.dart';
+import '../../../core/l10n/app_localizations.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/language_switcher.dart';
+import '../services/ussd_service.dart';
+
+/// In-app *842# dialer and interactive USSD menu simulator matching Figma USSD / 01–05.
+class UssdSimulatorScreen extends StatefulWidget {
+  final UssdService ussdService;
+  final LanguageController languageController;
+  final String phoneNumber;
+
+  const UssdSimulatorScreen({
+    super.key,
+    required this.ussdService,
+    required this.languageController,
+    this.phoneNumber = '+251911482910',
+  });
+
+  @override
+  State<UssdSimulatorScreen> createState() => _UssdSimulatorScreenState();
+}
+
+class _UssdSimulatorScreenState extends State<UssdSimulatorScreen> {
+  static const List<(String digit, String letters)> _keypad = [
+    ('1', ''),
+    ('2', 'ABC'),
+    ('3', 'DEF'),
+    ('4', 'GHI'),
+    ('5', 'JKL'),
+    ('6', 'MNO'),
+    ('7', 'PQRS'),
+    ('8', 'TUV'),
+    ('9', 'WXYZ'),
+    ('*', ''),
+    ('0', '+'),
+    ('#', ''),
+  ];
+
+  String _dialedCode = AppConfig.ussdMainCode;
+  bool _isDialing = false;
+  bool _lastUsedFallback = false;
+
+  void _appendKey(String key) {
+    if (_dialedCode.length >= 16) return;
+    setState(() => _dialedCode += key);
+  }
+
+  void _backspace() {
+    if (_dialedCode.isEmpty) return;
+    setState(() => _dialedCode = _dialedCode.substring(0, _dialedCode.length - 1));
+  }
+
+  Future<void> _startSession() async {
+    final code = _dialedCode.trim();
+    if (code != AppConfig.ussdMainCode && code != AppConfig.ussdDriverCode) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Dial *842# (Main) or *842*4# (Driver Menu).'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isDialing = true);
+    final sessionId = 'mob-${DateTime.now().millisecondsSinceEpoch}';
+
+    try {
+      final firstReply = await widget.ussdService.sendSessionStep(
+        sessionId: sessionId,
+        phoneNumber: widget.phoneNumber,
+        text: '',
+        serviceCode: code,
+      );
+      if (!mounted) return;
+      setState(() {
+        _isDialing = false;
+        _lastUsedFallback = firstReply.isLocalFallback;
+      });
+
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _UssdPromptDialog(
+          ussdService: widget.ussdService,
+          sessionId: sessionId,
+          phoneNumber: widget.phoneNumber,
+          serviceCode: code,
+          initialResponse: firstReply,
+        ),
+      );
+    } finally {
+      if (mounted && _isDialing) {
+        setState(() => _isDialing = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.languageController,
+      builder: (context, _) {
+        final tr = widget.languageController.tr;
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(tr('ussd_simulator_title')),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: Center(
+                  child: LanguageSwitcher(
+                    currentLang: widget.languageController.lang,
+                    onSelected: widget.languageController.setLanguage,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          body: SafeArea(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppTheme.mintSurface,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: const Text(
+                          'In-App USSD Simulator',
+                          style: TextStyle(
+                            color: AppTheme.primaryTeal,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        _lastUsedFallback ? 'Local Mock Gateway' : 'Safar USSD Gateway',
+                        style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  _dialedCode.isEmpty ? ' ' : _dialedCode,
+                  key: const Key('ussd_dial_display'),
+                  style: const TextStyle(
+                    fontSize: 34,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.5,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Safar Intercity USSD · EN / AM / AO',
+                  style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    ChoiceChip(
+                      label: const Text('*842# Main'),
+                      selected: _dialedCode == AppConfig.ussdMainCode,
+                      onSelected: (_) => setState(() => _dialedCode = AppConfig.ussdMainCode),
+                    ),
+                    const SizedBox(width: 8),
+                    ChoiceChip(
+                      label: const Text('*842*4# Driver'),
+                      selected: _dialedCode == AppConfig.ussdDriverCode,
+                      onSelected: (_) => setState(() => _dialedCode = AppConfig.ussdDriverCode),
+                    ),
+                  ],
+                ),
+                const Spacer(),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 3,
+                      childAspectRatio: 1.65,
+                      mainAxisSpacing: 10,
+                      crossAxisSpacing: 10,
+                    ),
+                    itemCount: _keypad.length,
+                    itemBuilder: (context, index) {
+                      final (digit, letters) = _keypad[index];
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () => _appendKey(digit),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: AppTheme.borderSlate),
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                digit,
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppTheme.textPrimary,
+                                ),
+                              ),
+                              if (letters.isNotEmpty)
+                                Text(
+                                  letters,
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppTheme.textMuted,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 24),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const SizedBox(width: 48),
+                      FloatingActionButton(
+                        key: const Key('ussd_dial_btn'),
+                        backgroundColor: AppTheme.primaryTeal,
+                        foregroundColor: Colors.white,
+                        onPressed: _isDialing ? null : _startSession,
+                        child: _isDialing
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.call),
+                      ),
+                      const SizedBox(width: 16),
+                      IconButton(
+                        onPressed: _backspace,
+                        icon: const Icon(Icons.backspace_outlined, color: AppTheme.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _UssdPromptDialog extends StatefulWidget {
+  final UssdService ussdService;
+  final String sessionId;
+  final String phoneNumber;
+  final String serviceCode;
+  final UssdSessionResponse initialResponse;
+
+  const _UssdPromptDialog({
+    required this.ussdService,
+    required this.sessionId,
+    required this.phoneNumber,
+    required this.serviceCode,
+    required this.initialResponse,
+  });
+
+  @override
+  State<_UssdPromptDialog> createState() => _UssdPromptDialogState();
+}
+
+class _UssdPromptDialogState extends State<_UssdPromptDialog> {
+  final TextEditingController _replyController = TextEditingController();
+  late UssdSessionResponse _current;
+  final List<String> _inputs = [];
+  bool _isSending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _current = widget.initialResponse;
+  }
+
+  @override
+  void dispose() {
+    _replyController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sendReply() async {
+    final reply = _replyController.text.trim();
+    if (reply.isEmpty || _isSending) return;
+
+    setState(() => _isSending = true);
+    _inputs.add(reply);
+
+    final next = await widget.ussdService.sendSessionStep(
+      sessionId: widget.sessionId,
+      phoneNumber: widget.phoneNumber,
+      text: _inputs.join('*'),
+      serviceCode: widget.serviceCode,
+    );
+
+    if (!mounted) return;
+    _replyController.clear();
+    setState(() {
+      _current = next;
+      _isSending = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      title: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            widget.serviceCode,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+          ),
+          Text(
+            _current.lang,
+            style: const TextStyle(fontSize: 12, color: AppTheme.primaryTeal),
+          ),
+        ],
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            _current.response,
+            key: const Key('ussd_prompt_text'),
+            style: const TextStyle(fontSize: 14, height: 1.45),
+          ),
+          if (_current.isContinue) ...[
+            const SizedBox(height: 14),
+            TextField(
+              key: const Key('ussd_reply_field'),
+              controller: _replyController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                hintText: 'Enter menu option (e.g. 1)',
+              ),
+            ),
+          ],
+        ],
+      ),
+      actions: _current.isContinue
+          ? [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                key: const Key('ussd_send_btn'),
+                onPressed: _isSending ? null : _sendReply,
+                child: Text(_isSending ? 'Sending...' : 'Send'),
+              ),
+            ]
+          : [
+              TextButton(
+                key: const Key('ussd_ok_btn'),
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('OK'),
+              ),
+            ],
+    );
+  }
+}
