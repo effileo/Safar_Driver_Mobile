@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'core/l10n/app_localizations.dart';
 import 'core/network/api_client.dart';
@@ -17,9 +18,12 @@ import 'features/trips/models/trip_model.dart';
 import 'features/trips/screens/assigned_trips_screen.dart';
 import 'features/trips/screens/trip_manifest_screen.dart';
 import 'features/trips/services/trip_service.dart';
+import 'features/ussd/screens/ussd_simulator_screen.dart';
+import 'features/ussd/services/ussd_service.dart';
 import 'features/vehicle/screens/vehicle_status_screen.dart';
 import 'features/vehicle/services/vehicle_service.dart';
 import 'shared/widgets/language_switcher.dart';
+import 'shared/widgets/offline_banner.dart';
 
 void main() {
   runApp(const SafarDriverApp());
@@ -30,6 +34,7 @@ class SafarDriverApp extends StatefulWidget {
   final LocalCache? localCache;
   final AuthSessionResult? initialSession;
   final bool skipAutoRestore;
+  final bool? forceOffline;
 
   const SafarDriverApp({
     super.key,
@@ -37,6 +42,7 @@ class SafarDriverApp extends StatefulWidget {
     this.localCache,
     this.initialSession,
     this.skipAutoRestore = false,
+    this.forceOffline,
   });
 
   @override
@@ -47,6 +53,7 @@ class _SafarDriverAppState extends State<SafarDriverApp> {
   late final ApiClient _apiClient;
   late final LocalCache _localCache;
   late final AuthService _authService;
+  late final UssdService _ussdService;
   late final LanguageController _languageController;
 
   AuthSessionResult? _session;
@@ -58,6 +65,7 @@ class _SafarDriverAppState extends State<SafarDriverApp> {
     _apiClient = widget.apiClient ?? ApiClient();
     _localCache = widget.localCache ?? LocalCache();
     _authService = AuthService(apiClient: _apiClient, localCache: _localCache);
+    _ussdService = UssdService(apiClient: _apiClient);
     _languageController = LanguageController(
       widget.initialSession?.driver.preferredLang ?? 'EN',
     );
@@ -90,11 +98,15 @@ class _SafarDriverAppState extends State<SafarDriverApp> {
     }
   }
 
-  void _openUssdNotice(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Dial *842# or *842*4# for basic-phone Driver USSD menu.'),
+  void _openUssdSimulator(BuildContext context, {String phone = '+251911482910'}) {
+    AppRouter.push<void>(
+      context,
+      UssdSimulatorScreen(
+        ussdService: _ussdService,
+        languageController: _languageController,
+        phoneNumber: phone,
       ),
+      routeName: AppRoutes.ussdSimulator,
     );
   }
 
@@ -119,7 +131,7 @@ class _SafarDriverAppState extends State<SafarDriverApp> {
                         onAuthenticated: (result) {
                           setState(() => _session = result);
                         },
-                        onOpenUssdSimulator: () => _openUssdNotice(ctx),
+                        onOpenUssdSimulator: () => _openUssdSimulator(ctx),
                       ),
                     )
                   : DriverShell(
@@ -127,7 +139,9 @@ class _SafarDriverAppState extends State<SafarDriverApp> {
                       apiClient: _apiClient,
                       localCache: _localCache,
                       authService: _authService,
+                      ussdService: _ussdService,
                       languageController: _languageController,
+                      forceOffline: widget.forceOffline,
                       onSignedOut: () => setState(() => _session = null),
                     ),
         );
@@ -141,7 +155,9 @@ class DriverShell extends StatefulWidget {
   final ApiClient apiClient;
   final LocalCache localCache;
   final AuthService authService;
+  final UssdService ussdService;
   final LanguageController languageController;
+  final bool? forceOffline;
   final VoidCallback onSignedOut;
 
   const DriverShell({
@@ -150,7 +166,9 @@ class DriverShell extends StatefulWidget {
     required this.apiClient,
     required this.localCache,
     required this.authService,
+    required this.ussdService,
     required this.languageController,
+    this.forceOffline,
     required this.onSignedOut,
   });
 
@@ -160,6 +178,8 @@ class DriverShell extends StatefulWidget {
 
 class _DriverShellState extends State<DriverShell> {
   int _tab = 0;
+  bool _isOffline = false;
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
 
   late final DashboardService _dashboardService;
   late final TripService _tripService;
@@ -169,6 +189,7 @@ class _DriverShellState extends State<DriverShell> {
   @override
   void initState() {
     super.initState();
+    _isOffline = widget.forceOffline ?? widget.session.isOfflineFallback;
     _dashboardService = DashboardService(
       apiClient: widget.apiClient,
       localCache: widget.localCache,
@@ -185,6 +206,36 @@ class _DriverShellState extends State<DriverShell> {
       apiClient: widget.apiClient,
       localCache: widget.localCache,
     );
+
+    if (widget.forceOffline == null) {
+      _initConnectivityWatcher();
+    }
+  }
+
+  Future<void> _initConnectivityWatcher() async {
+    try {
+      final connectivity = Connectivity();
+      final initial = await connectivity.checkConnectivity();
+      if (mounted) {
+        setState(() {
+          _isOffline = initial.every((r) => r == ConnectivityResult.none);
+        });
+      }
+      _connectivitySub = connectivity.onConnectivityChanged.listen((results) {
+        if (!mounted) return;
+        setState(() {
+          _isOffline = results.every((r) => r == ConnectivityResult.none);
+        });
+      });
+    } catch (_) {
+      // Ignore platform channel absence in widget test environments.
+    }
+  }
+
+  @override
+  void dispose() {
+    _connectivitySub?.cancel();
+    super.dispose();
   }
 
   void _openTripManifest(DriverTripModel trip) {
@@ -199,6 +250,18 @@ class _DriverShellState extends State<DriverShell> {
     );
   }
 
+  void _openUssdSimulator() {
+    AppRouter.push<void>(
+      context,
+      UssdSimulatorScreen(
+        ussdService: widget.ussdService,
+        languageController: widget.languageController,
+        phoneNumber: widget.session.driver.phone,
+      ),
+      routeName: AppRoutes.ussdSimulator,
+    );
+  }
+
   void _openProfile() {
     AppRouter.push<void>(
       context,
@@ -207,6 +270,7 @@ class _DriverShellState extends State<DriverShell> {
         authService: widget.authService,
         languageController: widget.languageController,
         onSignedOut: widget.onSignedOut,
+        onOpenUssdSimulator: _openUssdSimulator,
       ),
       routeName: AppRoutes.profile,
     );
@@ -283,7 +347,16 @@ class _DriverShellState extends State<DriverShell> {
           ),
         ],
       ),
-      body: pages[_tab],
+      body: Column(
+        children: [
+          if (_isOffline)
+            OfflineBanner(
+              title: tr('offline_banner_title'),
+              onOpenUssd: _openUssdSimulator,
+            ),
+          Expanded(child: pages[_tab]),
+        ],
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),

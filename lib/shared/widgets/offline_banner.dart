@@ -1,0 +1,76 @@
+import 'package:flutter/material.dart';
+import '../../core/theme/app_theme.dart';
+
+/// Persistent banner displayed when operating on cached trip/demand data (FR-18 / US-17).
+class OfflineBanner extends StatelessWidget {
+  final String title;
+  final DateTime? lastUpdated;
+  final VoidCallback onOpenUssd;
+
+  const OfflineBanner({
+    super.key,
+    required this.title,
+    this.lastUpdated,
+    required this.onOpenUssd,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final subtitle = lastUpdated == null
+        ? 'Showing cached state • Dial *842# for live USSD'
+        : 'Last sync ${lastUpdated!.toLocal().hour.toString().padLeft(2, '0')}:${lastUpdated!.toLocal().minute.toString().padLeft(2, '0')} • Dial *842#';
+
+    return Container(
+      key: const Key('offline_mode_banner'),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: const BoxDecoration(
+        color: AppTheme.warningBg,
+        border: Border(
+          bottom: BorderSide(color: Color(0xFFFCD34D)),
+        ),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.cloud_off_outlined, color: AppTheme.warningFg, size: 18),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: AppTheme.warningFg,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    color: AppTheme.textSecondary,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            key: const Key('offline_banner_ussd_btn'),
+            onPressed: onOpenUssd,
+            style: TextButton.styleFrom(
+              foregroundColor: AppTheme.primaryTeal,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              minimumSize: Size.zero,
+            ),
+            child: const Text(
+              '*842#',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
