@@ -119,151 +119,164 @@ class _UssdSimulatorScreenState extends State<UssdSimulatorScreen> {
             ],
           ),
           body: SafeArea(
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: Column(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppTheme.mintSurface,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: const Text(
-                          'In-App USSD Simulator',
-                          style: TextStyle(
-                            color: AppTheme.primaryTeal,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                      Text(
-                        _lastUsedFallback ? 'Local Mock Gateway' : 'Safar USSD Gateway',
-                        style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
-                      ),
-                    ],
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  _dialedCode.isEmpty ? ' ' : _dialedCode,
-                  key: const Key('ussd_dial_display'),
-                  style: const TextStyle(
-                    fontSize: 34,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.5,
-                    color: AppTheme.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Safar Intercity USSD · EN / AM / AO',
-                  style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    ChoiceChip(
-                      label: const Text('*842# Main'),
-                      selected: _dialedCode == AppConfig.ussdMainCode,
-                      onSelected: (_) => setState(() => _dialedCode = AppConfig.ussdMainCode),
-                    ),
-                    const SizedBox(width: 8),
-                    ChoiceChip(
-                      label: const Text('*842*4# Driver'),
-                      selected: _dialedCode == AppConfig.ussdDriverCode,
-                      onSelected: (_) => setState(() => _dialedCode = AppConfig.ussdDriverCode),
-                    ),
-                  ],
-                ),
-                const Spacer(),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 3,
-                      childAspectRatio: 1.65,
-                      mainAxisSpacing: 10,
-                      crossAxisSpacing: 10,
-                    ),
-                    itemCount: _keypad.length,
-                    itemBuilder: (context, index) {
-                      final (digit, letters) = _keypad[index];
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(14),
-                        onTap: () => _appendKey(digit),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: AppTheme.borderSlate),
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                digit,
-                                style: const TextStyle(
-                                  fontSize: 22,
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: AppTheme.mintSurface,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: const Text(
+                                'In-App USSD Simulator',
+                                style: TextStyle(
+                                  color: AppTheme.primaryTeal,
                                   fontWeight: FontWeight.w800,
-                                  color: AppTheme.textPrimary,
+                                  fontSize: 12,
                                 ),
                               ),
-                              if (letters.isNotEmpty)
-                                Text(
-                                  letters,
-                                  style: const TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppTheme.textMuted,
-                                  ),
-                                ),
-                            ],
-                          ),
+                            ),
+                            Text(
+                              _lastUsedFallback ? 'Local Mock Gateway' : 'Safar USSD Gateway',
+                              style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                            ),
+                          ],
                         ),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 24),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const SizedBox(width: 48),
-                      FloatingActionButton(
-                        key: const Key('ussd_dial_btn'),
-                        backgroundColor: AppTheme.primaryTeal,
-                        foregroundColor: Colors.white,
-                        onPressed: _isDialing ? null : _startSession,
-                        child: _isDialing
-                            ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Icon(Icons.call),
                       ),
-                      const SizedBox(width: 16),
-                      IconButton(
-                        onPressed: _backspace,
-                        icon: const Icon(Icons.backspace_outlined, color: AppTheme.textSecondary),
+                      const SizedBox(height: 8),
+                      Text(
+                        _dialedCode.isEmpty ? ' ' : _dialedCode,
+                        key: const Key('ussd_dial_display'),
+                        style: const TextStyle(
+                          fontSize: 30,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1.5,
+                          color: AppTheme.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      const Text(
+                        'Safar Intercity USSD · EN / AM / AO',
+                        style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('*842# Main'),
+                            selected: _dialedCode == AppConfig.ussdMainCode,
+                            onSelected: (_) => setState(() => _dialedCode = AppConfig.ussdMainCode),
+                          ),
+                          ChoiceChip(
+                            label: const Text('*842*4# Driver'),
+                            selected: _dialedCode == AppConfig.ussdDriverCode,
+                            onSelected: (_) =>
+                                setState(() => _dialedCode = AppConfig.ussdDriverCode),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 40),
+                        child: GridView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 3,
+                            childAspectRatio: 2.05,
+                            mainAxisSpacing: 8,
+                            crossAxisSpacing: 8,
+                          ),
+                          itemCount: _keypad.length,
+                          itemBuilder: (context, index) {
+                            final (digit, letters) = _keypad[index];
+                            return InkWell(
+                              borderRadius: BorderRadius.circular(14),
+                              onTap: () => _appendKey(digit),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: AppTheme.borderSlate),
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      digit,
+                                      style: const TextStyle(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppTheme.textPrimary,
+                                      ),
+                                    ),
+                                    if (letters.isNotEmpty)
+                                      Text(
+                                        letters,
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppTheme.textMuted,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const SizedBox(width: 48),
+                            FloatingActionButton(
+                              key: const Key('ussd_dial_btn'),
+                              backgroundColor: AppTheme.primaryTeal,
+                              foregroundColor: Colors.white,
+                              onPressed: _isDialing ? null : _startSession,
+                              child: _isDialing
+                                  ? const SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Icon(Icons.call),
+                            ),
+                            const SizedBox(width: 16),
+                            IconButton(
+                              onPressed: _backspace,
+                              icon: const Icon(Icons.backspace_outlined, color: AppTheme.textSecondary),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
                 ),
-              ],
+              ),
             ),
           ),
         );
