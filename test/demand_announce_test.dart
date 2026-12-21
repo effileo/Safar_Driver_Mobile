@@ -230,4 +230,36 @@ void main() {
     expect(published!.status, 'Announced');
     expect(find.text('Trip Announced!'), findsOneWidget);
   });
+
+  test('DashboardService caches compliance profile and returns snapshot offline', () async {
+    final cache = LocalCache();
+    final onlineService = DashboardService(
+      apiClient: ApiClient(
+        client: MockClient((_) async {
+          return http.Response(
+            jsonEncode(<String, dynamic>{'success': true, 'data': _sampleMeJson()}),
+            200,
+            headers: const {'content-type': 'application/json; charset=utf-8'},
+          );
+        }),
+      ),
+      localCache: cache,
+    );
+
+    final live = await onlineService.fetchComplianceProfile();
+    expect(live.isFromCache, isFalse);
+
+    final offlineService = DashboardService(
+      apiClient: ApiClient(
+        client: MockClient((_) async => throw const SocketException('Offline')),
+      ),
+      localCache: cache,
+    );
+
+    final compliance = await offlineService.fetchComplianceProfile();
+    expect(compliance.isFromCache, isTrue);
+    expect(compliance.cachedAt, isNotNull);
+    expect(compliance.driver.name, 'Fita Alemayehu');
+    expect(compliance.canAnnounceTrip, isTrue);
+  });
 }
