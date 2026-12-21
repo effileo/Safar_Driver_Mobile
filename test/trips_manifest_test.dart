@@ -229,4 +229,79 @@ void main() {
     expect(currentStatus, 'Delayed');
     expect(sentReason, 'Traffic / Highway');
   });
+
+  testWidgets('TripManifestScreen cancels trip and hides payment credentials (SRS 3.5 #4)',
+      (tester) async {
+    var currentStatus = 'Boarding';
+    String? cancelReason;
+
+    final service = TripService(
+      apiClient: ApiClient(
+        client: MockClient((req) async {
+          if (req.url.path.endsWith('/manifest')) {
+            final payload = _sampleManifestJson(status: currentStatus);
+            final manifestList = payload['manifest'] as List<Map<String, dynamic>>;
+            manifestList[0]['txRef'] = 'CHAPA-TX-SECRET-991';
+            manifestList[0]['paymentMethod'] = 'Telebirr-Private';
+            return http.Response(
+              jsonEncode(<String, dynamic>{'success': true, 'data': payload}),
+              200,
+              headers: _utf8Headers,
+            );
+          }
+          if (req.url.path.endsWith('/status') && req.method == 'PATCH') {
+            final body = jsonDecode(req.body) as Map<String, dynamic>;
+            currentStatus = body['status'] as String;
+            cancelReason = body['reason'] as String?;
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'success': true,
+                'data': <String, dynamic>{
+                  'tripId': 'TRP-2026-0842',
+                  'status': currentStatus,
+                  'delayOrCancelNote': 'Cancelled: $cancelReason',
+                  'notificationsSent': 2,
+                  'refundsInitiated': 2,
+                },
+              }),
+              200,
+              headers: _utf8Headers,
+            );
+          }
+          return http.Response('{"success":true,"data":{}}', 200, headers: _utf8Headers);
+        }),
+      ),
+      localCache: LocalCache(),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TripManifestScreen(
+          tripId: 'TRP-2026-0842',
+          tripService: service,
+          languageController: LanguageController(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // SRS 3.5 #4 inverse requirement: payment txRef / gateway credentials never appear in driver manifest.
+    expect(find.textContaining('CHAPA-TX-SECRET-991'), findsNothing);
+    expect(find.textContaining('Telebirr-Private'), findsNothing);
+    expect(find.text('Abebe Bikila'), findsOneWidget);
+    expect(find.textContaining('SFR-9012'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('manifest_cancel_trip_btn')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('cancel_reason_field')), 'Mechanical check');
+    final cancelConfirmBtn = find.byKey(const Key('confirm_cancel_trip_btn'));
+    await tester.ensureVisible(cancelConfirmBtn);
+    await tester.tap(cancelConfirmBtn);
+    await tester.pumpAndSettle();
+
+    expect(currentStatus, 'Cancelled');
+    expect(cancelReason, 'Mechanical check');
+    expect(find.byKey(const Key('manifest_cancel_trip_btn')), findsNothing);
+  });
 }
