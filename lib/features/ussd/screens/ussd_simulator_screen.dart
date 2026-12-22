@@ -88,6 +88,7 @@ class _UssdSimulatorScreenState extends State<UssdSimulatorScreen> {
           phoneNumber: widget.phoneNumber,
           serviceCode: code,
           initialResponse: firstReply,
+          tr: widget.languageController.tr,
         ),
       );
     } finally {
@@ -140,9 +141,9 @@ class _UssdSimulatorScreenState extends State<UssdSimulatorScreen> {
                                 color: AppTheme.mintSurface,
                                 borderRadius: BorderRadius.circular(999),
                               ),
-                              child: const Text(
-                                'In-App USSD Simulator',
-                                style: TextStyle(
+                              child: Text(
+                                tr('ussd_badge_title'),
+                                style: const TextStyle(
                                   color: AppTheme.primaryTeal,
                                   fontWeight: FontWeight.w800,
                                   fontSize: 12,
@@ -150,7 +151,9 @@ class _UssdSimulatorScreenState extends State<UssdSimulatorScreen> {
                               ),
                             ),
                             Text(
-                              _lastUsedFallback ? 'Local Mock Gateway' : 'Safar USSD Gateway',
+                              _lastUsedFallback
+                                  ? tr('ussd_local_mock')
+                                  : tr('ussd_live_gateway'),
                               style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
                             ),
                           ],
@@ -179,13 +182,43 @@ class _UssdSimulatorScreenState extends State<UssdSimulatorScreen> {
                         alignment: WrapAlignment.center,
                         children: [
                           ChoiceChip(
-                            label: const Text('*842# Main'),
+                            label: Text(tr('ussd_main_chip')),
                             selected: _dialedCode == AppConfig.ussdMainCode,
+                            showCheckmark: false,
+                            selectedColor: AppTheme.accentLime,
+                            backgroundColor: AppTheme.surfaceWhite,
+                            side: BorderSide(
+                              color: _dialedCode == AppConfig.ussdMainCode
+                                  ? AppTheme.accentLime
+                                  : AppTheme.borderSlate,
+                            ),
+                            labelStyle: TextStyle(
+                              color: _dialedCode == AppConfig.ussdMainCode
+                                  ? AppTheme.onAccent
+                                  : AppTheme.textPrimary,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12,
+                            ),
                             onSelected: (_) => setState(() => _dialedCode = AppConfig.ussdMainCode),
                           ),
                           ChoiceChip(
-                            label: const Text('*842*4# Driver'),
+                            label: Text(tr('ussd_driver_chip')),
                             selected: _dialedCode == AppConfig.ussdDriverCode,
+                            showCheckmark: false,
+                            selectedColor: AppTheme.accentLime,
+                            backgroundColor: AppTheme.surfaceWhite,
+                            side: BorderSide(
+                              color: _dialedCode == AppConfig.ussdDriverCode
+                                  ? AppTheme.accentLime
+                                  : AppTheme.borderSlate,
+                            ),
+                            labelStyle: TextStyle(
+                              color: _dialedCode == AppConfig.ussdDriverCode
+                                  ? AppTheme.onAccent
+                                  : AppTheme.textPrimary,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12,
+                            ),
                             onSelected: (_) =>
                                 setState(() => _dialedCode = AppConfig.ussdDriverCode),
                           ),
@@ -211,7 +244,7 @@ class _UssdSimulatorScreenState extends State<UssdSimulatorScreen> {
                               onTap: () => _appendKey(digit),
                               child: Container(
                                 decoration: BoxDecoration(
-                                  color: Colors.white,
+                                  color: AppTheme.surfaceWhite,
                                   borderRadius: BorderRadius.circular(14),
                                   border: Border.all(color: AppTheme.borderSlate),
                                 ),
@@ -251,8 +284,8 @@ class _UssdSimulatorScreenState extends State<UssdSimulatorScreen> {
                             const SizedBox(width: 48),
                             FloatingActionButton(
                               key: const Key('ussd_dial_btn'),
-                              backgroundColor: AppTheme.primaryTeal,
-                              foregroundColor: Colors.white,
+                              backgroundColor: AppTheme.accentLime,
+                              foregroundColor: AppTheme.onAccent,
                               onPressed: _isDialing ? null : _startSession,
                               child: _isDialing
                                   ? const SizedBox(
@@ -260,7 +293,7 @@ class _UssdSimulatorScreenState extends State<UssdSimulatorScreen> {
                                       height: 22,
                                       child: CircularProgressIndicator(
                                         strokeWidth: 2,
-                                        color: Colors.white,
+                                        color: AppTheme.onAccent,
                                       ),
                                     )
                                   : const Icon(Icons.call),
@@ -291,6 +324,7 @@ class _UssdPromptDialog extends StatefulWidget {
   final String phoneNumber;
   final String serviceCode;
   final UssdSessionResponse initialResponse;
+  final String Function(String) tr;
 
   const _UssdPromptDialog({
     required this.ussdService,
@@ -298,6 +332,7 @@ class _UssdPromptDialog extends StatefulWidget {
     required this.phoneNumber,
     required this.serviceCode,
     required this.initialResponse,
+    required this.tr,
   });
 
   @override
@@ -376,8 +411,8 @@ class _UssdPromptDialogState extends State<_UssdPromptDialog> {
               key: const Key('ussd_reply_field'),
               controller: _replyController,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                hintText: 'Enter menu option (e.g. 1)',
+              decoration: InputDecoration(
+                hintText: widget.tr('ussd_reply_hint'),
               ),
             ),
           ],
@@ -387,19 +422,19 @@ class _UssdPromptDialogState extends State<_UssdPromptDialog> {
           ? [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Cancel'),
+                child: Text(widget.tr('cancel_btn')),
               ),
               TextButton(
                 key: const Key('ussd_send_btn'),
                 onPressed: _isSending ? null : _sendReply,
-                child: Text(_isSending ? 'Sending...' : 'Send'),
+                child: Text(_isSending ? widget.tr('sending_btn') : widget.tr('send_btn')),
               ),
             ]
           : [
               TextButton(
                 key: const Key('ussd_ok_btn'),
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('OK'),
+                child: Text(widget.tr('ok_btn')),
               ),
             ],
     );

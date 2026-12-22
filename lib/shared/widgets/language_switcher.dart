@@ -5,11 +5,21 @@ import '../../core/config/app_config.dart';
 class LanguageSwitcher extends StatelessWidget {
   final String currentLang;
   final ValueChanged<String> onSelected;
+  final Color? trackColor;
+  final Color? borderColor;
+  final Color? selectedBgColor;
+  final Color? selectedTextColor;
+  final Color? unselectedTextColor;
 
   const LanguageSwitcher({
     super.key,
     required this.currentLang,
     required this.onSelected,
+    this.trackColor,
+    this.borderColor,
+    this.selectedBgColor,
+    this.selectedTextColor,
+    this.unselectedTextColor,
   });
 
   @override
@@ -17,8 +27,11 @@ class LanguageSwitcher extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.22),
+        color: trackColor ?? const Color(0xFF141416),
         borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: borderColor ?? const Color(0xFF2C2C32),
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -30,7 +43,9 @@ class LanguageSwitcher extends StatelessWidget {
               duration: const Duration(milliseconds: 160),
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
               decoration: BoxDecoration(
-                color: isSelected ? Colors.white : Colors.transparent,
+                color: isSelected
+                    ? (selectedBgColor ?? const Color(0xFFA8F002))
+                    : Colors.transparent,
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
@@ -38,7 +53,9 @@ class LanguageSwitcher extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
-                  color: isSelected ? const Color(0xFF0F5C53) : Colors.white,
+                  color: isSelected
+                      ? (selectedTextColor ?? Colors.black)
+                      : (unselectedTextColor ?? Colors.white),
                 ),
               ),
             ),

@@ -57,7 +57,7 @@ class StatusBadge extends StatelessWidget {
       StatusTone.info => (AppTheme.infoBg, AppTheme.infoFg),
       StatusTone.warning => (AppTheme.warningBg, AppTheme.warningFg),
       StatusTone.danger => (AppTheme.dangerBg, AppTheme.dangerFg),
-      StatusTone.neutral => (const Color(0xFFF1F5F9), AppTheme.textSecondary),
+      StatusTone.neutral => (AppTheme.elevatedSurface, AppTheme.textSecondary),
     };
 
     return Container(

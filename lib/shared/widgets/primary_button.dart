@@ -11,6 +11,8 @@ class PrimaryButton extends StatelessWidget {
   final IconData? icon;
   final PrimaryButtonVariant variant;
   final double height;
+  final Color? backgroundColor;
+  final Color? foregroundColor;
 
   const PrimaryButton({
     super.key,
@@ -20,6 +22,8 @@ class PrimaryButton extends StatelessWidget {
     this.icon,
     this.variant = PrimaryButtonVariant.primary,
     this.height = 50,
+    this.backgroundColor,
+    this.foregroundColor,
   });
 
   @override
@@ -27,40 +31,52 @@ class PrimaryButton extends StatelessWidget {
     final effectiveOnPressed = isLoading ? null : onPressed;
 
     if (variant == PrimaryButtonVariant.outlined) {
+      final fg = foregroundColor ?? AppTheme.textPrimary;
       return OutlinedButton(
         onPressed: effectiveOnPressed,
         style: OutlinedButton.styleFrom(
           minimumSize: Size(double.infinity, height),
-          foregroundColor: AppTheme.primaryTeal,
-          side: const BorderSide(color: AppTheme.borderSlate),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          foregroundColor: fg,
+          backgroundColor: AppTheme.surfaceWhite,
+          side: BorderSide(color: backgroundColor ?? AppTheme.borderSlate),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
-        child: _buildChild(AppTheme.primaryTeal),
+        child: _buildChild(fg),
       );
     }
 
     final Color bg;
-    switch (variant) {
-      case PrimaryButtonVariant.amber:
-        bg = AppTheme.accentAmber;
-      case PrimaryButtonVariant.danger:
-        bg = AppTheme.dangerFg;
-      case PrimaryButtonVariant.primary:
-      case PrimaryButtonVariant.outlined:
-        bg = AppTheme.primaryTeal;
+    final Color defaultFg;
+    if (backgroundColor != null) {
+      bg = backgroundColor!;
+      defaultFg = AppTheme.onAccent;
+    } else {
+      switch (variant) {
+        case PrimaryButtonVariant.amber:
+          bg = AppTheme.accentAmber;
+          defaultFg = Colors.black;
+        case PrimaryButtonVariant.danger:
+          bg = AppTheme.dangerSolid;
+          defaultFg = Colors.white;
+        case PrimaryButtonVariant.primary:
+        case PrimaryButtonVariant.outlined:
+          bg = AppTheme.accentLime;
+          defaultFg = AppTheme.onAccent;
+      }
     }
+    final fg = foregroundColor ?? defaultFg;
 
     return ElevatedButton(
       onPressed: effectiveOnPressed,
       style: ElevatedButton.styleFrom(
         minimumSize: Size(double.infinity, height),
         backgroundColor: bg,
-        disabledBackgroundColor: AppTheme.borderSlate,
-        disabledForegroundColor: AppTheme.textMuted,
-        foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        disabledBackgroundColor: AppTheme.elevatedSurface,
+        disabledForegroundColor: AppTheme.textSubtle,
+        foregroundColor: fg,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
-      child: _buildChild(effectiveOnPressed == null ? AppTheme.textMuted : Colors.white),
+      child: _buildChild(effectiveOnPressed == null ? AppTheme.textSubtle : fg),
     );
   }
 

@@ -27,7 +27,7 @@ class OfflineBanner extends StatelessWidget {
       decoration: const BoxDecoration(
         color: AppTheme.warningBg,
         border: Border(
-          bottom: BorderSide(color: Color(0xFFFCD34D)),
+          bottom: BorderSide(color: AppTheme.warningBorder),
         ),
       ),
       child: Row(
@@ -60,7 +60,7 @@ class OfflineBanner extends StatelessWidget {
             key: const Key('offline_banner_ussd_btn'),
             onPressed: onOpenUssd,
             style: TextButton.styleFrom(
-              foregroundColor: AppTheme.primaryTeal,
+              foregroundColor: AppTheme.accentLime,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               minimumSize: Size.zero,
             ),
