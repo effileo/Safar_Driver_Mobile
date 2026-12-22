@@ -15,12 +15,16 @@ class VehicleStatusScreen extends StatefulWidget {
   final VehicleComplianceState? initialState;
   final VoidCallback? onOpenProfile;
 
+  /// Bumped by the shell on reconnect so the screen reloads live data (FR-17).
+  final int refreshSignal;
+
   const VehicleStatusScreen({
     super.key,
     this.vehicleService,
     required this.languageController,
     this.initialState,
     this.onOpenProfile,
+    this.refreshSignal = 0,
   });
 
   @override
@@ -32,12 +36,26 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
   bool _isLoading = false;
   String? _errorMessage;
 
+  int _lastRefreshSignal = 0;
+
   @override
   void initState() {
     super.initState();
+    _lastRefreshSignal = widget.refreshSignal;
     _state = widget.initialState;
     if (widget.vehicleService != null && widget.initialState == null) {
       _loadCompliance();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant VehicleStatusScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshSignal != _lastRefreshSignal) {
+      _lastRefreshSignal = widget.refreshSignal;
+      if (widget.vehicleService != null) {
+        _loadCompliance();
+      }
     }
   }
 

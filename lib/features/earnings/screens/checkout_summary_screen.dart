@@ -13,11 +13,15 @@ class CheckoutSummaryScreen extends StatefulWidget {
   final LanguageController? languageController;
   final SettlementsResponse? initialData;
 
+  /// Bumped by the shell on reconnect so the screen reloads live data (FR-17).
+  final int refreshSignal;
+
   const CheckoutSummaryScreen({
     super.key,
     this.earningsService,
     this.languageController,
     this.initialData,
+    this.refreshSignal = 0,
   });
 
   @override
@@ -35,12 +39,26 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
   String _tr(String key) =>
       widget.languageController?.tr(key) ?? AppLocalizations.translate('EN', key);
 
+  int _lastRefreshSignal = 0;
+
   @override
   void initState() {
     super.initState();
+    _lastRefreshSignal = widget.refreshSignal;
     _data = widget.initialData ?? _fallbackSettlements();
     if (widget.earningsService != null && widget.initialData == null) {
       _loadSettlements();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant CheckoutSummaryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshSignal != _lastRefreshSignal) {
+      _lastRefreshSignal = widget.refreshSignal;
+      if (widget.earningsService != null) {
+        _loadSettlements();
+      }
     }
   }
 

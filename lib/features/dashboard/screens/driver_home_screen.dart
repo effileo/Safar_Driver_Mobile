@@ -20,6 +20,9 @@ class DriverHomeScreen extends StatefulWidget {
   final ValueChanged<DriverTripModel>? onTripPublished;
   final ValueChanged<DriverTripModel>? onOpenManifest;
 
+  /// Bumped by the shell on reconnect so the screen reloads live data (FR-17).
+  final int refreshSignal;
+
   const DriverHomeScreen({
     super.key,
     this.onAnnounceTrip,
@@ -29,6 +32,7 @@ class DriverHomeScreen extends StatefulWidget {
     this.initialDemand,
     this.onTripPublished,
     this.onOpenManifest,
+    this.refreshSignal = 0,
   });
 
   @override
@@ -45,13 +49,27 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   String _tr(String key) =>
       widget.languageController?.tr(key) ?? AppLocalizations.translate('EN', key);
 
+  int _lastRefreshSignal = 0;
+
   @override
   void initState() {
     super.initState();
+    _lastRefreshSignal = widget.refreshSignal;
     _profile = widget.initialProfile ?? _fallbackProfile();
     _demand = widget.initialDemand ?? _fallbackDemand();
     if (widget.dashboardService != null && widget.initialDemand == null) {
       _loadDashboard();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant DriverHomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshSignal != _lastRefreshSignal) {
+      _lastRefreshSignal = widget.refreshSignal;
+      if (widget.dashboardService != null) {
+        _loadDashboard();
+      }
     }
   }
 

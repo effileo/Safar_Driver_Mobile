@@ -179,6 +179,8 @@ class DriverShell extends StatefulWidget {
 class _DriverShellState extends State<DriverShell> {
   int _tab = 0;
   bool _isOffline = false;
+  int _refreshSignal = 0;
+  DateTime? _lastSyncedAt;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
 
   late final DashboardService _dashboardService;
@@ -209,6 +211,10 @@ class _DriverShellState extends State<DriverShell> {
 
     if (widget.forceOffline == null) {
       _initConnectivityWatcher();
+    } else {
+      // A forced offline start (demo / tests) still listens for platform
+      // events so the offline → online resync runs when the link returns.
+      _listenForConnectivityEvents();
     }
   }
 
@@ -216,20 +222,75 @@ class _DriverShellState extends State<DriverShell> {
     try {
       final connectivity = Connectivity();
       final initial = await connectivity.checkConnectivity();
-      if (mounted) {
-        setState(() {
-          _isOffline = initial.every((r) => r == ConnectivityResult.none);
-        });
-      }
-      _connectivitySub = connectivity.onConnectivityChanged.listen((results) {
-        if (!mounted) return;
-        setState(() {
-          _isOffline = results.every((r) => r == ConnectivityResult.none);
-        });
-      });
+      if (!mounted) return;
+      _applyConnectivity(initial.every((r) => r == ConnectivityResult.none));
+      _listenForConnectivityEvents();
     } catch (_) {
       // Ignore platform channel absence in widget test environments.
     }
+  }
+
+  void _listenForConnectivityEvents() {
+    try {
+      _connectivitySub = Connectivity().onConnectivityChanged
+          .listen(
+        (results) {
+          if (!mounted) return;
+          _applyConnectivity(results.every((r) => r == ConnectivityResult.none));
+        },
+        onError: (Object _) {
+          // No platform channel in widget tests; keep the seeded state.
+        },
+      );
+    } catch (_) {
+      // Ignore platform channel absence in widget test environments.
+    }
+  }
+
+  /// Applies a connectivity state change and, on an offline → online
+  /// transition, triggers the FR-17 resync (banner clear, data refresh).
+  void _applyConnectivity(bool offline) {
+    final wasOffline = _isOffline;
+    if (wasOffline == offline) return;
+    setState(() => _isOffline = offline);
+    // Coming from offline and now online: resync live data.
+    if (wasOffline && !offline) {
+      _runReconnectSync();
+    }
+  }
+
+  /// Clears the offline banner, bumps the refresh signal so the active tab
+  /// reloads live data in the background, warms caches for all four tabs, and
+  /// records the sync timestamp (FR-17).
+  void _runReconnectSync() {
+    setState(() {
+      _refreshSignal++;
+      _lastSyncedAt = DateTime.now();
+    });
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(widget.languageController.tr('reconnected_snackbar')),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+    unawaited(_warmCachesInBackground());
+  }
+
+  Future<void> _warmCachesInBackground() async {
+    Future<void> safely(Future<Object?> Function() task) async {
+      try {
+        await task();
+      } catch (_) {
+        // Ignore transient network/API errors during background cache warm-up.
+      }
+    }
+
+    await Future.wait<void>([
+      safely(() => _dashboardService.fetchDemand()),
+      safely(() => _tripService.fetchDriverTrips()),
+      safely(() => _earningsService.fetchSettlements()),
+      safely(() => _vehicleService.fetchVehicleCompliance()),
+    ]);
   }
 
   @override
@@ -286,20 +347,24 @@ class _DriverShellState extends State<DriverShell> {
         languageController: widget.languageController,
         onTripPublished: (_) => setState(() => _tab = 1),
         onOpenManifest: _openTripManifest,
+        refreshSignal: _refreshSignal,
       ),
       AssignedTripsScreen(
         tripService: _tripService,
         languageController: widget.languageController,
         onOpenManifest: _openTripManifest,
+        refreshSignal: _refreshSignal,
       ),
       CheckoutSummaryScreen(
         earningsService: _earningsService,
         languageController: widget.languageController,
+        refreshSignal: _refreshSignal,
       ),
       VehicleStatusScreen(
         vehicleService: _vehicleService,
         languageController: widget.languageController,
         onOpenProfile: _openProfile,
+        refreshSignal: _refreshSignal,
       ),
     ];
 
@@ -352,6 +417,7 @@ class _DriverShellState extends State<DriverShell> {
           if (_isOffline)
             OfflineBanner(
               title: tr('offline_banner_title'),
+              lastUpdated: _lastSyncedAt,
               onOpenUssd: _openUssdSimulator,
             ),
           Expanded(child: pages[_tab]),

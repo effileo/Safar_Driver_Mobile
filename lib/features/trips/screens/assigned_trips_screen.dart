@@ -13,12 +13,16 @@ class AssignedTripsScreen extends StatefulWidget {
   final LanguageController? languageController;
   final ValueChanged<DriverTripModel>? onOpenManifest;
 
+  /// Bumped by the shell on reconnect so the screen reloads live data (FR-17).
+  final int refreshSignal;
+
   const AssignedTripsScreen({
     super.key,
     this.trips = const [],
     this.tripService,
     this.languageController,
     this.onOpenManifest,
+    this.refreshSignal = 0,
   });
 
   @override
@@ -47,17 +51,26 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
   @override
   void initState() {
     super.initState();
+    _lastRefreshSignal = widget.refreshSignal;
     _trips = List.of(widget.trips);
     if (widget.tripService != null) {
       _loadTrips();
     }
   }
 
+  int _lastRefreshSignal = 0;
+
   @override
   void didUpdateWidget(covariant AssignedTripsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.tripService == null && widget.trips != oldWidget.trips) {
       _trips = List.of(widget.trips);
+    }
+    if (widget.refreshSignal != _lastRefreshSignal) {
+      _lastRefreshSignal = widget.refreshSignal;
+      if (widget.tripService != null) {
+        _loadTrips();
+      }
     }
   }
 
