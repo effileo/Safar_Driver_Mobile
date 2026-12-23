@@ -237,6 +237,9 @@ class AppLocalizations {
       'announce_unknown_capacity':
           'Vehicle seat capacity is unavailable. Contact your Station Operator.',
       'direction_unavailable_error': 'This direction is not available for announcing.',
+      'config_error_title': 'App Setup Error',
+      'config_error_body':
+          'This app was not set up correctly. Please contact your Station Operator.',
     },
     'AM': {
       'app_title': 'ሳፋር አሽከርካሪ',
@@ -434,6 +437,9 @@ class AppLocalizations {
       'announce_unknown_capacity':
           'የተሽከርካሪ መቀመጫ ብዛት አይገኝም። የጣቢያ ኦፕሬተርዎን ያግኙ።',
       'direction_unavailable_error': 'ይህ አቅጣጫ ለጉዞ ማሳወቅ አይገኝም።',
+      'config_error_title': 'የመተግበሪያ ቅንብር ስህተት',
+      'config_error_body':
+          'ይህ መተግበሪያ በትክክል አልተዘጋጀም። እባክዎ የጣቢያ ኦፕሬተርዎን ያግኙ።',
     },
     'AO': {
       'app_title': 'SAFAR KONKOLAACHISAA',
@@ -632,6 +638,9 @@ class AppLocalizations {
       'announce_unknown_capacity':
           'Baay\'inni teessoo konkolaataa hin argamu. Opareetara Buufataa keessan quunnamaa.',
       'direction_unavailable_error': 'Kallattiin kun imala beeksisuuf hin argamu.',
+      'config_error_title': 'Dogoggora Qindaa\'ina Appii',
+      'config_error_body':
+          'Appiin kun sirriitti hin qindeeffamne. Mee Opareetara Buufataa keessan quunnamaa.',
     },
   };
 }

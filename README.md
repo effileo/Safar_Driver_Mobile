@@ -72,9 +72,43 @@ Demo driver credentials (when `Safar_Backend` is seeded via `npm run seed:driver
 - **Phone:** `+251911482910` (or `0911482910`)
 - **PIN:** `123456`
 
-### 2. Static Analysis & Tests
+### 2. Debug Build on a Real Phone (Same Wi-Fi)
+
+Connect your phone and computer to the same Wi-Fi network, find your computer's local IP address, and run:
+
+```bash
+flutter run --dart-define=API_BASE_URL=http://<computer-ip>:3000
+```
+
+Debug and profile builds allow plain `http://` addresses on a local network.
+
+### 3. Static Analysis & Tests
 
 ```bash
 flutter analyze --no-fatal-infos
 flutter test
 ```
+
+---
+
+## Android Release Build
+
+1. **Create an upload keystore** (once):
+
+   ```bash
+   keytool -genkey -v -keystore android/app/upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+   ```
+
+   Back up the keystore file and its passwords in a secure place outside Git. Both `android/key.properties` and `*.jks` / `*.keystore` files are already ignored by Git.
+
+2. **Fill in `android/key.properties`**:
+
+   Copy `android/key.properties.example` to `android/key.properties` and enter your real `storeFile`, `storePassword`, `keyAlias`, and `keyPassword` values. Release builds fail if this file is missing or incomplete and never fall back to the debug key.
+
+3. **Build the release APK** with an `https://` backend URL:
+
+   ```bash
+   flutter build apk --release --dart-define=API_BASE_URL=https://your-server.example
+   ```
+
+   Release builds require a valid `https://` `API_BASE_URL` with a host and will show a setup error screen instead of falling back to `localhost` or `10.0.2.2`.

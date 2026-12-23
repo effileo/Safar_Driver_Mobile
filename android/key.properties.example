@@ -1,0 +1,7 @@
+# Copy this file to android/key.properties and replace the placeholders.
+# Keep android/key.properties and your keystore file backed up and out of Git.
+# storeFile can be an absolute path or a path relative to android/app/.
+storePassword=REPLACE_WITH_STORE_PASSWORD
+keyPassword=REPLACE_WITH_KEY_PASSWORD
+keyAlias=REPLACE_WITH_KEY_ALIAS
+storeFile=upload-keystore.jks

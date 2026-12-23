@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
+import 'core/config/app_config.dart';
 import 'core/l10n/app_localizations.dart';
 import 'core/network/api_client.dart';
 import 'core/router/app_router.dart';
@@ -36,6 +37,8 @@ class SafarDriverApp extends StatefulWidget {
   final AuthSessionResult? initialSession;
   final bool skipAutoRestore;
   final bool? forceOffline;
+  final bool forceConfigError;
+  final String? initialLanguage;
 
   const SafarDriverApp({
     super.key,
@@ -44,6 +47,8 @@ class SafarDriverApp extends StatefulWidget {
     this.initialSession,
     this.skipAutoRestore = false,
     this.forceOffline,
+    this.forceConfigError = false,
+    this.initialLanguage,
   });
 
   @override
@@ -58,19 +63,34 @@ class _SafarDriverAppState extends State<SafarDriverApp> {
   late final LanguageController _languageController;
 
   AuthSessionResult? _session;
+  bool _hasConfigError = false;
   bool _isRestoring = false;
   bool _hasStarted = false;
 
   @override
   void initState() {
     super.initState();
-    _apiClient = widget.apiClient ?? ApiClient();
+    _languageController = LanguageController(
+      widget.initialLanguage ??
+          widget.initialSession?.driver.preferredLang ??
+          AppConfig.defaultLanguage,
+    );
+
+    if (widget.forceConfigError) {
+      _hasConfigError = true;
+      return;
+    }
+
+    try {
+      _apiClient = widget.apiClient ?? ApiClient();
+    } on AppConfigException {
+      _hasConfigError = true;
+      return;
+    }
+
     _localCache = widget.localCache ?? LocalCache();
     _authService = AuthService(apiClient: _apiClient, localCache: _localCache);
     _ussdService = UssdService(apiClient: _apiClient);
-    _languageController = LanguageController(
-      widget.initialSession?.driver.preferredLang ?? 'EN',
-    );
     _session = widget.initialSession;
     _hasStarted = _session != null;
 
@@ -113,40 +133,139 @@ class _SafarDriverAppState extends State<SafarDriverApp> {
           title: 'SAFAR Driver',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light,
-          home: _isRestoring
-              ? const Scaffold(
-                  body: Center(child: CircularProgressIndicator()),
-                )
-              : _session == null
-                  ? (!_hasStarted
-                      ? WelcomeLandingScreen(
+          home: _hasConfigError
+              ? ConfigErrorScreen(languageController: _languageController)
+              : _isRestoring
+                  ? const Scaffold(
+                      body: Center(child: CircularProgressIndicator()),
+                    )
+                  : _session == null
+                      ? (!_hasStarted
+                          ? WelcomeLandingScreen(
+                              authService: _authService,
+                              languageController: _languageController,
+                              onGetStarted: () => setState(() => _hasStarted = true),
+                            )
+                          : LoginScreen(
+                              authService: _authService,
+                              languageController: _languageController,
+                              onAuthenticated: (result) {
+                                setState(() => _session = result);
+                              },
+                              onBackToLanding: () => setState(() => _hasStarted = false),
+                            ))
+                      : DriverShell(
+                          session: _session!,
+                          apiClient: _apiClient,
+                          localCache: _localCache,
                           authService: _authService,
+                          ussdService: _ussdService,
                           languageController: _languageController,
-                          onGetStarted: () => setState(() => _hasStarted = true),
-                        )
-                      : LoginScreen(
-                          authService: _authService,
-                          languageController: _languageController,
-                          onAuthenticated: (result) {
-                            setState(() => _session = result);
-                          },
-                          onBackToLanding: () => setState(() => _hasStarted = false),
-                        ))
-                  : DriverShell(
-                      session: _session!,
-                      apiClient: _apiClient,
-                      localCache: _localCache,
-                      authService: _authService,
-                      ussdService: _ussdService,
-                      languageController: _languageController,
-                      forceOffline: widget.forceOffline,
-                      onSignedOut: () => setState(() {
-                        _session = null;
-                        _hasStarted = true;
-                      }),
-                    ),
+                          forceOffline: widget.forceOffline,
+                          onSignedOut: () => setState(() {
+                            _session = null;
+                            _hasStarted = true;
+                          }),
+                        ),
         );
       },
+    );
+  }
+}
+
+/// Full-screen fallback shown when runtime configuration is missing or invalid.
+class ConfigErrorScreen extends StatelessWidget {
+  final LanguageController languageController;
+
+  const ConfigErrorScreen({
+    super.key,
+    required this.languageController,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = languageController.tr;
+
+    return Scaffold(
+      backgroundColor: AppTheme.canvasBg,
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: constraints.maxHeight > 48
+                      ? constraints.maxHeight - 48
+                      : 0,
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    LanguageSwitcher(
+                      currentLang: languageController.lang,
+                      onSelected: (lang) {
+                        languageController.setLanguage(lang);
+                      },
+                    ),
+                    const SizedBox(height: 24),
+                    Container(
+                      width: double.infinity,
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        color: AppTheme.surfaceWhite,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: AppTheme.borderSlate),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 56,
+                            height: 56,
+                            decoration: BoxDecoration(
+                              color: AppTheme.dangerBg,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: AppTheme.dangerBorder),
+                            ),
+                            child: const Icon(
+                              Icons.error_outline_rounded,
+                              color: AppTheme.dangerFg,
+                              size: 28,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            tr('config_error_title'),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: AppTheme.textPrimary,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              height: 1.3,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            tr('config_error_body'),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: AppTheme.textSecondary,
+                              fontSize: 14,
+                              height: 1.45,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }
