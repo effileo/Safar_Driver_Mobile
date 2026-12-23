@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/ethiopian_time.dart';
 import '../../../shared/widgets/saved_data_notice.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../models/trip_model.dart';
@@ -14,6 +15,7 @@ class AssignedTripsScreen extends StatefulWidget {
   final TripService? tripService;
   final LanguageController? languageController;
   final ValueChanged<DriverTripModel>? onOpenManifest;
+  final DateTime Function()? clock;
 
   /// Bumped by the shell on reconnect so the screen reloads live data (FR-17).
   final int refreshSignal;
@@ -28,6 +30,7 @@ class AssignedTripsScreen extends StatefulWidget {
     this.tripService,
     this.languageController,
     this.onOpenManifest,
+    this.clock,
     this.refreshSignal = 0,
     this.isOffline = false,
     this.isOfflineListenable,
@@ -59,6 +62,8 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
 
   String _tr(String key) =>
       widget.languageController?.tr(key) ?? AppLocalizations.translate('EN', key);
+
+  DateTime _now() => widget.clock?.call() ?? DateTime.now();
 
   String _filterLabel(String filter) => switch (filter) {
         'All' => _tr('filter_all'),
@@ -129,6 +134,9 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
     if (_selectedFilter == 'All') return _trips;
     if (_selectedFilter == 'Flagged') {
       return _trips.where((t) => t.isFlagged).toList();
+    }
+    if (_selectedFilter == 'Delayed') {
+      return _trips.where((t) => t.status == 'Delayed' || t.hasDelay).toList();
     }
     return _trips.where((t) => t.status == _selectedFilter).toList();
   }
@@ -232,6 +240,14 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
   Widget _buildTripCard(DriverTripModel t) {
     final occupancy = t.capacity > 0 ? (t.bookedSeats / t.capacity).clamp(0.0, 1.0) : 0.0;
     final shortId = t.id.length > 13 ? t.id.substring(0, 13) : t.id;
+    final now = _now();
+    final originalDep = t.plannedDeparture != null
+        ? EthiopianTime.formatDeparture(t.plannedDeparture!, now: now)
+        : (t.departureTime.isEmpty ? _tr('scheduled_word') : t.departureTime);
+    final newDepInstant = t.effectiveEstimatedDeparture;
+    final newDep = newDepInstant != null
+        ? EthiopianTime.formatDeparture(newDepInstant, now: now)
+        : null;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -280,6 +296,11 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
                           tone: StatusTone.danger,
                         ),
                       StatusBadge.fromStatus(t.status),
+                      if (t.hasDelay && t.status != 'Delayed')
+                        StatusBadge(
+                          label: _tr('filter_delayed'),
+                          tone: StatusTone.warning,
+                        ),
                     ],
                   ),
                 ],
@@ -340,7 +361,7 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
                   const SizedBox(width: 5),
                   Expanded(
                     child: Text(
-                      '${_tr('dep_short')}: ${t.departureTime.isEmpty ? _tr('scheduled_word') : t.departureTime}'
+                      '${_tr('dep_short')}: $originalDep'
                       '${t.plateNo.isNotEmpty ? ' • ${t.plateNo}' : ''}'
                       ' • ${t.capacity > 0 ? '${t.bookedSeats}/${t.capacity}' : '${t.bookedSeats}'} ${_tr('seats_lower')}',
                       style: const TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
@@ -360,7 +381,9 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
                   ),
                 ),
               ],
-              if (t.delayOrCancelNote != null && t.delayOrCancelNote!.isNotEmpty) ...[
+              if (t.hasDelay ||
+                  (t.delayOrCancelNote != null &&
+                      t.delayOrCancelNote!.isNotEmpty)) ...[
                 const SizedBox(height: 10),
                 Container(
                   width: double.infinity,
@@ -370,13 +393,33 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: AppTheme.warningBorder),
                   ),
-                  child: Text(
-                    t.delayOrCancelNote!,
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.warningFg,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (t.hasDelay)
+                        Text(
+                          newDep != null
+                              ? '${_tr('total_delay_label')}: +${t.totalDelayMinutes} ${_tr('min_short')} • ${_tr('new_departure_label')}: $newDep'
+                              : '${_tr('total_delay_label')}: +${t.totalDelayMinutes} ${_tr('min_short')}',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.warningFg,
+                          ),
+                        ),
+                      if (t.delayOrCancelNote != null &&
+                          t.delayOrCancelNote!.isNotEmpty) ...[
+                        if (t.hasDelay) const SizedBox(height: 2),
+                        Text(
+                          t.delayOrCancelNote!,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.warningFg,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ],

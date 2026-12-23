@@ -1,3 +1,4 @@
+import '../../../core/utils/ethiopian_time.dart';
 import '../../../shared/models/driver_model.dart';
 
 class DriverTripModel {
@@ -10,6 +11,8 @@ class DriverTripModel {
   final String route;
   final String departureTime;
   final DateTime? plannedDeparture;
+  final DateTime? estimatedDeparture;
+  final int totalDelayMinutes;
   final String plateNo;
   final int bookedSeats;
   final int lockedSeats;
@@ -32,6 +35,8 @@ class DriverTripModel {
     required this.route,
     required this.departureTime,
     this.plannedDeparture,
+    this.estimatedDeparture,
+    this.totalDelayMinutes = 0,
     this.plateNo = '',
     required this.bookedSeats,
     this.lockedSeats = 0,
@@ -45,6 +50,14 @@ class DriverTripModel {
     this.delayOrCancelNote,
   });
 
+  bool get hasDelay => totalDelayMinutes > 0;
+
+  DateTime? get effectiveEstimatedDeparture =>
+      estimatedDeparture ??
+      (totalDelayMinutes > 0 && plannedDeparture != null
+          ? plannedDeparture!.add(Duration(minutes: totalDelayMinutes))
+          : null);
+
   int get availableSeats {
     final free = capacity - bookedSeats - lockedSeats;
     return free < 0 ? 0 : free;
@@ -55,9 +68,11 @@ class DriverTripModel {
     final destination = (json['destination'] as String?) ?? '';
     final plannedStr = json['plannedDeparture'] as String?;
     final planned = plannedStr != null ? DateTime.tryParse(plannedStr) : null;
-    final formattedDep = planned != null
-        ? '${planned.toLocal().hour.toString().padLeft(2, '0')}:${planned.toLocal().minute.toString().padLeft(2, '0')}'
-        : '';
+    final estimatedStr = json['estimatedDeparture'] as String?;
+    final estimated =
+        estimatedStr != null ? DateTime.tryParse(estimatedStr) : null;
+    final formattedDep =
+        planned != null ? EthiopianTime.formatTime(planned) : '';
 
     return DriverTripModel(
       id: (json['id'] as String?) ?? '',
@@ -71,6 +86,8 @@ class DriverTripModel {
           : ((json['route'] as String?) ?? ''),
       departureTime: formattedDep,
       plannedDeparture: planned,
+      estimatedDeparture: estimated,
+      totalDelayMinutes: (json['totalDelayMinutes'] as num?)?.toInt() ?? 0,
       plateNo: (json['plateNo'] as String?) ?? '',
       bookedSeats: (json['bookedSeats'] as num?)?.toInt() ?? 0,
       lockedSeats: (json['lockedSeats'] as num?)?.toInt() ?? 0,
@@ -401,6 +418,8 @@ class TripManifestResponse {
         .map(ManifestPassengerItem.fromJson)
         .toList();
 
+    final plannedStr = tripJson['plannedDeparture'] as String?;
+    final estimatedStr = tripJson['estimatedDeparture'] as String?;
     final mappedTrip = DriverTripModel(
       id: (tripJson['id'] as String?) ?? '',
       origin: (tripJson['origin'] as String?) ?? '',
@@ -408,10 +427,11 @@ class TripManifestResponse {
       destination: (tripJson['destination'] as String?) ?? '',
       destinationStationName: (tripJson['destinationStationName'] as String?) ?? '',
       route: '${(tripJson['origin'] as String?) ?? ''} → ${(tripJson['destination'] as String?) ?? ''}',
-      departureTime: _formatTime(tripJson['plannedDeparture'] as String?),
-      plannedDeparture: tripJson['plannedDeparture'] != null
-          ? DateTime.tryParse(tripJson['plannedDeparture'] as String)
-          : null,
+      departureTime: _formatTime(plannedStr),
+      plannedDeparture: plannedStr != null ? DateTime.tryParse(plannedStr) : null,
+      estimatedDeparture:
+          estimatedStr != null ? DateTime.tryParse(estimatedStr) : null,
+      totalDelayMinutes: (tripJson['totalDelayMinutes'] as num?)?.toInt() ?? 0,
       plateNo: (tripJson['plateNo'] as String?) ?? '',
       bookedSeats: (tripJson['confirmedSeats'] as num?)?.toInt() ?? items.length,
       lockedSeats: (tripJson['lockedSeats'] as num?)?.toInt() ?? 0,
@@ -437,8 +457,7 @@ class TripManifestResponse {
     if (iso == null) return '';
     final dt = DateTime.tryParse(iso);
     if (dt == null) return '';
-    final local = dt.toLocal();
-    return '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+    return EthiopianTime.formatTime(dt);
   }
 }
 
@@ -460,6 +479,8 @@ class TripStatusUpdateResult {
   final String delayOrCancelNote;
   final int notificationsSent;
   final int refundsInitiated;
+  final int totalDelayMinutes;
+  final DateTime? estimatedDeparture;
 
   const TripStatusUpdateResult({
     required this.tripId,
@@ -467,15 +488,21 @@ class TripStatusUpdateResult {
     required this.delayOrCancelNote,
     required this.notificationsSent,
     required this.refundsInitiated,
+    this.totalDelayMinutes = 0,
+    this.estimatedDeparture,
   });
 
   factory TripStatusUpdateResult.fromJson(Map<String, dynamic> json) {
+    final estimatedStr = json['estimatedDeparture'] as String?;
     return TripStatusUpdateResult(
       tripId: (json['tripId'] as String?) ?? '',
       status: (json['status'] as String?) ?? '',
       delayOrCancelNote: (json['delayOrCancelNote'] as String?) ?? '',
       notificationsSent: (json['notificationsSent'] as num?)?.toInt() ?? 0,
       refundsInitiated: (json['refundsInitiated'] as num?)?.toInt() ?? 0,
+      totalDelayMinutes: (json['totalDelayMinutes'] as num?)?.toInt() ?? 0,
+      estimatedDeparture:
+          estimatedStr != null ? DateTime.tryParse(estimatedStr) : null,
     );
   }
 }

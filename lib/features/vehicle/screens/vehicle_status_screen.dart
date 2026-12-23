@@ -225,31 +225,31 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
               ),
               const SizedBox(height: 12),
             ],
-            if (_isSelectedVehicleVerified(state.profile))
-              ..._buildVerifiedView(state, tr)
+            if (_isSelectedVehicleBlocked(state.profile))
+              ..._buildBlockedView(state, tr)
             else
-              ..._buildBlockedView(state, tr),
+              ..._buildNormalView(state, tr),
           ],
         ],
       ),
     );
   }
 
-  bool _isSelectedVehicleVerified(DriverComplianceProfile profile) {
+  bool _isSelectedVehicleBlocked(DriverComplianceProfile profile) {
     final vehicle = _selectedVehicle(profile);
-    return profile.canAnnounceTrip &&
-        profile.driver.isLicenseValid &&
-        vehicle != null &&
-        vehicle.isPermitValid &&
-        vehicle.latestApprovalDecision?.trim() != 'Rejected';
+    return !profile.canAnnounceTrip ||
+        !profile.driver.isLicenseValid ||
+        vehicle == null ||
+        !vehicle.isPermitValid;
   }
 
-  List<Widget> _buildVerifiedView(
+  List<Widget> _buildNormalView(
     VehicleComplianceState state,
     String Function(String) tr,
   ) {
     final profile = state.profile;
     final vehicle = _selectedVehicle(profile);
+    final isRejected = vehicle?.latestApprovalDecision?.trim() == 'Rejected';
     final checklist = VehicleComplianceState.buildChecklist(
       profile,
       vehicle: vehicle,
@@ -257,7 +257,41 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
     );
 
     return [
-      _buildIdentityCard(profile, vehicle, isVerified: true, tr: tr),
+      _buildIdentityCard(profile, vehicle, isBlocked: false, tr: tr),
+      if (isRejected) ...[
+        const SizedBox(height: 12),
+        Container(
+          key: const Key('rejected_inspection_note'),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppTheme.warningBg,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppTheme.warningBorder),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.info_outline_rounded,
+                color: AppTheme.warningFg,
+                size: 18,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  tr('rejected_inspection_note'),
+                  style: const TextStyle(
+                    color: AppTheme.textPrimary,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
       const SizedBox(height: 14),
       _AprChecklistCard(
         checklist: checklist,
@@ -290,7 +324,7 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
         : '${tr('contact_prefix')} $trimmedStation ${tr('station_operator_suffix')}';
 
     return [
-      _buildIdentityCard(profile, vehicle, isVerified: false, tr: tr),
+      _buildIdentityCard(profile, vehicle, isBlocked: true, tr: tr),
       const SizedBox(height: 12),
       Container(
         key: const Key('apr_blocked_card'),
@@ -408,22 +442,26 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
   Widget _buildIdentityCard(
     DriverComplianceProfile profile,
     DriverVehicleSummary? vehicle, {
-    required bool isVerified,
+    required bool isBlocked,
     required String Function(String) tr,
   }) {
-    final isApproved = vehicle?.latestApprovalDecision?.trim() == 'Approved';
+    final decision = vehicle?.latestApprovalDecision?.trim();
+    final isApproved = decision == 'Approved';
+    final isRejected = decision == 'Rejected';
     final capacity = vehicle?.seatCapacity ?? 0;
     final trimmedStation = profile.stationName.trim();
     final subtitleParts = <String>[
       if (capacity > 0) '$capacity ${tr('seats_word')}',
       if (trimmedStation.isNotEmpty) trimmedStation,
     ];
-    final (String badgeLabel, StatusTone badgeTone) = !isVerified
+    final (String badgeLabel, StatusTone badgeTone) = isBlocked
         ? (tr('blocked_status'), StatusTone.danger)
         : (isApproved
             ? (tr('verified_status'), StatusTone.success)
-            : (tr('not_inspected_status'), StatusTone.neutral));
-    final (Color iconBg, Color iconBorder, Color iconFg) = !isVerified
+            : (isRejected
+                ? (tr('failed_status'), StatusTone.danger)
+                : (tr('not_inspected_status'), StatusTone.neutral)));
+    final (Color iconBg, Color iconBorder, Color iconFg) = isBlocked || isRejected
         ? (AppTheme.dangerBg, AppTheme.dangerBorder, AppTheme.dangerFg)
         : (isApproved
             ? (AppTheme.mintSurface, AppTheme.mintBorder, AppTheme.accentLime)
@@ -438,47 +476,55 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: iconBg,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: iconBorder,
-                        ),
-                      ),
-                      child: Icon(
-                        Icons.directions_bus_filled_rounded,
-                        color: iconFg,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          vehicle?.plateNo ?? tr('no_vehicle'),
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.textPrimary,
+                Expanded(
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: iconBg,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: iconBorder,
                           ),
                         ),
-                        if (subtitleParts.isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            subtitleParts.join(' • '),
-                            style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ],
+                        child: Icon(
+                          Icons.directions_bus_filled_rounded,
+                          color: iconFg,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              vehicle?.plateNo ?? tr('no_vehicle'),
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.textPrimary,
+                              ),
+                            ),
+                            if (subtitleParts.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                subtitleParts.join(' • '),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppTheme.textMuted,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 StatusBadge(
                   label: badgeLabel,
                   tone: badgeTone,

@@ -41,8 +41,17 @@ class AppLocalizations {
   static String formatApiError(
     ApiException error,
     String Function(String) tr,
-  ) =>
-      error.isNetworkError ? tr('network_error_message') : error.message;
+  ) {
+    if (error.isNetworkError) return tr('network_error_message');
+    return switch (error.code) {
+      'LICENSE_EXPIRES_BEFORE_DEPARTURE' =>
+        tr('error_license_expires_before_departure'),
+      'PERMIT_EXPIRES_BEFORE_DEPARTURE' =>
+        tr('error_permit_expires_before_departure'),
+      'TRIP_OVERLAP' => tr('error_trip_overlap'),
+      _ => error.message,
+    };
+  }
 
   static const Map<String, Map<String, String>> _strings = {
     'EN': {
@@ -276,6 +285,30 @@ class AppLocalizations {
       'delay_alert_sent_result':
           'Delay alert sent to {notified} passenger(s).',
       'language_update_failed': 'Could not save language setting.',
+      'can_announce_trips': 'Can announce trips',
+      'rejected_inspection_note':
+          'Last inspection failed. You can still announce new trips, and each trip needs its own station approval before it departs.',
+      'ethiopian_time_label': 'Ethiopian time',
+      'departure_date_label': 'Date',
+      'departure_clock_label': 'Time',
+      'vehicle_select_label': 'Vehicle',
+      'announce_no_valid_permit_vehicle':
+          'No vehicle has a valid operating permit. Contact your Station Operator.',
+      'announce_past_time_error': 'Departure time cannot be in the past.',
+      'error_license_expires_before_departure':
+          'Your driving license expires before the chosen departure time.',
+      'error_permit_expires_before_departure':
+          'This vehicle\'s operating permit expires before the chosen departure time.',
+      'error_trip_overlap':
+          'You or this vehicle already has another trip around the chosen departure time.',
+      'total_delay_label': 'Total delay',
+      'new_departure_label': 'New departure',
+      'original_departure_label': 'Original',
+      'delay_additive_note':
+          'Delay minutes are added to any earlier delay.',
+      'current_total_delay_label': 'Current total delay',
+      'delay_alert_sent_details_result':
+          'Delay alert sent to {notified} passenger(s). Total delay: +{delay} min. Original: {original}, new departure: {estimated}.',
     },
     'AM': {
       'app_title': 'ሳፋር አሽከርካሪ',
@@ -506,6 +539,30 @@ class AppLocalizations {
       'delay_alert_sent_result':
           'የመዘግየት ማሳወቂያ ለ {notified} መንገደኛ(ዎች) ተልኳል።',
       'language_update_failed': 'የቋንቋ ቅንብርን ማስቀመጥ አልተቻለም።',
+      'can_announce_trips': 'ጉዞ ማሳወቅ ይችላሉ',
+      'rejected_inspection_note':
+          'የመጨረሻው ምርመራ አልተሳካም። አሁንም አዲስ ጉዞ ማሳወቅ ይችላሉ፤ ነገር ግን እያንዳንዱ ጉዞ ከመነሳቱ በፊት የራሱ የጣቢያ ማረጋገጫ ያስፈልገዋል።',
+      'ethiopian_time_label': 'የኢትዮጵያ ሰዓት',
+      'departure_date_label': 'ቀን',
+      'departure_clock_label': 'ሰዓት',
+      'vehicle_select_label': 'ተሽከርካሪ',
+      'announce_no_valid_permit_vehicle':
+          'ትክክለኛ የስራ ፈቃድ ያለው ተሽከርካሪ የለም። የጣቢያ ኦፕሬተርዎን ያግኙ።',
+      'announce_past_time_error': 'የመነሻ ሰዓት ካለፈ ጊዜ ሊሆን አይችልም።',
+      'error_license_expires_before_departure':
+          'የመንጃ ፈቃድዎ ከተመረጠው የመነሻ ሰዓት በፊት ያበቃል።',
+      'error_permit_expires_before_departure':
+          'የዚህ ተሽከርካሪ የስራ ፈቃድ ከተመረጠው የመነሻ ሰዓት በፊት ያበቃል።',
+      'error_trip_overlap':
+          'እርስዎ ወይም ይህ ተሽከርካሪ በተመረጠው የመነሻ ሰዓት አካባቢ ሌላ ጉዞ አለብዎት።',
+      'total_delay_label': 'ጠቅላላ መዘግየት',
+      'new_departure_label': 'አዲስ መነሻ',
+      'original_departure_label': 'የመጀመሪያ',
+      'delay_additive_note':
+          'የመዘግየት ደቂቃዎች ከቀድሞ ማንኛውም መዘግየት ጋር ይደመራሉ።',
+      'current_total_delay_label': 'የአሁኑ ጠቅላላ መዘግየት',
+      'delay_alert_sent_details_result':
+          'የመዘግየት ማሳወቂያ ለ {notified} መንገደኛ(ዎች) ተልኳል። ጠቅላላ መዘግየት: +{delay} ደቂቃ። የመጀመሪያ: {original}፣ አዲስ መነሻ: {estimated}።',
     },
     'AO': {
       'app_title': 'SAFAR KONKOLAACHISAA',
@@ -737,6 +794,31 @@ class AppLocalizations {
       'delay_alert_sent_result':
           'Beeksisni turtii imaltoota {notified}tti ergameera.',
       'language_update_failed': 'Qindaa\'ina afaanii olkaa\'uun hin danda\'amne.',
+      'can_announce_trips': 'Imala beeksisuu danda\'a',
+      'rejected_inspection_note':
+          'Sakatta\'iinsi inni dhumaa kufeera. Ammas imala haaraa beeksisuu dandeessu; garuu imalli hundi ka\'uun dura mirkaneessa buufataa mataa isaa barbaada.',
+      'ethiopian_time_label': 'Sa\'aatii Itoophiyaa',
+      'departure_date_label': 'Guyyaa',
+      'departure_clock_label': 'Sa\'aatii',
+      'vehicle_select_label': 'Konkolaataa',
+      'announce_no_valid_permit_vehicle':
+          'Konkolaataan hayyama hojii sirrii qabu hin jiru. Opareetara Buufataa keessan quunnamaa.',
+      'announce_past_time_error':
+          'Sa\'aatiin ka\'umsaa yeroo darbe ta\'uu hin danda\'u.',
+      'error_license_expires_before_departure':
+          'Hayyamni konkolaachisummaa keessanii sa\'aatii ka\'umsaa filatame dura xumurama.',
+      'error_permit_expires_before_departure':
+          'Hayyamni hojii konkolaataa kanaa sa\'aatii ka\'umsaa filatame dura xumurama.',
+      'error_trip_overlap':
+          'Isin ykn konkolaataan kun naannoo sa\'aatii ka\'umsaa filatameetti imala biraa qaba.',
+      'total_delay_label': 'Turtii waliigalaa',
+      'new_departure_label': 'Ka\'umsa haaraa',
+      'original_departure_label': 'Isa duraa',
+      'delay_additive_note':
+          'Daqiiqaan turtii turtii duraanii kamiyyuu irratti dabalama.',
+      'current_total_delay_label': 'Turtii waliigalaa ammaa',
+      'delay_alert_sent_details_result':
+          'Beeksisni turtii imaltoota {notified}tti ergameera. Turtii waliigalaa: +{delay} daq. Isa duraa: {original}, ka\'umsa haaraa: {estimated}.',
     },
   };
 }

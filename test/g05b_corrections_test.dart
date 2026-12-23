@@ -170,7 +170,7 @@ void main() {
 
   group('VehicleStatusScreen compliance per selected vehicle', () {
     testWidgets(
-      'switches both ways between Approved and Rejected vehicles and shows checklist in blocked view',
+      'switches both ways between Approved and Rejected vehicles using normal view and checklist',
       (WidgetTester tester) async {
         _setTallViewport(tester);
         final lang = LanguageController('EN');
@@ -211,20 +211,22 @@ void main() {
         final verifiedBadge = _findStatusBadgeByLabel(tester, 'Verified');
         expect(verifiedBadge.tone, StatusTone.success);
         expect(find.byKey(const Key('apr_blocked_card')), findsNothing);
+        expect(find.byKey(const Key('rejected_inspection_note')), findsNothing);
         expect(find.byKey(const Key('apr_checklist_card')), findsOneWidget);
         expect(find.text('APR-7788'), findsOneWidget);
         expect(find.text('Passed'), findsOneWidget);
 
-        // Switch to Rejected vehicle.
+        // Switch to Rejected vehicle: stays in normal view with Failed badge, never Verified.
         await tester.tap(find.text('ET-22222'));
         await tester.pump();
 
-        final blockedBadge = _findStatusBadgeByLabel(tester, 'Blocked');
-        expect(blockedBadge.tone, StatusTone.danger);
+        final failedBadge = _findStatusBadgeByLabel(tester, 'Failed');
+        expect(failedBadge.tone, StatusTone.danger);
         expect(find.text('Verified'), findsNothing);
-        expect(find.byKey(const Key('apr_blocked_card')), findsOneWidget);
+        expect(find.byKey(const Key('apr_blocked_card')), findsNothing);
+        expect(find.byKey(const Key('rejected_inspection_note')), findsOneWidget);
         expect(
-          find.text(AppLocalizations.translate('EN', 'blocked_default_msg')),
+          find.text(AppLocalizations.translate('EN', 'rejected_inspection_note')),
           findsOneWidget,
         );
         expect(find.byKey(const Key('apr_checklist_card')), findsOneWidget);
@@ -240,6 +242,7 @@ void main() {
         final restoredBadge = _findStatusBadgeByLabel(tester, 'Verified');
         expect(restoredBadge.tone, StatusTone.success);
         expect(find.byKey(const Key('apr_blocked_card')), findsNothing);
+        expect(find.byKey(const Key('rejected_inspection_note')), findsNothing);
         expect(find.byKey(const Key('apr_checklist_card')), findsOneWidget);
         expect(find.text('APR-7788'), findsOneWidget);
       },

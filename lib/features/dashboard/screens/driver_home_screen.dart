@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/ethiopian_time.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/saved_data_notice.dart';
 import '../../../shared/widgets/status_badge.dart';
@@ -18,6 +19,7 @@ class DriverHomeScreen extends StatefulWidget {
   final DemandResponse? initialDemand;
   final ValueChanged<DriverTripModel>? onTripPublished;
   final ValueChanged<DriverTripModel>? onOpenManifest;
+  final DateTime Function()? clock;
 
   /// Bumped by the shell on reconnect so the screen reloads live data (FR-17).
   final int refreshSignal;
@@ -34,6 +36,7 @@ class DriverHomeScreen extends StatefulWidget {
     this.initialDemand,
     this.onTripPublished,
     this.onOpenManifest,
+    this.clock,
     this.refreshSignal = 0,
     this.isOffline = false,
     this.isOfflineListenable,
@@ -53,6 +56,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
 
   String _tr(String key) =>
       widget.languageController?.tr(key) ?? AppLocalizations.translate('EN', key);
+
+  DateTime _now() => widget.clock?.call() ?? DateTime.now();
 
   bool get _isOffline => widget.isOfflineListenable?.value ?? widget.isOffline;
 
@@ -165,7 +170,6 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   Future<void> _openAnnounceSheet(CorridorDemand corridor) async {
     if (_isOffline || _isShowingSavedData) return;
     final profile = _profile;
-    final vehicle = profile?.primaryVehicle;
     if (profile != null && !profile.canAnnounceTrip) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -181,7 +185,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     }
 
     final service = widget.dashboardService;
-    if (service == null || vehicle == null || vehicle.seatCapacity <= 0) {
+    if (service == null || profile == null || profile.vehicles.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: AppTheme.dangerFg,
@@ -189,9 +193,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             _tr(
               service == null
                   ? 'announce_service_unavailable'
-                  : (vehicle == null
-                      ? 'announce_no_vehicle'
-                      : 'announce_unknown_capacity'),
+                  : 'announce_no_vehicle',
             ),
           ),
         ),
@@ -199,12 +201,63 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
       return;
     }
 
+    final permitValidVehicles =
+        profile.vehicles.where((v) => v.isPermitValid).toList();
+    if (permitValidVehicles.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: AppTheme.dangerFg,
+          content: Text(_tr('announce_no_valid_permit_vehicle')),
+        ),
+      );
+      return;
+    }
+
+    final eligibleVehicles =
+        permitValidVehicles.where((v) => v.seatCapacity > 0).toList();
+    if (eligibleVehicles.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: AppTheme.dangerFg,
+          content: Text(_tr('announce_unknown_capacity')),
+        ),
+      );
+      return;
+    }
+
     var isOutbound = true;
-    var selectedSlotHours = 2;
-    final maxCapacity = vehicle.seatCapacity;
-    var offeredSeats = maxCapacity;
+    var selectedVehicle = eligibleVehicles.first;
+    var offeredSeats = selectedVehicle.seatCapacity;
+    final defaultDepUtc = EthiopianTime.defaultAnnounceDeparture(now: _now());
+    final defaultWall = EthiopianTime.toEthiopianWall(defaultDepUtc);
+    var selectedEthDate =
+        DateTime.utc(defaultWall.year, defaultWall.month, defaultWall.day);
+    var selectedEthTime =
+        TimeOfDay(hour: defaultWall.hour, minute: defaultWall.minute);
     var isPublishing = false;
     String? sheetError;
+
+    DateTime chosenDepartureUtc() => EthiopianTime.fromEthiopianWall(
+          selectedEthDate.year,
+          selectedEthDate.month,
+          selectedEthDate.day,
+          selectedEthTime.hour,
+          selectedEthTime.minute,
+        );
+
+    String? validateSelection() {
+      final depUtc = chosenDepartureUtc();
+      if (!depUtc.isAfter(_now().toUtc())) {
+        return _tr('announce_past_time_error');
+      }
+      if (profile.driver.licenseExpiry.toUtc().isBefore(depUtc)) {
+        return _tr('error_license_expires_before_departure');
+      }
+      if (selectedVehicle.permitExpiry.toUtc().isBefore(depUtc)) {
+        return _tr('error_permit_expires_before_departure');
+      }
+      return null;
+    }
 
     await showModalBottomSheet<void>(
       context: context,
@@ -217,128 +270,321 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
             final direction = isOutbound ? corridor.outbound : corridor.returnDirection;
+            final maxCapacity = selectedVehicle.seatCapacity;
+            final validationError = validateSelection();
+            final displayError = validationError ?? sheetError;
 
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                14,
-                20,
-                24 + MediaQuery.of(ctx).viewInsets.bottom,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: AppTheme.borderSlate,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ),
+            Future<void> pickDate() async {
+              final todayWall = EthiopianTime.todayEthiopianDate(now: _now());
+              final firstDate =
+                  DateTime(todayWall.year, todayWall.month, todayWall.day);
+              final lastDate = firstDate.add(const Duration(days: 60));
+              var initialDate = DateTime(
+                selectedEthDate.year,
+                selectedEthDate.month,
+                selectedEthDate.day,
+              );
+              if (initialDate.isBefore(firstDate)) initialDate = firstDate;
+              if (initialDate.isAfter(lastDate)) initialDate = lastDate;
+
+              final picked = await showDatePicker(
+                context: ctx,
+                initialDate: initialDate,
+                firstDate: firstDate,
+                lastDate: lastDate,
+              );
+              if (picked != null && ctx.mounted) {
+                setSheetState(() {
+                  selectedEthDate =
+                      DateTime.utc(picked.year, picked.month, picked.day);
+                  sheetError = null;
+                });
+              }
+            }
+
+            Future<void> pickTime() async {
+              final picked = await showTimePicker(
+                context: ctx,
+                initialTime: selectedEthTime,
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(alwaysUse24HourFormat: true),
+                  child: child!,
+                ),
+              );
+              if (picked != null && ctx.mounted) {
+                setSheetState(() {
+                  selectedEthTime = picked;
+                  sheetError = null;
+                });
+              }
+            }
+
+            return SafeArea(
+              top: false,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(ctx).size.height * 0.9,
+                ),
+                child: SingleChildScrollView(
+                  key: const Key('announce_sheet_scroll'),
+                  padding: EdgeInsets.fromLTRB(
+                    18,
+                    12,
+                    18,
+                    16 + MediaQuery.of(ctx).viewInsets.bottom,
                   ),
-                  const SizedBox(height: 14),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        _tr('announce_sheet_title'),
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.textPrimary,
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: AppTheme.borderSlate,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
                         ),
                       ),
-                      IconButton(
-                        onPressed: () => Navigator.of(ctx).pop(),
-                        icon: const Icon(Icons.close, size: 20),
+                      const SizedBox(height: 10),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _tr('announce_sheet_title'),
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.textPrimary,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => Navigator.of(ctx).pop(),
+                            icon: const Icon(Icons.close, size: 20),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  // Outbound / Return toggle
-                  Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: AppTheme.canvasBg,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppTheme.borderSlate),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _DirectionTab(
-                            label: '${_tr('outbound_label')} (${corridor.outbound.totalWaiting})',
-                            selected: isOutbound,
-                            onTap: () => setSheetState(() {
-                              isOutbound = true;
-                              sheetError = null;
-                            }),
-                          ),
+                      const SizedBox(height: 8),
+                      // Outbound / Return toggle
+                      Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: AppTheme.canvasBg,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppTheme.borderSlate),
                         ),
-                        Expanded(
-                          child: _DirectionTab(
-                            label: '${_tr('return_label')} (${corridor.returnDirection.totalWaiting})',
-                            selected: !isOutbound,
-                            onTap: () => setSheetState(() {
-                              isOutbound = false;
-                              sheetError = null;
-                            }),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppTheme.elevatedSurface,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppTheme.borderSlate),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${direction.origin} → ${direction.destination}',
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${_tr('station_label')}: ${direction.originStationName}',
-                          style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: DropdownButtonFormField<int>(
-                          initialValue: selectedSlotHours,
-                          decoration: InputDecoration(labelText: _tr('departure_time_label')),
-                          items: [
-                            DropdownMenuItem(value: 2, child: Text(_tr('in_2_hours'))),
-                            DropdownMenuItem(value: 4, child: Text(_tr('in_4_hours'))),
-                            DropdownMenuItem(value: 24, child: Text(_tr('tomorrow_0800'))),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: _DirectionTab(
+                                label:
+                                    '${_tr('outbound_label')} (${corridor.outbound.totalWaiting})',
+                                selected: isOutbound,
+                                onTap: () => setSheetState(() {
+                                  isOutbound = true;
+                                  sheetError = null;
+                                }),
+                              ),
+                            ),
+                            Expanded(
+                              child: _DirectionTab(
+                                label:
+                                    '${_tr('return_label')} (${corridor.returnDirection.totalWaiting})',
+                                selected: !isOutbound,
+                                onTap: () => setSheetState(() {
+                                  isOutbound = false;
+                                  sheetError = null;
+                                }),
+                              ),
+                            ),
                           ],
-                          onChanged: (v) =>
-                              setSheetState(() => selectedSlotHours = v ?? selectedSlotHours),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.elevatedSurface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppTheme.borderSlate),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${direction.origin} → ${direction.destination}',
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              eligibleVehicles.length == 1
+                                  ? '${_tr('station_label')}: ${direction.originStationName} • ${selectedVehicle.plateNo} (${selectedVehicle.seatCapacity} ${_tr('seats_word')})'
+                                  : '${_tr('station_label')}: ${direction.originStationName}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppTheme.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (eligibleVehicles.length > 1) ...[
+                        const SizedBox(height: 10),
+                        DropdownButtonFormField<String>(
+                          key: const Key('announce_vehicle_dropdown'),
+                          isExpanded: true,
+                          initialValue: selectedVehicle.id,
+                          decoration: InputDecoration(
+                            labelText: _tr('vehicle_select_label'),
+                          ),
+                          items: eligibleVehicles
+                              .map(
+                                (v) => DropdownMenuItem<String>(
+                                  value: v.id,
+                                  child: Text(
+                                    '${v.plateNo} · ${v.seatCapacity} ${_tr('seats_word')}',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: isPublishing
+                              ? null
+                              : (vId) {
+                                  if (vId == null) return;
+                                  final next = eligibleVehicles.firstWhere(
+                                    (v) => v.id == vId,
+                                    orElse: () => selectedVehicle,
+                                  );
+                                  setSheetState(() {
+                                    selectedVehicle = next;
+                                    offeredSeats = next.seatCapacity;
+                                    sheetError = null;
+                                  });
+                                },
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              _tr('departure_time_label'),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.textMuted,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _tr('ethiopian_time_label'),
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.primaryTeal,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: OutlinedButton.icon(
+                              key: const Key('announce_date_picker_btn'),
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 48),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 10,
+                                ),
+                                backgroundColor: AppTheme.elevatedSurface,
+                                foregroundColor: AppTheme.textPrimary,
+                                side: const BorderSide(
+                                  color: AppTheme.borderSlate,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              onPressed: isPublishing ? null : pickDate,
+                              icon: const Icon(
+                                Icons.calendar_today_outlined,
+                                size: 16,
+                                color: AppTheme.accentLime,
+                              ),
+                              label: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  EthiopianTime.formatWallDate(selectedEthDate),
+                                  maxLines: 1,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            flex: 2,
+                            child: OutlinedButton.icon(
+                              key: const Key('announce_time_picker_btn'),
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 48),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 10,
+                                ),
+                                backgroundColor: AppTheme.elevatedSurface,
+                                foregroundColor: AppTheme.textPrimary,
+                                side: const BorderSide(
+                                  color: AppTheme.borderSlate,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              onPressed: isPublishing ? null : pickTime,
+                              icon: const Icon(
+                                Icons.schedule_rounded,
+                                size: 16,
+                                color: AppTheme.accentLime,
+                              ),
+                              label: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  '${selectedEthTime.hour.toString().padLeft(2, '0')}:'
+                                  '${selectedEthTime.minute.toString().padLeft(2, '0')}',
+                                  maxLines: 1,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      KeyedSubtree(
+                        key: const Key('announce_seats_dropdown'),
                         child: DropdownButtonFormField<int>(
+                          key: ValueKey('seats_${selectedVehicle.id}'),
+                          isExpanded: true,
                           initialValue: offeredSeats,
-                          decoration: InputDecoration(labelText: _tr('offered_seats_label')),
+                          decoration: InputDecoration(
+                            labelText: _tr('offered_seats_label'),
+                          ),
                           items: [
                             DropdownMenuItem(
                               value: maxCapacity,
@@ -350,127 +596,150 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                                 child: Text('${maxCapacity - 4} / $maxCapacity'),
                               ),
                           ],
-                          onChanged: (v) =>
-                              setSheetState(() => offeredSeats = v ?? offeredSeats),
+                          onChanged: isPublishing
+                              ? null
+                              : (v) => setSheetState(
+                                    () => offeredSeats = v ?? offeredSeats,
+                                  ),
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    decoration: BoxDecoration(
-                      color: AppTheme.mintSurface,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppTheme.mintBorder),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          _tr('official_mol_fare'),
-                          style: const TextStyle(
-                            color: AppTheme.primaryTeal,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13,
-                          ),
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
                         ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.mintSurface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppTheme.mintBorder),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                _tr('official_mol_fare'),
+                                style: const TextStyle(
+                                  color: AppTheme.primaryTeal,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '${direction.officialFareEtb.toStringAsFixed(2)} ETB',
+                              style: const TextStyle(
+                                color: AppTheme.primaryTeal,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (displayError != null) ...[
+                        const SizedBox(height: 8),
                         Text(
-                          '${direction.officialFareEtb.toStringAsFixed(2)} ETB',
+                          displayError,
+                          key: const Key('announce_sheet_error'),
                           style: const TextStyle(
-                            color: AppTheme.primaryTeal,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 15,
+                            color: AppTheme.dangerFg,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ],
-                    ),
-                  ),
-                  if (sheetError != null) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      sheetError!,
-                      style: const TextStyle(
-                        color: AppTheme.dangerFg,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 14),
-                  ListenableBuilder(
-                    listenable: Listenable.merge(<Listenable?>[
-                      widget.languageController,
-                      widget.isOfflineListenable,
-                    ]),
-                    builder: (context, _) {
-                      final offlineNow = _isOffline;
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (offlineNow) ...[
-                            Text(
-                              _tr('action_disabled_offline'),
-                              style: const TextStyle(
-                                color: AppTheme.warningFg,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
+                      const SizedBox(height: 12),
+                      ListenableBuilder(
+                        listenable: Listenable.merge(<Listenable?>[
+                          widget.languageController,
+                          widget.isOfflineListenable,
+                        ]),
+                        builder: (context, _) {
+                          final offlineNow = _isOffline;
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (offlineNow) ...[
+                                Text(
+                                  _tr('action_disabled_offline'),
+                                  style: const TextStyle(
+                                    color: AppTheme.warningFg,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                              ],
+                              PrimaryButton(
+                                key: const Key('publish_trip_confirm_btn'),
+                                label: _tr('publish_trip_btn'),
+                                height: 48,
+                                isLoading: isPublishing,
+                                onPressed: offlineNow
+                                    ? null
+                                    : () async {
+                                        if (_isOffline || isPublishing) return;
+                                        final localError = validateSelection();
+                                        if (localError != null) {
+                                          setSheetState(() {
+                                            sheetError = localError;
+                                          });
+                                          return;
+                                        }
+                                        final routeId = direction.routeId;
+                                        if (routeId == null ||
+                                            routeId.trim().isEmpty) {
+                                          setSheetState(() {
+                                            sheetError = _tr(
+                                              'direction_unavailable_error',
+                                            );
+                                          });
+                                          return;
+                                        }
+                                        setSheetState(() {
+                                          isPublishing = true;
+                                          sheetError = null;
+                                        });
+                                        try {
+                                          final depUtc = chosenDepartureUtc();
+                                          final created =
+                                              await service.announceTrip(
+                                            routeId: routeId,
+                                            vehicleId: selectedVehicle.id,
+                                            plannedDeparture: depUtc,
+                                            offeredSeats: offeredSeats,
+                                          );
+                                          if (!ctx.mounted) return;
+                                          Navigator.of(ctx).pop();
+                                          widget.onTripPublished?.call(created);
+                                          await _showTripPublishedDialog(
+                                            created,
+                                          );
+                                          if (!mounted) return;
+                                          await _loadDashboard();
+                                        } on ApiException catch (e) {
+                                          if (!ctx.mounted) return;
+                                          setSheetState(() {
+                                            isPublishing = false;
+                                            sheetError =
+                                                AppLocalizations.formatApiError(
+                                              e,
+                                              _tr,
+                                            );
+                                          });
+                                        }
+                                      },
                               ),
-                            ),
-                            const SizedBox(height: 8),
-                          ],
-                          PrimaryButton(
-                            key: const Key('publish_trip_confirm_btn'),
-                            label: _tr('publish_trip_btn'),
-                            isLoading: isPublishing,
-                            onPressed: offlineNow
-                                ? null
-                                : () async {
-                                    if (_isOffline || isPublishing) return;
-                                    final routeId = direction.routeId;
-                                    if (routeId == null || routeId.trim().isEmpty) {
-                                      setSheetState(() {
-                                        sheetError = _tr('direction_unavailable_error');
-                                      });
-                                      return;
-                                    }
-                                    setSheetState(() {
-                                      isPublishing = true;
-                                      sheetError = null;
-                                    });
-                                    try {
-                                      final dep = selectedSlotHours == 24
-                                          ? DateTime.now()
-                                              .add(const Duration(days: 1))
-                                              .copyWith(hour: 8, minute: 0)
-                                          : DateTime.now()
-                                              .add(Duration(hours: selectedSlotHours));
-                                      final created = await service.announceTrip(
-                                        routeId: routeId,
-                                        vehicleId: vehicle.id,
-                                        plannedDeparture: dep,
-                                        offeredSeats: offeredSeats,
-                                      );
-                                      if (!ctx.mounted) return;
-                                      Navigator.of(ctx).pop();
-                                      widget.onTripPublished?.call(created);
-                                      await _showTripPublishedDialog(created);
-                                      if (!mounted) return;
-                                      await _loadDashboard();
-                                    } on ApiException catch (e) {
-                                      if (!ctx.mounted) return;
-                                      setSheetState(() {
-                                        isPublishing = false;
-                                        sheetError = AppLocalizations.formatApiError(e, _tr);
-                                      });
-                                    }
-                                  },
-                          ),
-                        ],
-                      );
-                    },
+                            ],
+                          );
+                        },
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             );
           },
@@ -665,11 +934,15 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
           else if (selectedCorridor == null || selectedCorridor.totalWaiting == 0)
             _buildEmptyDemandCard(corridors)
           else ...[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
                     _isSameCalendarDay(_selectedDate, DateTime.now())
                         ? _tr('corridor_demand_today')
                         : '${_tr('corridor_demand_today').split('·').first.trim()} · ${_formatApiDate(_selectedDate)}',
@@ -680,17 +953,16 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                       color: AppTheme.textMuted,
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  '${selectedCorridor.officialFareEtb.toStringAsFixed(0)} ETB ${_tr('mol_short')}',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.primaryTeal,
+                  Text(
+                    '${selectedCorridor.officialFareEtb.toStringAsFixed(0)} ETB ${_tr('mol_short')}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.primaryTeal,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: 8),
             Row(
@@ -841,49 +1113,71 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     final plate = profile.primaryVehicle?.plateNo ?? _tr('no_vehicle');
     final stationName = profile.stationName.trim();
     final subtitle = stationName.isEmpty ? plate : '$plate • $stationName';
+    final badge = StatusBadge(
+      label: profile.canAnnounceTrip
+          ? _tr('can_announce_trips')
+          : _tr('flagged_status'),
+      tone: profile.canAnnounceTrip ? StatusTone.success : StatusTone.danger,
+    );
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 20,
-              backgroundColor: AppTheme.mintSurface,
-              child: Text(
-                profile.driver.initials,
-                style: const TextStyle(
-                  color: AppTheme.primaryTeal,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 13,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    profile.driver.name,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Large text or a narrow page leaves no room beside the name.
+            final textScale = MediaQuery.textScalerOf(context).scale(12) / 12;
+            final badgeBesideName = constraints.maxWidth / textScale >= 350;
+            final identity = Row(
+              children: [
+                CircleAvatar(
+                  radius: 20,
+                  backgroundColor: AppTheme.mintSurface,
+                  child: Text(
+                    profile.driver.initials,
                     style: const TextStyle(
+                      color: AppTheme.primaryTeal,
                       fontWeight: FontWeight.w800,
-                      fontSize: 15,
-                      color: AppTheme.textPrimary,
+                      fontSize: 13,
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        profile.driver.name,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                          color: AppTheme.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                      ),
+                    ],
                   ),
+                ),
+                if (badgeBesideName) ...[
+                  const SizedBox(width: 8),
+                  badge,
                 ],
-              ),
-            ),
-            StatusBadge(
-              label: profile.canAnnounceTrip ? _tr('apr_ready') : _tr('flagged_status'),
-              tone: profile.canAnnounceTrip ? StatusTone.success : StatusTone.danger,
-            ),
-          ],
+              ],
+            );
+            if (badgeBesideName) return identity;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                identity,
+                const SizedBox(height: 10),
+                badge,
+              ],
+            );
+          },
         ),
       ),
     );
@@ -962,11 +1256,15 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
                     _tr('next_peak_window'),
                     style: const TextStyle(
                       fontSize: 11,
@@ -975,13 +1273,16 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                       color: AppTheme.textMuted,
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                StatusBadge(
-                  label: corridor.totalWaiting >= 20 ? _tr('high_demand') : _tr('moderate_demand'),
-                  tone: corridor.totalWaiting >= 20 ? StatusTone.info : StatusTone.neutral,
-                ),
-              ],
+                  StatusBadge(
+                    label: corridor.totalWaiting >= 20
+                        ? _tr('high_demand')
+                        : _tr('moderate_demand'),
+                    tone: corridor.totalWaiting >= 20
+                        ? StatusTone.info
+                        : StatusTone.neutral,
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 10),
             Row(
@@ -1177,6 +1478,8 @@ class _DirectionTab extends StatelessWidget {
         child: Text(
           label,
           textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w800,
