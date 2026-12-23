@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/primary_button.dart';
+import '../../../shared/widgets/saved_data_notice.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../trips/models/trip_model.dart';
 import '../models/vehicle_model.dart';
@@ -18,6 +20,10 @@ class VehicleStatusScreen extends StatefulWidget {
   /// Bumped by the shell on reconnect so the screen reloads live data (FR-17).
   final int refreshSignal;
 
+  /// Current shell offline state and reactive updates.
+  final bool isOffline;
+  final ValueListenable<bool>? isOfflineListenable;
+
   const VehicleStatusScreen({
     super.key,
     this.vehicleService,
@@ -25,6 +31,8 @@ class VehicleStatusScreen extends StatefulWidget {
     this.initialState,
     this.onOpenProfile,
     this.refreshSignal = 0,
+    this.isOffline = false,
+    this.isOfflineListenable,
   });
 
   @override
@@ -74,7 +82,12 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
       setState(() => _state = result);
     } on ApiException catch (e) {
       if (!mounted) return;
-      setState(() => _errorMessage = e.message);
+      setState(
+        () => _errorMessage = AppLocalizations.formatApiError(
+          e,
+          widget.languageController.tr,
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -114,6 +127,16 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           if (_isLoading) const LinearProgressIndicator(minHeight: 2),
+          if (state != null && state.isFromCache) ...[
+            SavedDataNotice(
+              key: const Key('vehicle_saved_data_notice'),
+              cachedAt: state.cachedAt,
+              languageController: widget.languageController,
+              onRefresh: _loadCompliance,
+              isLoading: _isLoading,
+            ),
+            const SizedBox(height: 12),
+          ],
           if (_errorMessage != null) ...[
             Card(
               color: AppTheme.dangerBg,

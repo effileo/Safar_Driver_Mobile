@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/saved_data_notice.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../models/trip_model.dart';
 import '../services/trip_service.dart';
@@ -16,6 +18,10 @@ class AssignedTripsScreen extends StatefulWidget {
   /// Bumped by the shell on reconnect so the screen reloads live data (FR-17).
   final int refreshSignal;
 
+  /// Current shell offline state and reactive updates.
+  final bool isOffline;
+  final ValueListenable<bool>? isOfflineListenable;
+
   const AssignedTripsScreen({
     super.key,
     this.trips = const [],
@@ -23,6 +29,8 @@ class AssignedTripsScreen extends StatefulWidget {
     this.languageController,
     this.onOpenManifest,
     this.refreshSignal = 0,
+    this.isOffline = false,
+    this.isOfflineListenable,
   });
 
   @override
@@ -44,6 +52,8 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
 
   late List<DriverTripModel> _trips;
   String _selectedFilter = 'All';
+  bool _isFromCache = false;
+  DateTime? _cachedAt;
   bool _isLoading = false;
   String? _errorMessage;
 
@@ -100,10 +110,14 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
     try {
       final result = await service.fetchDriverTrips();
       if (!mounted) return;
-      setState(() => _trips = result.trips);
+      setState(() {
+        _trips = result.trips;
+        _isFromCache = result.isFromCache;
+        _cachedAt = result.cachedAt;
+      });
     } on ApiException catch (e) {
       if (!mounted) return;
-      setState(() => _errorMessage = e.message);
+      setState(() => _errorMessage = AppLocalizations.formatApiError(e, _tr));
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -129,6 +143,16 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           if (_isLoading) const LinearProgressIndicator(minHeight: 2),
+          if (_isFromCache) ...[
+            SavedDataNotice(
+              key: const Key('trips_saved_data_notice'),
+              cachedAt: _cachedAt,
+              languageController: widget.languageController,
+              onRefresh: _loadTrips,
+              isLoading: _isLoading,
+            ),
+            const SizedBox(height: 12),
+          ],
           if (_errorMessage != null) ...[
             Card(
               color: AppTheme.warningBg,

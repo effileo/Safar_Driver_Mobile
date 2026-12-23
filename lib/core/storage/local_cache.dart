@@ -18,8 +18,12 @@ class CachedSnapshot {
 class LocalCache {
   static const String _keyToken = 'safar_driver_token';
   static const String _keyLanguage = 'safar_driver_lang';
+  static const String _keyPendingLanguage = 'safar_driver_pending_lang';
   static const String _keyDriverProfile = 'safar_driver_profile';
-  static const String _keyDemandSnapshot = 'safar_cache_demand';
+  static const String _legacyKeyDemandSnapshot = 'safar_cache_demand';
+  static const String _demandPrefix = 'safar_cache_demand_v2_';
+  static const String _keyDemandIndex = 'safar_cache_demand_index';
+  static const int maxDemandSnapshots = 14;
   static const String _keyTripsSnapshot = 'safar_cache_trips';
   static const String _keySettlementsSnapshot = 'safar_cache_settlements_v2';
   static const String _legacyKeySettlementsSnapshot = 'safar_cache_settlements';
@@ -60,6 +64,28 @@ class LocalCache {
       return lang;
     }
     return AppConfig.defaultLanguage;
+  }
+
+  Future<void> savePendingLanguage(String lang) async {
+    final normalized = AppConfig.supportedLanguages.contains(lang)
+        ? lang
+        : AppConfig.defaultLanguage;
+    final prefs = await _ensurePrefs();
+    await prefs.setString(_keyPendingLanguage, normalized);
+  }
+
+  Future<String?> readPendingLanguage() async {
+    final prefs = await _ensurePrefs();
+    final lang = prefs.getString(_keyPendingLanguage);
+    if (lang != null && AppConfig.supportedLanguages.contains(lang)) {
+      return lang;
+    }
+    return null;
+  }
+
+  Future<void> clearPendingLanguage() async {
+    final prefs = await _ensurePrefs();
+    await prefs.remove(_keyPendingLanguage);
   }
 
   Future<void> saveDriverProfile(Map<String, dynamic> profile) async {
@@ -106,11 +132,72 @@ class LocalCache {
     }
   }
 
-  Future<void> saveDemandSnapshot(Map<String, dynamic> data) =>
-      _saveSnapshot(_keyDemandSnapshot, data);
+  static String _normalizeDemandKeyPart(String? value, {required String fallback}) {
+    final trimmed = value?.trim() ?? '';
+    return trimmed.isEmpty ? fallback : Uri.encodeComponent(trimmed);
+  }
 
-  Future<CachedSnapshot?> readDemandSnapshot() =>
-      _readSnapshot(_keyDemandSnapshot);
+  static String _demandKey({String? date, String? routeId}) {
+    final datePart = _normalizeDemandKeyPart(date, fallback: '_default_date_');
+    final routePart = _normalizeDemandKeyPart(routeId, fallback: '_all_routes_');
+    return '$_demandPrefix${datePart}__$routePart';
+  }
+
+  Future<void> saveDemandSnapshot(
+    Map<String, dynamic> data, {
+    String? date,
+    String? routeId,
+  }) async {
+    final prefs = await _ensurePrefs();
+    await prefs.remove(_legacyKeyDemandSnapshot);
+
+    final targetKey = _demandKey(date: date, routeId: routeId);
+    final existingKeys = prefs
+        .getKeys()
+        .where((key) => key.startsWith(_demandPrefix))
+        .toSet();
+
+    final rawIndex = prefs.getStringList(_keyDemandIndex) ?? const <String>[];
+    final orderedKeys = <String>[];
+    for (final key in rawIndex) {
+      if (existingKeys.contains(key) && !orderedKeys.contains(key)) {
+        orderedKeys.add(key);
+      }
+    }
+
+    final orphanKeys = existingKeys
+        .where((key) => !orderedKeys.contains(key))
+        .toList();
+    if (orphanKeys.length > 1) {
+      final timestamps = <String, DateTime>{};
+      for (final key in orphanKeys) {
+        final snapshot = await _readSnapshot(key);
+        timestamps[key] =
+            snapshot?.cachedAt ?? DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+      }
+      orphanKeys.sort((a, b) => timestamps[a]!.compareTo(timestamps[b]!));
+    }
+    orderedKeys.addAll(orphanKeys);
+
+    orderedKeys.remove(targetKey);
+    await _saveSnapshot(targetKey, data);
+    orderedKeys.add(targetKey);
+
+    while (orderedKeys.length > maxDemandSnapshots) {
+      final oldestKey = orderedKeys.removeAt(0);
+      await prefs.remove(oldestKey);
+    }
+    await prefs.setStringList(_keyDemandIndex, orderedKeys);
+  }
+
+  Future<CachedSnapshot?> readDemandSnapshot({
+    String? date,
+    String? routeId,
+  }) async {
+    final prefs = await _ensurePrefs();
+    await prefs.remove(_legacyKeyDemandSnapshot);
+    return _readSnapshot(_demandKey(date: date, routeId: routeId));
+  }
 
   Future<void> saveTripsSnapshot(Map<String, dynamic> data) =>
       _saveSnapshot(_keyTripsSnapshot, data);
@@ -145,12 +232,22 @@ class LocalCache {
   Future<void> clearSession() async {
     final prefs = await _ensurePrefs();
     await prefs.remove(_keyToken);
+    await prefs.remove(_keyPendingLanguage);
     await prefs.remove(_keyDriverProfile);
-    await prefs.remove(_keyDemandSnapshot);
+    await prefs.remove(_legacyKeyDemandSnapshot);
+    await prefs.remove(_keyDemandIndex);
     await prefs.remove(_keyTripsSnapshot);
     await prefs.remove(_keySettlementsSnapshot);
     await prefs.remove(_legacyKeySettlementsSnapshot);
     await prefs.remove(_keyVehicleSnapshot);
+
+    final demandKeys = prefs
+        .getKeys()
+        .where((key) => key.startsWith(_demandPrefix))
+        .toList();
+    for (final key in demandKeys) {
+      await prefs.remove(key);
+    }
 
     final manifestKeys = prefs
         .getKeys()

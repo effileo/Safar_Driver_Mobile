@@ -1,5 +1,37 @@
 import 'package:flutter/material.dart';
 import '../../core/config/app_config.dart';
+import '../../core/l10n/app_localizations.dart';
+import '../../core/network/api_client.dart';
+import '../../features/auth/services/auth_service.dart';
+
+/// Persists [lang] via [authService] and shows a snackbar if saving fails.
+Future<void> persistLanguageWithFeedback({
+  required BuildContext context,
+  required AuthService authService,
+  required LanguageController languageController,
+  required String lang,
+}) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  try {
+    await authService.updateLanguage(lang);
+  } on ApiException catch (e) {
+    if (messenger == null || !messenger.mounted) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(AppLocalizations.formatApiError(e, languageController.tr)),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  } catch (_) {
+    if (messenger == null || !messenger.mounted) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(languageController.tr('language_update_failed')),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+}
 
 /// Compact EN | AM | AO segmented pill matching the Safar Driver Figma topbar.
 class LanguageSwitcher extends StatelessWidget {

@@ -18,10 +18,14 @@ class AprCapabilityItem {
 class VehicleComplianceState {
   final DriverComplianceProfile profile;
   final List<AprCapabilityItem> checklist;
+  final bool isFromCache;
+  final DateTime? cachedAt;
 
   const VehicleComplianceState({
     required this.profile,
     required this.checklist,
+    this.isFromCache = false,
+    this.cachedAt,
   });
 
   static List<AprCapabilityItem> buildChecklist(
@@ -85,10 +89,16 @@ class VehicleComplianceState {
     return [permitItem, licenseItem, stationCheckItem];
   }
 
-  factory VehicleComplianceState.fromProfile(DriverComplianceProfile profile) {
+  factory VehicleComplianceState.fromProfile(
+    DriverComplianceProfile profile, {
+    bool? isFromCache,
+    DateTime? cachedAt,
+  }) {
     return VehicleComplianceState(
       profile: profile,
       checklist: buildChecklist(profile, vehicle: profile.primaryVehicle),
+      isFromCache: isFromCache ?? profile.isFromCache,
+      cachedAt: cachedAt ?? profile.cachedAt,
     );
   }
 }

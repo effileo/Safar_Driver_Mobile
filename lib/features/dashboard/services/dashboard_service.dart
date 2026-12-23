@@ -46,11 +46,14 @@ class DashboardService {
 
     try {
       final data = await apiClient.get('/api/drivers/demand', queryParameters: query);
-      await localCache.saveDemandSnapshot(data);
+      await localCache.saveDemandSnapshot(data, date: date, routeId: routeId);
       return DemandResponse.fromJson(data);
     } on ApiException catch (e) {
       if (e.isNetworkError) {
-        final cached = await localCache.readDemandSnapshot();
+        final cached = await localCache.readDemandSnapshot(
+          date: date,
+          routeId: routeId,
+        );
         if (cached != null) {
           return DemandResponse.fromJson(
             cached.data,

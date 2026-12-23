@@ -43,14 +43,20 @@ class ApiException implements Exception {
 
 /// Unified JSON REST client for the Safar Node.js backend.
 class ApiClient {
+  static const String _networkErrorMessage =
+      'Cannot reach the server. Check your connection and try again.';
+
   final http.Client _client;
   final String baseUrl;
+  void Function()? onUnauthorized;
   String? _token;
+  String? _lastNotifiedUnauthorizedToken;
 
   ApiClient({
     http.Client? client,
     String? baseUrl,
     String? initialToken,
+    this.onUnauthorized,
   })  : _client = client ?? http.Client(),
         baseUrl = baseUrl ?? AppConfig.apiBaseUrl,
         _token = initialToken;
@@ -58,7 +64,10 @@ class ApiClient {
   String? get token => _token;
 
   void setToken(String? token) {
-    _token = token;
+    if (_token != token) {
+      _token = token;
+      _lastNotifiedUnauthorizedToken = null;
+    }
   }
 
   Uri _buildUri(String path, [Map<String, String>? queryParameters]) {
@@ -70,14 +79,17 @@ class ApiClient {
     return uri.replace(queryParameters: queryParameters);
   }
 
-  Map<String, String> _buildHeaders({bool hasBody = false}) {
+  Map<String, String> _buildHeaders({
+    bool hasBody = false,
+    bool includeAuth = true,
+  }) {
     final headers = <String, String>{
       'Accept': 'application/json',
     };
     if (hasBody) {
       headers['Content-Type'] = 'application/json';
     }
-    if (_token != null && _token!.isNotEmpty) {
+    if (includeAuth && _token != null && _token!.isNotEmpty) {
       headers['Authorization'] = 'Bearer $_token';
     }
     return headers;
@@ -87,11 +99,13 @@ class ApiClient {
     String path, {
     Map<String, String>? queryParameters,
   }) {
+    final sentToken = _token;
     return _send(
       () => _client.get(
         _buildUri(path, queryParameters),
         headers: _buildHeaders(),
       ),
+      sentToken: sentToken,
     );
   }
 
@@ -99,12 +113,18 @@ class ApiClient {
     String path, {
     Map<String, dynamic>? body,
   }) {
+    final normalizedPath = path.startsWith('/') ? path : '/$path';
+    final isLoginRequest = normalizedPath == '/api/auth/driver/login';
+    final includeAuth = !isLoginRequest;
+    final sentToken = includeAuth ? _token : null;
     return _send(
       () => _client.post(
         _buildUri(path),
-        headers: _buildHeaders(hasBody: true),
+        headers: _buildHeaders(hasBody: true, includeAuth: includeAuth),
         body: jsonEncode(body ?? <String, dynamic>{}),
       ),
+      sentToken: sentToken,
+      notifyOnUnauthorized: includeAuth,
     );
   }
 
@@ -112,16 +132,22 @@ class ApiClient {
     String path, {
     Map<String, dynamic>? body,
   }) {
+    final sentToken = _token;
     return _send(
       () => _client.patch(
         _buildUri(path),
         headers: _buildHeaders(hasBody: true),
         body: jsonEncode(body ?? <String, dynamic>{}),
       ),
+      sentToken: sentToken,
     );
   }
 
-  Future<Map<String, dynamic>> _send(Future<http.Response> Function() execute) async {
+  Future<Map<String, dynamic>> _send(
+    Future<http.Response> Function() execute, {
+    String? sentToken,
+    bool notifyOnUnauthorized = true,
+  }) async {
     try {
       final response = await execute().timeout(AppConfig.requestTimeout);
       final decoded = _decodeBody(response.body);
@@ -132,6 +158,16 @@ class ApiClient {
           return data;
         }
         return decoded;
+      }
+
+      if (response.statusCode == 401 &&
+          notifyOnUnauthorized &&
+          sentToken != null &&
+          sentToken.isNotEmpty &&
+          sentToken == _token &&
+          _lastNotifiedUnauthorizedToken != sentToken) {
+        _lastNotifiedUnauthorizedToken = sentToken;
+        onUnauthorized?.call();
       }
 
       final errorObj = decoded['error'];
@@ -156,21 +192,21 @@ class ApiClient {
       throw const ApiException(
         statusCode: 0,
         code: 'REQUEST_TIMEOUT',
-        message: 'Connection timed out. Showing cached data or dial *842#.',
+        message: _networkErrorMessage,
         isNetworkError: true,
       );
     } on SocketException {
       throw const ApiException(
         statusCode: 0,
         code: 'NETWORK_OFFLINE',
-        message: 'No internet connection. Switch to offline cache or dial *842#.',
+        message: _networkErrorMessage,
         isNetworkError: true,
       );
-    } on http.ClientException catch (e) {
-      throw ApiException(
+    } on http.ClientException {
+      throw const ApiException(
         statusCode: 0,
         code: 'NETWORK_ERROR',
-        message: e.message,
+        message: _networkErrorMessage,
         isNetworkError: true,
       );
     }

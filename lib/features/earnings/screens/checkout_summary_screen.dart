@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/primary_button.dart';
+import '../../../shared/widgets/saved_data_notice.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../services/earnings_service.dart';
 
@@ -16,12 +18,18 @@ class CheckoutSummaryScreen extends StatefulWidget {
   /// Bumped by the shell on reconnect so the screen reloads live data (FR-17).
   final int refreshSignal;
 
+  /// Current shell offline state and reactive updates.
+  final bool isOffline;
+  final ValueListenable<bool>? isOfflineListenable;
+
   const CheckoutSummaryScreen({
     super.key,
     this.earningsService,
     this.languageController,
     this.initialData,
     this.refreshSignal = 0,
+    this.isOffline = false,
+    this.isOfflineListenable,
   });
 
   @override
@@ -111,7 +119,7 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
       });
     } on ApiException catch (e) {
       if (!mounted) return;
-      setState(() => _errorMessage = e.message);
+      setState(() => _errorMessage = AppLocalizations.formatApiError(e, _tr));
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -178,6 +186,16 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           if (_isLoading) const LinearProgressIndicator(minHeight: 2),
+          if (_data.isFromCache) ...[
+            SavedDataNotice(
+              key: const Key('settlements_saved_data_notice'),
+              cachedAt: _data.cachedAt,
+              languageController: widget.languageController,
+              onRefresh: _loadSettlements,
+              isLoading: _isLoading,
+            ),
+            const SizedBox(height: 12),
+          ],
           if (_errorMessage != null) ...[
             Card(
               color: AppTheme.warningBg,

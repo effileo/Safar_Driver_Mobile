@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/primary_button.dart';
+import '../../../shared/widgets/saved_data_notice.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../trips/models/trip_model.dart';
 import '../services/dashboard_service.dart';
@@ -20,6 +22,10 @@ class DriverHomeScreen extends StatefulWidget {
   /// Bumped by the shell on reconnect so the screen reloads live data (FR-17).
   final int refreshSignal;
 
+  /// Current shell offline state and reactive updates.
+  final bool isOffline;
+  final ValueListenable<bool>? isOfflineListenable;
+
   const DriverHomeScreen({
     super.key,
     this.dashboardService,
@@ -29,6 +35,8 @@ class DriverHomeScreen extends StatefulWidget {
     this.onTripPublished,
     this.onOpenManifest,
     this.refreshSignal = 0,
+    this.isOffline = false,
+    this.isOfflineListenable,
   });
 
   @override
@@ -46,7 +54,19 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   String _tr(String key) =>
       widget.languageController?.tr(key) ?? AppLocalizations.translate('EN', key);
 
+  bool get _isOffline => widget.isOfflineListenable?.value ?? widget.isOffline;
+
+  bool get _isShowingSavedData =>
+      (_demand?.isFromCache ?? false) || (_profile?.isFromCache ?? false);
+
+  DateTime? get _savedCachedAt {
+    if (_demand?.isFromCache ?? false) return _demand?.cachedAt;
+    if (_profile?.isFromCache ?? false) return _profile?.cachedAt;
+    return null;
+  }
+
   int _lastRefreshSignal = 0;
+  int _loadToken = 0;
 
   @override
   void initState() {
@@ -70,7 +90,13 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
 
   Future<void> _selectDemandDate(DateTime target) async {
     if (_isSameCalendarDay(target, _selectedDate)) return;
-    setState(() => _selectedDate = target);
+    setState(() {
+      _selectedDate = target;
+      // Never leave the previous day's numbers visible while loading a new day.
+      _demand = null;
+      _selectedCorridorIndex = 0;
+      _errorMessage = null;
+    });
     await _loadDashboard();
   }
 
@@ -101,6 +127,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   Future<void> _loadDashboard() async {
     final service = widget.dashboardService;
     if (service == null || !mounted) return;
+    final token = ++_loadToken;
+    final requestedDate = _formatApiDate(_selectedDate);
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -108,8 +136,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
 
     try {
       final profile = await service.fetchComplianceProfile();
-      final demand = await service.fetchDemand(date: _formatApiDate(_selectedDate));
-      if (!mounted) return;
+      if (!mounted || token != _loadToken) return;
+      final demand = await service.fetchDemand(date: requestedDate);
+      if (!mounted || token != _loadToken) return;
       setState(() {
         _profile = profile;
         _demand = demand;
@@ -118,16 +147,23 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
         }
       });
     } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() => _errorMessage = e.message);
+      if (!mounted || token != _loadToken) return;
+      setState(() {
+        _errorMessage = AppLocalizations.formatApiError(e, _tr);
+        if (_demand != null && _demand!.date != requestedDate) {
+          _demand = null;
+          _selectedCorridorIndex = 0;
+        }
+      });
     } finally {
-      if (mounted) {
+      if (mounted && token == _loadToken) {
         setState(() => _isLoading = false);
       }
     }
   }
 
   Future<void> _openAnnounceSheet(CorridorDemand corridor) async {
+    if (_isOffline || _isShowingSavedData) return;
     final profile = _profile;
     final vehicle = profile?.primaryVehicle;
     if (profile != null && !profile.canAnnounceTrip) {
@@ -362,46 +398,76 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                     ),
                   ],
                   const SizedBox(height: 14),
-                  PrimaryButton(
-                    key: const Key('publish_trip_confirm_btn'),
-                    label: _tr('publish_trip_btn'),
-                    isLoading: isPublishing,
-                    onPressed: () async {
-                      final routeId = direction.routeId;
-                      if (routeId == null || routeId.trim().isEmpty) {
-                        setSheetState(() {
-                          sheetError = _tr('direction_unavailable_error');
-                        });
-                        return;
-                      }
-                      setSheetState(() {
-                        isPublishing = true;
-                        sheetError = null;
-                      });
-                      try {
-                        final dep = selectedSlotHours == 24
-                            ? DateTime.now()
-                                .add(const Duration(days: 1))
-                                .copyWith(hour: 8, minute: 0)
-                            : DateTime.now().add(Duration(hours: selectedSlotHours));
-                        final created = await service.announceTrip(
-                          routeId: routeId,
-                          vehicleId: vehicle.id,
-                          plannedDeparture: dep,
-                          offeredSeats: offeredSeats,
-                        );
-                        if (!ctx.mounted) return;
-                        Navigator.of(ctx).pop();
-                        widget.onTripPublished?.call(created);
-                        await _showTripPublishedDialog(created);
-                        if (!mounted) return;
-                        await _loadDashboard();
-                      } on ApiException catch (e) {
-                        setSheetState(() {
-                          isPublishing = false;
-                          sheetError = e.message;
-                        });
-                      }
+                  ListenableBuilder(
+                    listenable: Listenable.merge(<Listenable?>[
+                      widget.languageController,
+                      widget.isOfflineListenable,
+                    ]),
+                    builder: (context, _) {
+                      final offlineNow = _isOffline;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (offlineNow) ...[
+                            Text(
+                              _tr('action_disabled_offline'),
+                              style: const TextStyle(
+                                color: AppTheme.warningFg,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                          ],
+                          PrimaryButton(
+                            key: const Key('publish_trip_confirm_btn'),
+                            label: _tr('publish_trip_btn'),
+                            isLoading: isPublishing,
+                            onPressed: offlineNow
+                                ? null
+                                : () async {
+                                    if (_isOffline || isPublishing) return;
+                                    final routeId = direction.routeId;
+                                    if (routeId == null || routeId.trim().isEmpty) {
+                                      setSheetState(() {
+                                        sheetError = _tr('direction_unavailable_error');
+                                      });
+                                      return;
+                                    }
+                                    setSheetState(() {
+                                      isPublishing = true;
+                                      sheetError = null;
+                                    });
+                                    try {
+                                      final dep = selectedSlotHours == 24
+                                          ? DateTime.now()
+                                              .add(const Duration(days: 1))
+                                              .copyWith(hour: 8, minute: 0)
+                                          : DateTime.now()
+                                              .add(Duration(hours: selectedSlotHours));
+                                      final created = await service.announceTrip(
+                                        routeId: routeId,
+                                        vehicleId: vehicle.id,
+                                        plannedDeparture: dep,
+                                        offeredSeats: offeredSeats,
+                                      );
+                                      if (!ctx.mounted) return;
+                                      Navigator.of(ctx).pop();
+                                      widget.onTripPublished?.call(created);
+                                      await _showTripPublishedDialog(created);
+                                      if (!mounted) return;
+                                      await _loadDashboard();
+                                    } on ApiException catch (e) {
+                                      if (!ctx.mounted) return;
+                                      setSheetState(() {
+                                        isPublishing = false;
+                                        sheetError = AppLocalizations.formatApiError(e, _tr);
+                                      });
+                                    }
+                                  },
+                          ),
+                        ],
+                      );
                     },
                   ),
                 ],
@@ -475,25 +541,47 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final profile = _profile;
-    final demand = _demand;
-    final displayError = _errorMessage ??
-        (widget.dashboardService == null && demand == null
-            ? _tr('demand_unavailable_msg')
-            : null);
-    final corridors = demand?.corridors ?? const <CorridorDemand>[];
-    final selectedCorridor =
-        corridors.isNotEmpty && _selectedCorridorIndex < corridors.length
-            ? corridors[_selectedCorridorIndex]
-            : null;
+    return ListenableBuilder(
+      listenable: Listenable.merge(<Listenable?>[
+        widget.languageController,
+        widget.isOfflineListenable,
+      ]),
+      builder: (context, _) {
+        final profile = _profile;
+        final demand = _demand;
+        final displayError = _errorMessage ??
+            (widget.dashboardService == null && demand == null
+                ? _tr('demand_unavailable_msg')
+                : null);
+        final corridors = demand?.corridors ?? const <CorridorDemand>[];
+        final selectedCorridor =
+            corridors.isNotEmpty && _selectedCorridorIndex < corridors.length
+                ? corridors[_selectedCorridorIndex]
+                : null;
+        final isSavedData = _isShowingSavedData;
+        final isOffline = _isOffline;
+        final actionsDisabled = isOffline || isSavedData;
+        final disableReason = isOffline
+            ? _tr('action_disabled_offline')
+            : (isSavedData ? _tr('action_disabled_saved_data') : null);
 
-    return RefreshIndicator(
-      onRefresh: _loadDashboard,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (_isLoading) const LinearProgressIndicator(minHeight: 2),
-          if (displayError != null) ...[
+        return RefreshIndicator(
+          onRefresh: _loadDashboard,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (_isLoading) const LinearProgressIndicator(minHeight: 2),
+              if (isSavedData) ...[
+                SavedDataNotice(
+                  key: const Key('demand_saved_data_notice'),
+                  cachedAt: _savedCachedAt,
+                  languageController: widget.languageController,
+                  onRefresh: _loadDashboard,
+                  isLoading: _isLoading,
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (displayError != null) ...[
             Card(
               color: AppTheme.warningBg,
               child: Padding(
@@ -518,21 +606,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                   final selected = entry.key == _selectedCorridorIndex;
                   return Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(entry.value.label),
+                    child: _CorridorChip(
+                      label: entry.value.label,
                       selected: selected,
-                      showCheckmark: false,
-                      selectedColor: AppTheme.accentLime,
-                      backgroundColor: AppTheme.surfaceWhite,
-                      side: BorderSide(
-                        color: selected ? AppTheme.accentLime : AppTheme.borderSlate,
-                      ),
-                      labelStyle: TextStyle(
-                        color: selected ? AppTheme.onAccent : AppTheme.textPrimary,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 12,
-                      ),
-                      onSelected: (_) => setState(() => _selectedCorridorIndex = entry.key),
+                      onTap: () => setState(() => _selectedCorridorIndex = entry.key),
                     ),
                   );
                 }).toList(),
@@ -591,17 +668,20 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  _isSameCalendarDay(_selectedDate, DateTime.now())
-                      ? _tr('corridor_demand_today')
-                      : '${_tr('corridor_demand_today').split('·').first.trim()} · ${_formatApiDate(_selectedDate)}',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.6,
-                    color: AppTheme.textMuted,
+                Expanded(
+                  child: Text(
+                    _isSameCalendarDay(_selectedDate, DateTime.now())
+                        ? _tr('corridor_demand_today')
+                        : '${_tr('corridor_demand_today').split('·').first.trim()} · ${_formatApiDate(_selectedDate)}',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6,
+                      color: AppTheme.textMuted,
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 Text(
                   '${selectedCorridor.officialFareEtb.toStringAsFixed(0)} ETB ${_tr('mol_short')}',
                   style: const TextStyle(
@@ -653,12 +733,40 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
           PrimaryButton(
             key: const Key('open_announce_trip_btn'),
             label: _tr('announce_trip_btn'),
-            onPressed: selectedCorridor == null
+            onPressed: selectedCorridor == null || actionsDisabled
                 ? null
                 : () => _openAnnounceSheet(selectedCorridor),
           ),
+          if (disableReason != null) ...[
+            const SizedBox(height: 6),
+            Row(
+              key: const Key('announce_disabled_reason'),
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.info_outline_rounded,
+                  size: 14,
+                  color: AppTheme.warningFg,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    disableReason,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.warningFg,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
+    );
+      },
     );
   }
 
@@ -857,15 +965,18 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  _tr('next_peak_window'),
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.5,
-                    color: AppTheme.textMuted,
+                Expanded(
+                  child: Text(
+                    _tr('next_peak_window'),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.5,
+                      color: AppTheme.textMuted,
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 StatusBadge(
                   label: corridor.totalWaiting >= 20 ? _tr('high_demand') : _tr('moderate_demand'),
                   tone: corridor.totalWaiting >= 20 ? StatusTone.info : StatusTone.neutral,
@@ -876,40 +987,54 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      peakSlot?.label ?? '14:30',
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                    ),
-                    Text(
-                      corridor.outbound.origin,
-                      style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
-                    ),
-                  ],
-                ),
-                if (capacity != null && capacity > 0)
-                  Text(
-                    '$capacity ${_tr('seats_word')}',
-                    style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-                  ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      '${corridor.officialFareEtb.toStringAsFixed(0)} ETB',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                        color: AppTheme.primaryTeal,
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        (peakSlot != null && peakSlot.label.trim().isNotEmpty)
+                            ? peakSlot.label
+                            : '—',
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
                       ),
+                      Text(
+                        corridor.outbound.origin,
+                        style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                if (capacity != null && capacity > 0) ...[
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      '$capacity ${_tr('seats_word')}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                     ),
-                    Text(
-                      corridor.outbound.destination,
-                      style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
-                    ),
-                  ],
+                  ),
+                ],
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        '${corridor.officialFareEtb.toStringAsFixed(0)} ETB',
+                        textAlign: TextAlign.end,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                          color: AppTheme.primaryTeal,
+                        ),
+                      ),
+                      Text(
+                        corridor.outbound.destination,
+                        textAlign: TextAlign.end,
+                        style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -996,9 +1121,11 @@ class _DirectionDemandCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 4),
-                Text(
-                  waitingLabel,
-                  style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                Flexible(
+                  child: Text(
+                    waitingLabel,
+                    style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                  ),
                 ),
               ],
             ),
@@ -1054,6 +1181,52 @@ class _DirectionTab extends StatelessWidget {
             fontSize: 13,
             fontWeight: FontWeight.w800,
             color: selected ? AppTheme.onAccent : AppTheme.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CorridorChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _CorridorChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final borderRadius = BorderRadius.circular(999);
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? AppTheme.accentLime : AppTheme.surfaceWhite,
+        shape: RoundedRectangleBorder(
+          borderRadius: borderRadius,
+          side: BorderSide(
+            color: selected ? AppTheme.accentLime : AppTheme.borderSlate,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: RoundedRectangleBorder(borderRadius: borderRadius),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            child: Text(
+              label,
+              style: TextStyle(
+                color: selected ? AppTheme.onAccent : AppTheme.textPrimary,
+                fontWeight: FontWeight.w800,
+                fontSize: 12,
+              ),
+            ),
           ),
         ),
       ),

@@ -115,7 +115,7 @@ void main() {
 
     expect(find.byKey(const Key('offline_mode_banner')), findsOneWidget);
     expect(find.text('Offline Mode — Cached Data'), findsOneWidget);
-    expect(find.text('Showing cached state • Dial *842# for live USSD'), findsOneWidget);
+    expect(find.text('Showing saved data • Try *842# when signal is low'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('offline_banner_ussd_btn')));
     await tester.pump();

@@ -1,11 +1,11 @@
 {
-    "name": "safar_driver_mobile",
-    "short_name": "safar_driver_mobile",
+    "name": "Safar Driver",
+    "short_name": "Safar Driver",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Driver app for Safar intercity transit.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

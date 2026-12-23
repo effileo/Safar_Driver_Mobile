@@ -1,24 +1,31 @@
 import 'package:flutter/material.dart';
+import '../../core/l10n/app_localizations.dart';
 import '../../core/theme/app_theme.dart';
+import 'saved_data_notice.dart';
 
 /// Persistent banner displayed when operating on cached trip/demand data (FR-18 / US-17).
 class OfflineBanner extends StatelessWidget {
   final String title;
   final DateTime? lastUpdated;
   final VoidCallback onOpenUssd;
+  final LanguageController? languageController;
 
   const OfflineBanner({
     super.key,
     required this.title,
     this.lastUpdated,
     required this.onOpenUssd,
+    this.languageController,
   });
 
   @override
   Widget build(BuildContext context) {
+    final tr = languageController?.tr ??
+        (String key) => AppLocalizations.translate('EN', key);
     final subtitle = lastUpdated == null
-        ? 'Showing cached state • Dial *842# for live USSD'
-        : 'Last sync ${lastUpdated!.toLocal().hour.toString().padLeft(2, '0')}:${lastUpdated!.toLocal().minute.toString().padLeft(2, '0')} • Dial *842#';
+        ? tr('offline_banner_subtitle_no_sync')
+        : tr('offline_banner_subtitle_synced')
+            .replaceAll('{time}', SavedDataNotice.formatTimestamp(lastUpdated!));
 
     return Container(
       key: const Key('offline_mode_banner'),

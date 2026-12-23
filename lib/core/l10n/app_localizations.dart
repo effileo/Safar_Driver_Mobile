@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../config/app_config.dart';
+import '../network/api_client.dart';
 
 /// Reactive language state holding EN / AM / AO selection.
 class LanguageController extends ChangeNotifier {
@@ -36,6 +37,12 @@ class AppLocalizations {
     final map = _strings[lang] ?? _strings['EN']!;
     return map[key] ?? _strings['EN']![key] ?? key;
   }
+
+  static String formatApiError(
+    ApiException error,
+    String Function(String) tr,
+  ) =>
+      error.isNetworkError ? tr('network_error_message') : error.message;
 
   static const Map<String, Map<String, String>> _strings = {
     'EN': {
@@ -158,7 +165,7 @@ class AppLocalizations {
       'need_cancel_trip': 'Need to cancel this trip?',
       'cancel_refund_note':
           'Auto-triggers Telebirr / CBE Birr refunds (FR-08) and notifies passengers.',
-      'cancel_reason_hint': 'Cancellation reason (optional)',
+      'cancel_reason_hint': 'Cancellation reason (required, 2–300 chars)',
       'min_short': 'min',
       'booked_notify_suffix': 'booked passengers will be notified',
       'settled_status': 'Settled',
@@ -240,6 +247,35 @@ class AppLocalizations {
       'config_error_title': 'App Setup Error',
       'config_error_body':
           'This app was not set up correctly. Please contact your Station Operator.',
+      'saved_data_notice': 'Saved data. Last updated {time}',
+      'saved_data_notice_no_time': 'Saved data. Showing last saved copy.',
+      'offline_banner_subtitle_no_sync':
+          'Showing saved data • Try *842# when signal is low',
+      'offline_banner_subtitle_synced':
+          'Last synced {time} • Try *842# when signal is low',
+      'action_disabled_offline':
+          'Unavailable while offline. Refresh when back online.',
+      'action_disabled_saved_data':
+          'Unavailable on saved data. Refresh first.',
+      'refresh_btn': 'Refresh',
+      'network_error_message':
+          'Cannot reach the server. Check your connection and try again.',
+      'session_expired_message':
+          'Your session has expired. Please sign in again.',
+      'cancel_reason_validation_error':
+          'Enter a cancellation reason (2 to 300 characters).',
+      'cancel_confirm_title': 'Cancel this trip?',
+      'cancel_confirm_body':
+          'Cancel {route} departing {departure}? {count} booked passenger(s) will be notified. This cannot be undone.',
+      'keep_trip_btn': 'Keep Trip',
+      'confirm_cancel_btn': 'Confirm Cancel',
+      'trip_action_service_unavailable':
+          'Trip updates are currently unavailable. Please try again.',
+      'trip_cancelled_result':
+          'Trip cancelled. {notified} notified, {refunds} refund(s) initiated.',
+      'delay_alert_sent_result':
+          'Delay alert sent to {notified} passenger(s).',
+      'language_update_failed': 'Could not save language setting.',
     },
     'AM': {
       'app_title': 'ሳፋር አሽከርካሪ',
@@ -359,7 +395,7 @@ class AppLocalizations {
       'delay_alerts_channels': 'ፈጣን SMS፣ *842# እና የመተግበሪያ ማሳወቂያ በ EN / AM / AO ይልካል።',
       'need_cancel_trip': 'ይህን ጉዞ መሰረዝ ይፈልጋሉ?',
       'cancel_refund_note': 'የTelebirr / CBE Birr ተመላሽ ክፍያን (FR-08) በራስ-ሰር ያስጀምራል።',
-      'cancel_reason_hint': 'የመሰረዝ ምክንያት (አማራጭ)',
+      'cancel_reason_hint': 'የመሰረዝ ምክንያት (ግዴታ፣ 2–300 ቁምፊዎች)',
       'min_short': 'ደቂቃ',
       'booked_notify_suffix': 'የተመዘገቡ መንገደኞች ይነገራቸዋል',
       'settled_status': 'ተወራርዷል',
@@ -440,6 +476,36 @@ class AppLocalizations {
       'config_error_title': 'የመተግበሪያ ቅንብር ስህተት',
       'config_error_body':
           'ይህ መተግበሪያ በትክክል አልተዘጋጀም። እባክዎ የጣቢያ ኦፕሬተርዎን ያግኙ።',
+      'saved_data_notice': 'የተቀመጠ መረጃ። መጨረሻ የዘመነው {time}',
+      'saved_data_notice_no_time':
+          'የተቀመጠ መረጃ። የመጨረሻውን የተቀመጠ ቅጂ በማሳየት ላይ።',
+      'offline_banner_subtitle_no_sync':
+          'የተቀመጠ መረጃ በማሳየት ላይ • ምልክት ሲቀንስ *842# ይሞክሩ',
+      'offline_banner_subtitle_synced':
+          'መጨረሻ የተዘመነው {time} • ምልክት ሲቀንስ *842# ይሞክሩ',
+      'action_disabled_offline':
+          'ከመስመር ውጭ እያሉ አይገኝም። ሲገናኙ ያድሱ።',
+      'action_disabled_saved_data':
+          'በተቀመጠ መረጃ ላይ አይገኝም። መጀመሪያ ያድሱ።',
+      'refresh_btn': 'አድስ',
+      'network_error_message':
+          'ከአገልጋዩ ጋር መገናኘት አልተቻለም። ግንኙነትዎን ያረጋግጡና ድጋሚ ይሞክሩ።',
+      'session_expired_message':
+          'የመግቢያ ጊዜዎ አብቅቷል። እባክዎ ድጋሚ ይግቡ።',
+      'cancel_reason_validation_error':
+          'የመሰረዝ ምክንያት ያስገቡ (ከ 2 እስከ 300 ቁምፊዎች)።',
+      'cancel_confirm_title': 'ይህ ጉዞ ይሰረዝ?',
+      'cancel_confirm_body':
+          '{departure} የሚነሳው {route} ጉዞ ይሰረዝ? {count} የተመዘገቡ መንገደኞች ይነገራቸዋል። ይህ ድርጊት ሊመለስ አይችልም።',
+      'keep_trip_btn': 'ጉዞውን አቆይ',
+      'confirm_cancel_btn': 'መሰረዝን አረጋግጥ',
+      'trip_action_service_unavailable':
+          'የጉዞ ማሻሻያዎች በአሁኑ ጊዜ አይገኙም። እባክዎ ድጋሚ ይሞክሩ።',
+      'trip_cancelled_result':
+          'ጉዞ ተሰርዟል። ለ {notified} ተነግሯል፣ {refunds} ተመላሽ ክፍያ(ዎች) ተጀምረዋል።',
+      'delay_alert_sent_result':
+          'የመዘግየት ማሳወቂያ ለ {notified} መንገደኛ(ዎች) ተልኳል።',
+      'language_update_failed': 'የቋንቋ ቅንብርን ማስቀመጥ አልተቻለም።',
     },
     'AO': {
       'app_title': 'SAFAR KONKOLAACHISAA',
@@ -559,7 +625,7 @@ class AppLocalizations {
       'delay_alerts_channels': 'Ergaa SMS, *842# fi Push yeruma san EN / AM / AO\'n erga.',
       'need_cancel_trip': 'Imala kana haquu barbaadduu?',
       'cancel_refund_note': 'Kaffaltii deebii Telebirr / CBE Birr (FR-08) ofumaan jalqabsiisa.',
-      'cancel_reason_hint': 'Sababa haquu (dirqama miti)',
+      'cancel_reason_hint': 'Sababa haquu (dirqama, qubee 2–300)',
       'min_short': 'daq',
       'booked_notify_suffix': 'imaltoonni galmaa\'an ni beeksisamu',
       'settled_status': 'Kaffalameera',
@@ -641,6 +707,36 @@ class AppLocalizations {
       'config_error_title': 'Dogoggora Qindaa\'ina Appii',
       'config_error_body':
           'Appiin kun sirriitti hin qindeeffamne. Mee Opareetara Buufataa keessan quunnamaa.',
+      'saved_data_notice': 'Kuusaa yeroo. Kan dhumaa haaromfame {time}',
+      'saved_data_notice_no_time':
+          'Kuusaa yeroo. Garagalcha dhumaa kuufame agarsiisaa jira.',
+      'offline_banner_subtitle_no_sync':
+          'Kuusaa yeroo agarsiisaa jira • Mallattoon yoo hir\'ate *842# yaalaa',
+      'offline_banner_subtitle_synced':
+          'Kan dhumaa haaromfame {time} • Mallattoon yoo hir\'ate *842# yaalaa',
+      'action_disabled_offline':
+          'Yeroo offline hin argamu. Deebitanii yoo walqunnamtan haaromsaa.',
+      'action_disabled_saved_data':
+          'Kuusaa yeroo irratti hin argamu. Dura haaromsaa.',
+      'refresh_btn': 'Haaromsi',
+      'network_error_message':
+          'Sarvarii waliin walqunnamuun hin danda\'amne. Walqunnamtii keessan mirkaneeffadhaa irra deebi\'aa yaalaa.',
+      'session_expired_message':
+          'Yeroon seensa keessanii xumurameera. Mee irra deebi\'aa seenaa.',
+      'cancel_reason_validation_error':
+          'Sababa haquu galchaa (qubee 2 hanga 300).',
+      'cancel_confirm_title': 'Imalli kun haqamuu?',
+      'cancel_confirm_body':
+          'Imala {route} kan {departure} ka\'u haquu barbaadduu? Imaltoonni {count} galmaa\'an ni beeksisamu. Kun deebi\'ee hin sirreeffamu.',
+      'keep_trip_btn': 'Imala Tursiisi',
+      'confirm_cancel_btn': 'Haquu Mirkaneessi',
+      'trip_action_service_unavailable':
+          'Fooyya\'iinsi imalaa yeroo ammaa hin argamu. Mee irra deebi\'aa yaalaa.',
+      'trip_cancelled_result':
+          'Imalli haqameera. {notified} beeksisamaniiru, kaffaltiin deebii {refunds} jalqabameera.',
+      'delay_alert_sent_result':
+          'Beeksisni turtii imaltoota {notified}tti ergameera.',
+      'language_update_failed': 'Qindaa\'ina afaanii olkaa\'uun hin danda\'amne.',
     },
   };
 }

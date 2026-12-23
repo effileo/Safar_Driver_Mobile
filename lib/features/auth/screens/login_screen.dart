@@ -14,6 +14,7 @@ class LoginScreen extends StatefulWidget {
   final LanguageController languageController;
   final ValueChanged<AuthSessionResult> onAuthenticated;
   final VoidCallback? onBackToLanding;
+  final String? noticeMessage;
 
   const LoginScreen({
     super.key,
@@ -21,6 +22,7 @@ class LoginScreen extends StatefulWidget {
     required this.languageController,
     required this.onAuthenticated,
     this.onBackToLanding,
+    this.noticeMessage,
   });
 
   @override
@@ -113,7 +115,14 @@ class _LoginScreenState extends State<LoginScreen> {
       );
       if (!mounted) return;
       if (preserveChosenLang && chosenLang != result.driver.preferredLang) {
-        unawaited(widget.authService.updateLanguage(chosenLang));
+        unawaited(
+          persistLanguageWithFeedback(
+            context: context,
+            authService: widget.authService,
+            languageController: widget.languageController,
+            lang: chosenLang,
+          ),
+        );
       } else {
         widget.languageController.setLanguage(
           result.driver.preferredLang,
@@ -131,7 +140,10 @@ class _LoginScreenState extends State<LoginScreen> {
         _startLockCountdown(seconds);
       } else {
         setState(() {
-          _errorMessage = e.message;
+          _errorMessage = AppLocalizations.formatApiError(
+            e,
+            widget.languageController.tr,
+          );
         });
       }
     } finally {
@@ -313,6 +325,12 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 16),
           ] else if (_errorMessage != null) ...[
             _buildErrorBanner(_errorMessage!),
+            const SizedBox(height: 16),
+          ] else if (widget.noticeMessage != null) ...[
+            _buildErrorBanner(
+              widget.noticeMessage!,
+              key: const Key('login_notice_banner'),
+            ),
             const SizedBox(height: 16),
           ],
           Text(
@@ -556,7 +574,14 @@ class _LoginScreenState extends State<LoginScreen> {
               unselectedTextColor: Colors.white,
               onSelected: (lang) {
                 widget.languageController.setLanguage(lang);
-                unawaited(widget.authService.updateLanguage(lang));
+                unawaited(
+                  persistLanguageWithFeedback(
+                    context: context,
+                    authService: widget.authService,
+                    languageController: widget.languageController,
+                    lang: lang,
+                  ),
+                );
               },
             ),
           ],
@@ -664,8 +689,9 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _buildErrorBanner(String message) {
+  Widget _buildErrorBanner(String message, {Key? key}) {
     return Container(
+      key: key,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: const Color(0xFF281216),

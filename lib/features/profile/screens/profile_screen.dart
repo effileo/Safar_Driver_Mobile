@@ -46,7 +46,14 @@ class ProfileScreen extends StatelessWidget {
                     currentLang: languageController.lang,
                     onSelected: (lang) {
                       languageController.setLanguage(lang);
-                      unawaited(authService.updateLanguage(lang));
+                      unawaited(
+                        persistLanguageWithFeedback(
+                          context: context,
+                          authService: authService,
+                          languageController: languageController,
+                          lang: lang,
+                        ),
+                      );
                     },
                   ),
                 ),

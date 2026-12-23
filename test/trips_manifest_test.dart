@@ -303,6 +303,10 @@ void main() {
     await tester.tap(cancelConfirmBtn);
     await tester.pumpAndSettle();
 
+    expect(currentStatus, 'Boarding');
+    await tester.tap(find.byKey(const Key('confirm_cancel_dialog_btn')));
+    await tester.pumpAndSettle();
+
     expect(currentStatus, 'Cancelled');
     expect(cancelReason, 'Mechanical check');
     expect(find.byKey(const Key('manifest_cancel_trip_btn')), findsNothing);

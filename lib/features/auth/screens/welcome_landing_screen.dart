@@ -344,7 +344,14 @@ class _WelcomeLandingScreenState extends State<WelcomeLandingScreen> {
           onSelected: (lang) {
             widget.languageController.setLanguage(lang);
             if (widget.authService != null) {
-              unawaited(widget.authService!.updateLanguage(lang));
+              unawaited(
+                persistLanguageWithFeedback(
+                  context: context,
+                  authService: widget.authService!,
+                  languageController: widget.languageController,
+                  lang: lang,
+                ),
+              );
             }
           },
         ),

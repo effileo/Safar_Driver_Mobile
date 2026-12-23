@@ -56,16 +56,22 @@ class SafarDriverApp extends StatefulWidget {
 }
 
 class _SafarDriverAppState extends State<SafarDriverApp> {
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   late final ApiClient _apiClient;
   late final LocalCache _localCache;
   late final AuthService _authService;
   late final UssdService _ussdService;
   late final LanguageController _languageController;
 
+  void Function()? _previousOnUnauthorized;
+  bool _apiClientInitialized = false;
+  bool _handlingUnauthorized = false;
+
   AuthSessionResult? _session;
   bool _hasConfigError = false;
   bool _isRestoring = false;
   bool _hasStarted = false;
+  String? _sessionExpiredMessage;
 
   @override
   void initState() {
@@ -88,6 +94,10 @@ class _SafarDriverAppState extends State<SafarDriverApp> {
       return;
     }
 
+    _apiClientInitialized = true;
+    _previousOnUnauthorized = _apiClient.onUnauthorized;
+    _apiClient.onUnauthorized = _handleUnauthorized;
+
     _localCache = widget.localCache ?? LocalCache();
     _authService = AuthService(apiClient: _apiClient, localCache: _localCache);
     _ussdService = UssdService(apiClient: _apiClient);
@@ -101,22 +111,58 @@ class _SafarDriverAppState extends State<SafarDriverApp> {
     }
   }
 
+  @override
+  void dispose() {
+    if (_apiClientInitialized) {
+      _apiClient.onUnauthorized = _previousOnUnauthorized;
+    }
+    super.dispose();
+  }
+
+  Future<void> _handleUnauthorized() async {
+    if (_handlingUnauthorized) return;
+    if (_session == null && !_isRestoring) return;
+    _handlingUnauthorized = true;
+    _previousOnUnauthorized?.call();
+
+    try {
+      await _authService.signOut();
+      if (!mounted) return;
+      _navigatorKey.currentState?.popUntil((route) => route.isFirst);
+      setState(() {
+        _session = null;
+        _isRestoring = false;
+        _hasStarted = true;
+        _sessionExpiredMessage = _languageController.tr('session_expired_message');
+      });
+    } finally {
+      _handlingUnauthorized = false;
+    }
+  }
+
   Future<void> _restoreSession() async {
     setState(() => _isRestoring = true);
     try {
+      final pendingLang = await _localCache.readPendingLanguage();
       final savedLang = await _localCache.readLanguage();
-      _languageController.setLanguage(savedLang, userSelected: false);
+      if (!mounted) return;
+      _languageController.setLanguage(
+        pendingLang ?? savedLang,
+        userSelected: false,
+      );
       final restored = await _authService.restoreSession();
       if (!mounted) return;
-      setState(() {
-        _session = restored;
-        if (restored != null) {
+      if (restored != null) {
+        final stillPending = await _localCache.readPendingLanguage();
+        setState(() {
+          _session = restored;
+          _sessionExpiredMessage = null;
           _languageController.setLanguage(
-            restored.driver.preferredLang,
+            stillPending ?? restored.driver.preferredLang,
             userSelected: false,
           );
-        }
-      });
+        });
+      }
     } finally {
       if (mounted) {
         setState(() => _isRestoring = false);
@@ -130,7 +176,8 @@ class _SafarDriverAppState extends State<SafarDriverApp> {
       listenable: _languageController,
       builder: (context, _) {
         return MaterialApp(
-          title: 'SAFAR Driver',
+          navigatorKey: _navigatorKey,
+          title: 'Safar Driver',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light,
           home: _hasConfigError
@@ -149,10 +196,17 @@ class _SafarDriverAppState extends State<SafarDriverApp> {
                           : LoginScreen(
                               authService: _authService,
                               languageController: _languageController,
+                              noticeMessage: _sessionExpiredMessage,
                               onAuthenticated: (result) {
-                                setState(() => _session = result);
+                                setState(() {
+                                  _session = result;
+                                  _sessionExpiredMessage = null;
+                                });
                               },
-                              onBackToLanding: () => setState(() => _hasStarted = false),
+                              onBackToLanding: () => setState(() {
+                                _hasStarted = false;
+                                _sessionExpiredMessage = null;
+                              }),
                             ))
                       : DriverShell(
                           session: _session!,
@@ -165,6 +219,7 @@ class _SafarDriverAppState extends State<SafarDriverApp> {
                           onSignedOut: () => setState(() {
                             _session = null;
                             _hasStarted = true;
+                            _sessionExpiredMessage = null;
                           }),
                         ),
         );
@@ -299,6 +354,7 @@ class DriverShell extends StatefulWidget {
 class _DriverShellState extends State<DriverShell> {
   int _tab = 0;
   bool _isOffline = false;
+  late final ValueNotifier<bool> _isOfflineNotifier;
   final List<int> _tabRefreshSignals = <int>[0, 0, 0, 0];
   final Set<int> _dirtyTabs = <int>{};
   DateTime? _lastSyncedAt;
@@ -313,6 +369,7 @@ class _DriverShellState extends State<DriverShell> {
   void initState() {
     super.initState();
     _isOffline = widget.forceOffline ?? widget.session.isOfflineFallback;
+    _isOfflineNotifier = ValueNotifier<bool>(_isOffline);
     _dashboardService = DashboardService(
       apiClient: widget.apiClient,
       localCache: widget.localCache,
@@ -373,6 +430,7 @@ class _DriverShellState extends State<DriverShell> {
   void _applyConnectivity(bool offline) {
     final wasOffline = _isOffline;
     if (wasOffline == offline) return;
+    _isOfflineNotifier.value = offline;
     setState(() => _isOffline = offline);
     // Coming from offline and now online: resync live data.
     if (wasOffline && !offline) {
@@ -381,8 +439,8 @@ class _DriverShellState extends State<DriverShell> {
   }
 
   /// Clears the offline banner, bumps the refresh signal for the active tab,
-  /// marks background tabs to refresh on next visit after caches warm, and
-  /// records the sync timestamp (FR-17).
+  /// marks background tabs to refresh on next visit, and refreshes caches.
+  /// `_lastSyncedAt` is updated only after at least one live refresh succeeds.
   void _runReconnectSync() {
     setState(() {
       _tabRefreshSignals[_tab]++;
@@ -391,7 +449,6 @@ class _DriverShellState extends State<DriverShell> {
           _dirtyTabs.add(i);
         }
       }
-      _lastSyncedAt = DateTime.now();
     });
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(
@@ -401,6 +458,20 @@ class _DriverShellState extends State<DriverShell> {
     );
     unawaited(_warmCachesInBackground());
   }
+
+  String _todayApiDate() {
+    final now = DateTime.now();
+    return '${now.year.toString().padLeft(4, '0')}-'
+        '${now.month.toString().padLeft(2, '0')}-'
+        '${now.day.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _persistLanguage(String lang) => persistLanguageWithFeedback(
+        context: context,
+        authService: widget.authService,
+        languageController: widget.languageController,
+        lang: lang,
+      );
 
   void _selectTab(int index) {
     setState(() {
@@ -424,25 +495,49 @@ class _DriverShellState extends State<DriverShell> {
   }
 
   Future<void> _warmCachesInBackground() async {
-    Future<void> safely(Future<Object?> Function() task) async {
+    var anyLiveSuccess = false;
+    Future<void> safely(Future<bool> Function() task) async {
       try {
-        await task();
+        if (await task()) {
+          anyLiveSuccess = true;
+        }
       } catch (_) {
         // Ignore transient network/API errors during background cache warm-up.
       }
     }
 
     await Future.wait<void>([
-      safely(() => _dashboardService.fetchDemand()),
-      safely(() => _tripService.fetchDriverTrips()),
-      safely(() => _earningsService.fetchSettlements()),
-      safely(() => _vehicleService.fetchVehicleCompliance()),
+      safely(() async {
+        final demand = await _dashboardService.fetchDemand(date: _todayApiDate());
+        return !demand.isFromCache;
+      }),
+      safely(() async {
+        final trips = await _tripService.fetchDriverTrips();
+        return !trips.isFromCache;
+      }),
+      safely(() async {
+        final settlements = await _earningsService.fetchSettlements();
+        return !settlements.isFromCache;
+      }),
+      safely(() async {
+        final vehicle = await _vehicleService.fetchVehicleCompliance();
+        return !vehicle.isFromCache;
+      }),
+      safely(() async {
+        await widget.authService.syncPendingLanguage();
+        return false;
+      }),
     ]);
+
+    if (anyLiveSuccess && mounted) {
+      setState(() => _lastSyncedAt = DateTime.now());
+    }
   }
 
   @override
   void dispose() {
     _connectivitySub?.cancel();
+    _isOfflineNotifier.dispose();
     super.dispose();
   }
 
@@ -455,6 +550,8 @@ class _DriverShellState extends State<DriverShell> {
         languageController: widget.languageController,
         onTripUpdated: () => _handleTripMutated(),
         onOpenUssdSimulator: _openUssdSimulator,
+        isOffline: _isOffline,
+        isOfflineListenable: _isOfflineNotifier,
       ),
       routeName: AppRoutes.tripManifest,
     );
@@ -496,23 +593,31 @@ class _DriverShellState extends State<DriverShell> {
         onTripPublished: (_) => _handleTripMutated(),
         onOpenManifest: _openTripManifest,
         refreshSignal: _tabRefreshSignals[0],
+        isOffline: _isOffline,
+        isOfflineListenable: _isOfflineNotifier,
       ),
       AssignedTripsScreen(
         tripService: _tripService,
         languageController: widget.languageController,
         onOpenManifest: _openTripManifest,
         refreshSignal: _tabRefreshSignals[1],
+        isOffline: _isOffline,
+        isOfflineListenable: _isOfflineNotifier,
       ),
       CheckoutSummaryScreen(
         earningsService: _earningsService,
         languageController: widget.languageController,
         refreshSignal: _tabRefreshSignals[2],
+        isOffline: _isOffline,
+        isOfflineListenable: _isOfflineNotifier,
       ),
       VehicleStatusScreen(
         vehicleService: _vehicleService,
         languageController: widget.languageController,
         onOpenProfile: _openProfile,
         refreshSignal: _tabRefreshSignals[3],
+        isOffline: _isOffline,
+        isOfflineListenable: _isOfflineNotifier,
       ),
     ];
 
@@ -553,7 +658,7 @@ class _DriverShellState extends State<DriverShell> {
               currentLang: widget.languageController.lang,
               onSelected: (lang) {
                 widget.languageController.setLanguage(lang);
-                unawaited(widget.authService.updateLanguage(lang));
+                unawaited(_persistLanguage(lang));
               },
             ),
           ),
@@ -589,6 +694,7 @@ class _DriverShellState extends State<DriverShell> {
               title: tr('offline_banner_title'),
               lastUpdated: _lastSyncedAt,
               onOpenUssd: _openUssdSimulator,
+              languageController: widget.languageController,
             ),
           Expanded(
             child: IndexedStack(
