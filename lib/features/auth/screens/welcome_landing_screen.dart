@@ -12,7 +12,6 @@ class WelcomeLandingScreen extends StatefulWidget {
   final AuthService? authService;
   final LanguageController languageController;
   final VoidCallback onGetStarted;
-  final VoidCallback onOpenUssdSimulator;
   final Duration autoPlayInterval;
   final bool? enableAutoPlay;
 
@@ -21,7 +20,6 @@ class WelcomeLandingScreen extends StatefulWidget {
     this.authService,
     required this.languageController,
     required this.onGetStarted,
-    required this.onOpenUssdSimulator,
     this.autoPlayInterval = const Duration(seconds: 4),
     this.enableAutoPlay,
   });
@@ -34,7 +32,6 @@ class _WelcomeLandingScreenState extends State<WelcomeLandingScreen> {
   static const Color _lime = Color(0xFFA8F002);
   static const Color _dotInactive = Color(0xFF444448);
   static const Color _surfaceDark = Color(0xFF141416);
-  static const Color _elevatedDark = Color(0xFF1E1E22);
   static const Color _borderDark = Color(0xFF2C2C32);
   static const Color _mutedLight = Color(0xFFA1A1AA);
 
@@ -446,35 +443,6 @@ class _WelcomeLandingScreenState extends State<WelcomeLandingScreen> {
         ),
         const SizedBox(height: 14),
         _buildGetStartedPill(tr),
-        const SizedBox(height: 10),
-        Center(
-          child: TextButton.icon(
-            key: const Key('landing_ussd_btn'),
-            onPressed: widget.onOpenUssdSimulator,
-            icon: Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                color: _elevatedDark,
-                borderRadius: BorderRadius.circular(7),
-                border: Border.all(color: _borderDark),
-              ),
-              child: const Icon(
-                Icons.dialpad_rounded,
-                size: 14,
-                color: _lime,
-              ),
-            ),
-            label: Text(
-              tr('offline_dial_link'),
-              style: const TextStyle(
-                color: _mutedLight,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ),
       ],
     );
   }

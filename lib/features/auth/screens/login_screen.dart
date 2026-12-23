@@ -13,7 +13,6 @@ class LoginScreen extends StatefulWidget {
   final AuthService authService;
   final LanguageController languageController;
   final ValueChanged<AuthSessionResult> onAuthenticated;
-  final VoidCallback onOpenUssdSimulator;
   final VoidCallback? onBackToLanding;
 
   const LoginScreen({
@@ -21,7 +20,6 @@ class LoginScreen extends StatefulWidget {
     required this.authService,
     required this.languageController,
     required this.onAuthenticated,
-    required this.onOpenUssdSimulator,
     this.onBackToLanding,
   });
 
@@ -242,8 +240,6 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ] else ...[
                               _buildNidNoticeCard(tr),
-                              const SizedBox(height: 12),
-                              _buildUssdLauncherCard(tr),
                             ],
                           ],
                         ),
@@ -594,55 +590,6 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildUssdLauncherCard(String Function(String) tr) {
-    return Material(
-      color: _surfaceDark,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        key: const Key('login_ussd_button'),
-        borderRadius: BorderRadius.circular(16),
-        onTap: widget.onOpenUssdSimulator,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 54),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: _borderDark),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: _elevatedDark,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: _borderDark),
-                ),
-                child: const Icon(
-                  Icons.dialpad_rounded,
-                  size: 18,
-                  color: _lime,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  '${tr('offline_dial_link')} →',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 

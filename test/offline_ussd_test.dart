@@ -38,7 +38,7 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
-  test('UssdService calls POST /api/ussd/session on live backend', () async {
+  test('UssdService calls POST /api/ussd/simulator on live backend', () async {
     late Uri capturedUri;
     late Map<String, dynamic> capturedBody;
 
@@ -63,53 +63,40 @@ void main() {
     final service = UssdService(apiClient: ApiClient(client: mockClient));
     final reply = await service.sendSessionStep(
       sessionId: 'mob-live-1',
-      phoneNumber: '+251911482910',
       text: '',
       serviceCode: '*842*4#',
     );
 
-    expect(capturedUri.path, '/api/ussd/session');
+    expect(capturedUri.path, '/api/ussd/simulator');
+    expect(capturedBody.keys.toSet(), <String>{'sessionId', 'text', 'serviceCode'});
+    expect(capturedBody['sessionId'], 'mob-live-1');
+    expect(capturedBody['text'], '');
     expect(capturedBody['serviceCode'], '*842*4#');
-    expect(reply.isLocalFallback, isFalse);
     expect(reply.isContinue, isTrue);
     expect(reply.response, contains('Safar Driver Menu'));
   });
 
-  test('UssdService falls back locally when network fails for *842# and *842*4#', () async {
+  test('UssdService throws ApiException when network fails', () async {
     final offlineClient = MockClient(
       (_) async => throw http.ClientException('Connection refused'),
     );
     final service = UssdService(apiClient: ApiClient(client: offlineClient));
 
-    final welcome = await service.sendSessionStep(
-      sessionId: 'mob-off-1',
-      phoneNumber: '+251911482910',
-      text: '',
-      serviceCode: '*842#',
-    );
-    expect(welcome.isLocalFallback, isTrue);
-    expect(welcome.isContinue, isTrue);
-    expect(welcome.response, contains('Welcome to Safar (*842#)'));
+    UssdSessionResponse? reply;
+    ApiException? caught;
+    try {
+      reply = await service.sendSessionStep(
+        sessionId: 'mob-off-1',
+        text: '',
+        serviceCode: '*842#',
+      );
+    } on ApiException catch (e) {
+      caught = e;
+    }
 
-    final mainMenuDriver = await service.sendSessionStep(
-      sessionId: 'mob-off-1',
-      phoneNumber: '+251911482910',
-      text: '1*4',
-      serviceCode: '*842#',
-    );
-    expect(mainMenuDriver.isLocalFallback, isTrue);
-    expect(mainMenuDriver.isContinue, isTrue);
-    expect(mainMenuDriver.response, contains('Safar Driver Menu'));
-
-    final shortcutDemand = await service.sendSessionStep(
-      sessionId: 'mob-off-2',
-      phoneNumber: '+251911482910',
-      text: '1',
-      serviceCode: '*842*4#',
-    );
-    expect(shortcutDemand.isLocalFallback, isTrue);
-    expect(shortcutDemand.isContinue, isFalse);
-    expect(shortcutDemand.response, contains('Demand (Cached *842#)'));
+    expect(reply, isNull);
+    expect(caught, isNotNull);
+    expect(caught!.isNetworkError, isTrue);
   });
 
   testWidgets('OfflineBanner renders status subtitle and fires *842# action', (tester) async {
@@ -137,10 +124,42 @@ void main() {
 
   testWidgets('UssdSimulatorScreen dials *842*4#, views demand, and dismisses dialog',
       (tester) async {
-    final offlineClient = MockClient(
-      (_) async => throw http.ClientException('Offline'),
-    );
-    final ussdService = UssdService(apiClient: ApiClient(client: offlineClient));
+    final mockClient = MockClient((req) async {
+      expect(req.url.path, '/api/ussd/simulator');
+      final body = jsonDecode(req.body) as Map<String, dynamic>;
+      expect(body.keys.toSet(), <String>{'sessionId', 'text', 'serviceCode'});
+      final text = (body['text'] as String?) ?? '';
+      if (text.isEmpty) {
+        return http.Response(
+          jsonEncode(<String, dynamic>{
+            'success': true,
+            'data': <String, dynamic>{
+              'sessionId': body['sessionId'],
+              'type': 'CON',
+              'lang': 'EN',
+              'response': 'Safar Driver Menu\n1. View Demand (Out/Return)',
+            },
+          }),
+          200,
+          headers: _utf8Headers,
+        );
+      }
+      return http.Response(
+        jsonEncode(<String, dynamic>{
+          'success': true,
+          'data': <String, dynamic>{
+            'sessionId': body['sessionId'],
+            'type': 'END',
+            'lang': 'EN',
+            'response':
+                'Demand (Live *842#):\n1. Mercato <-> Hawassa: Out 34 | Ret 21 (650 ETB)',
+          },
+        }),
+        200,
+        headers: _utf8Headers,
+      );
+    });
+    final ussdService = UssdService(apiClient: ApiClient(client: mockClient));
 
     await tester.pumpWidget(
       MaterialApp(
@@ -170,12 +189,168 @@ void main() {
     await tester.tap(find.byKey(const Key('ussd_send_btn')));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Demand (Cached *842#)'), findsOneWidget);
+    expect(find.textContaining('Demand (Live *842#)'), findsOneWidget);
     expect(find.byKey(const Key('ussd_ok_btn')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('ussd_ok_btn')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('ussd_prompt_text')), findsNothing);
+  });
+
+  testWidgets('UssdSimulatorScreen shows error and opens no dialog when first step fails offline',
+      (tester) async {
+    final offlineClient = MockClient(
+      (_) async => throw http.ClientException('Offline'),
+    );
+    final ussdService = UssdService(apiClient: ApiClient(client: offlineClient));
+    final langCtrl = LanguageController();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: UssdSimulatorScreen(
+          ussdService: ussdService,
+          languageController: langCtrl,
+        ),
+      ),
+    );
+
+    final dialBtn = find.byKey(const Key('ussd_dial_btn'));
+    await tester.ensureVisible(dialBtn);
+    await tester.tap(dialBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('ussd_prompt_text')), findsNothing);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text(langCtrl.tr('ussd_connection_failed')), findsOneWidget);
+  });
+
+  testWidgets(
+      'UssdSimulatorScreen reply failure offline shows error, offers only OK, and sends once',
+      (tester) async {
+    var requestCount = 0;
+    var replyRequestCount = 0;
+
+    final mockClient = MockClient((req) async {
+      requestCount++;
+      final body = jsonDecode(req.body) as Map<String, dynamic>;
+      final text = (body['text'] as String?) ?? '';
+      if (text.isEmpty) {
+        return http.Response(
+          jsonEncode(<String, dynamic>{
+            'success': true,
+            'data': <String, dynamic>{
+              'sessionId': body['sessionId'],
+              'type': 'CON',
+              'lang': 'EN',
+              'response': 'Safar Driver Menu\n1. View Demand\n2. Announce Intended Trip',
+            },
+          }),
+          200,
+          headers: _utf8Headers,
+        );
+      }
+      replyRequestCount++;
+      throw http.ClientException('Connection lost');
+    });
+
+    final ussdService = UssdService(apiClient: ApiClient(client: mockClient));
+    final langCtrl = LanguageController();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: UssdSimulatorScreen(
+          ussdService: ussdService,
+          languageController: langCtrl,
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('*842*4# Driver'));
+    await tester.pump();
+    final dialBtn = find.byKey(const Key('ussd_dial_btn'));
+    await tester.ensureVisible(dialBtn);
+    await tester.tap(dialBtn);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('ussd_reply_field')), '2');
+    await tester.tap(find.byKey(const Key('ussd_send_btn')));
+    await tester.pumpAndSettle();
+
+    final promptText = tester.widget<Text>(find.byKey(const Key('ussd_prompt_text'))).data ?? '';
+    expect(promptText, langCtrl.tr('ussd_connection_failed'));
+    expect(promptText.toLowerCase(), isNot(contains('announced')));
+    expect(promptText.toLowerCase(), isNot(contains('notified')));
+    expect(find.byKey(const Key('ussd_ok_btn')), findsOneWidget);
+    expect(find.byKey(const Key('ussd_send_btn')), findsNothing);
+    expect(find.byKey(const Key('ussd_reply_field')), findsNothing);
+    expect(find.text(langCtrl.tr('cancel_btn')), findsNothing);
+    expect(replyRequestCount, 1);
+    expect(requestCount, 2);
+
+    await tester.tap(find.byKey(const Key('ussd_ok_btn')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('ussd_prompt_text')), findsNothing);
+  });
+
+  testWidgets('UssdSimulatorScreen shows server error message when reply fails on server',
+      (tester) async {
+    final mockClient = MockClient((req) async {
+      final body = jsonDecode(req.body) as Map<String, dynamic>;
+      final text = (body['text'] as String?) ?? '';
+      if (text.isEmpty) {
+        return http.Response(
+          jsonEncode(<String, dynamic>{
+            'success': true,
+            'data': <String, dynamic>{
+              'sessionId': body['sessionId'],
+              'type': 'CON',
+              'lang': 'EN',
+              'response': 'Safar Driver Menu\n1. View Demand',
+            },
+          }),
+          200,
+          headers: _utf8Headers,
+        );
+      }
+      return http.Response(
+        jsonEncode(<String, dynamic>{
+          'success': false,
+          'error': <String, dynamic>{
+            'code': 'SESSION_EXPIRED',
+            'message': 'USSD session expired. Please dial again.',
+          },
+        }),
+        400,
+        headers: _utf8Headers,
+      );
+    });
+
+    final ussdService = UssdService(apiClient: ApiClient(client: mockClient));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: UssdSimulatorScreen(
+          ussdService: ussdService,
+          languageController: LanguageController(),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('*842*4# Driver'));
+    await tester.pump();
+    final dialBtn = find.byKey(const Key('ussd_dial_btn'));
+    await tester.ensureVisible(dialBtn);
+    await tester.tap(dialBtn);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('ussd_reply_field')), '1');
+    await tester.tap(find.byKey(const Key('ussd_send_btn')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('USSD session expired. Please dial again.'), findsOneWidget);
+    expect(find.byKey(const Key('ussd_ok_btn')), findsOneWidget);
+    expect(find.byKey(const Key('ussd_send_btn')), findsNothing);
+    expect(find.byKey(const Key('ussd_reply_field')), findsNothing);
   });
 
   testWidgets('SafarDriverApp shows OfflineBanner when offline and opens UssdSimulatorScreen',

@@ -104,18 +104,6 @@ class _SafarDriverAppState extends State<SafarDriverApp> {
     }
   }
 
-  void _openUssdSimulator(BuildContext context, {String phone = '+251911482910'}) {
-    AppRouter.push<void>(
-      context,
-      UssdSimulatorScreen(
-        ussdService: _ussdService,
-        languageController: _languageController,
-        phoneNumber: phone,
-      ),
-      routeName: AppRoutes.ussdSimulator,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -131,24 +119,18 @@ class _SafarDriverAppState extends State<SafarDriverApp> {
                 )
               : _session == null
                   ? (!_hasStarted
-                      ? Builder(
-                          builder: (ctx) => WelcomeLandingScreen(
-                            authService: _authService,
-                            languageController: _languageController,
-                            onGetStarted: () => setState(() => _hasStarted = true),
-                            onOpenUssdSimulator: () => _openUssdSimulator(ctx),
-                          ),
+                      ? WelcomeLandingScreen(
+                          authService: _authService,
+                          languageController: _languageController,
+                          onGetStarted: () => setState(() => _hasStarted = true),
                         )
-                      : Builder(
-                          builder: (ctx) => LoginScreen(
-                            authService: _authService,
-                            languageController: _languageController,
-                            onAuthenticated: (result) {
-                              setState(() => _session = result);
-                            },
-                            onOpenUssdSimulator: () => _openUssdSimulator(ctx),
-                            onBackToLanding: () => setState(() => _hasStarted = false),
-                          ),
+                      : LoginScreen(
+                          authService: _authService,
+                          languageController: _languageController,
+                          onAuthenticated: (result) {
+                            setState(() => _session = result);
+                          },
+                          onBackToLanding: () => setState(() => _hasStarted = false),
                         ))
                   : DriverShell(
                       session: _session!,
@@ -365,7 +347,6 @@ class _DriverShellState extends State<DriverShell> {
       UssdSimulatorScreen(
         ussdService: widget.ussdService,
         languageController: widget.languageController,
-        phoneNumber: widget.session.driver.phone,
       ),
       routeName: AppRoutes.ussdSimulator,
     );

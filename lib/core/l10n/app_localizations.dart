@@ -53,7 +53,6 @@ class AppLocalizations {
       'nid_notice_title': 'Operator NID Onboarding Only',
       'nid_notice_body':
           'No self-registration. Accounts are issued by a Station Operator using FAN/NID & vehicle plate.',
-      'offline_dial_link': 'Offline? Open *842# Dial Simulator',
       'landing_slide_1_title': 'From Terminal To Destination — Coordinate Live',
       'landing_slide_1_body':
           'View real-time Outbound & Return corridor demand and announce departures on your schedule.',
@@ -200,8 +199,9 @@ class AppLocalizations {
       'license_expiry_label': 'License Expiry',
       'preferred_lang_label': 'Preferred Language',
       'ussd_badge_title': 'In-App USSD Simulator',
-      'ussd_local_mock': 'Local Mock Gateway',
       'ussd_live_gateway': 'Safar USSD Gateway',
+      'ussd_connection_failed':
+          'No connection. Your request was not confirmed. Check My Trips when you are back online before trying again.',
       'ussd_main_chip': '*842# Main',
       'ussd_driver_chip': '*842*4# Driver',
       'ussd_reply_hint': 'Enter menu option (e.g. 1)',
@@ -233,7 +233,6 @@ class AppLocalizations {
       'nid_notice_title': 'ምዝገባ በጣቢያ ኦፕሬተር ብቻ',
       'nid_notice_body':
           'በራስ መመዝገብ አይቻልም። መለያዎች በጣቢያ ኦፕሬተር በመታወቂያ እና በሰሌዳ ቁጥር ይሰጣሉ።',
-      'offline_dial_link': 'ኢንተርኔት የለም? *842# መደወያ ይክፈቱ',
       'landing_slide_1_title': 'ከመነሻ እስከ መድረሻ — ጉዞዎን በቀጥታ ይምሩ',
       'landing_slide_1_body':
           'የመውጫ እና የመመለሻ መንገደኞች ፍላጎትን በቀጥታ ይመልከቱ፣ የታቀዱ ጉዞዎችን በቀላሉ ያሳውቁ።',
@@ -378,8 +377,9 @@ class AppLocalizations {
       'license_expiry_label': 'የፈቃድ ማብቂያ ቀን',
       'preferred_lang_label': 'የተመረጠ ቋንቋ',
       'ussd_badge_title': 'የውስጥ USSD መሞከሪያ',
-      'ussd_local_mock': 'የአካባቢ መሞከሪያ',
       'ussd_live_gateway': 'የሳፋር USSD መግቢያ',
+      'ussd_connection_failed':
+          'ግንኙነት የለም። ጥያቄዎ አልተረጋገጠም። ድጋሚ ከመሞከርዎ በፊት ወደ መስመር ሲመለሱ ጉዞዎቼን ያረጋግጡ።',
       'ussd_main_chip': '*842# ዋና',
       'ussd_driver_chip': '*842*4# አሽከርካሪ',
       'ussd_reply_hint': 'የምናሌ ምርጫ ያስገቡ (ለምሳሌ 1)',
@@ -411,7 +411,6 @@ class AppLocalizations {
       'nid_notice_title': 'Galmeen Opareetaraan Qofa',
       'nid_notice_body':
           'Ofiin galmaa\'uun hin danda\'amu. Herregni Waraqaa Eenyummaatiin buufatatti kennama.',
-      'offline_dial_link': 'Intarneetiin hin jiruu? *842# Bani',
       'landing_slide_1_title': 'Buufataa Hanga Gahuutti — Kallattiin Qindeessi',
       'landing_slide_1_body':
           'Fedhii imaltootaa ba\'umsaa fi deebii yeroo qabatamaatti ilaaluun imala keessan beeksisaa.',
@@ -556,8 +555,9 @@ class AppLocalizations {
       'license_expiry_label': 'Guyyaa Dhumaa Hayyamaa',
       'preferred_lang_label': 'Afaan Filatame',
       'ussd_badge_title': 'Simulatorii USSD Keessaa',
-      'ussd_local_mock': 'Moqii Naannoo',
       'ussd_live_gateway': 'Daandii Safar USSD',
+      'ussd_connection_failed':
+          'Walqunnamtiin hin jiru. Gaaffiin keessan hin mirkanoofne. Irra deebi\'anii yaaluun dura yeroo toora irra deebitan Imala Koo mirkaneeffadhaa.',
       'ussd_main_chip': '*842# Ijoo',
       'ussd_driver_chip': '*842*4# Konkolaachisaa',
       'ussd_reply_hint': 'Filannoo baafataa galchi (fkn. 1)',

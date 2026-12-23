@@ -85,7 +85,6 @@ void main() {
           authService: authService,
           languageController: langCtrl,
           onAuthenticated: (res) => session = res,
-          onOpenUssdSimulator: () {},
         ),
       ),
     );
@@ -135,7 +134,6 @@ void main() {
           authService: authService,
           languageController: langCtrl,
           onAuthenticated: (_) {},
-          onOpenUssdSimulator: () {},
         ),
       ),
     );
@@ -188,22 +186,44 @@ void main() {
     expect(find.byKey(const Key('landing_get_started_btn')), findsOneWidget);
   });
 
-  testWidgets('WelcomeLandingScreen triggers USSD callback', (tester) async {
-    var openedUssd = false;
+  testWidgets('WelcomeLandingScreen and LoginScreen do not offer USSD simulator entry',
+      (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: WelcomeLandingScreen(
           languageController: LanguageController(),
           onGetStarted: () {},
-          onOpenUssdSimulator: () => openedUssd = true,
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const Key('landing_ussd_btn')));
-    await tester.pump();
-    expect(openedUssd, isTrue);
+    expect(find.byKey(const Key('landing_ussd_btn')), findsNothing);
+    expect(find.textContaining('Dial Simulator'), findsNothing);
+    expect(find.textContaining('Offline? Open *842#'), findsNothing);
+
+    final authService = AuthService(
+      apiClient: ApiClient(
+        client: MockClient((_) async => http.Response('{"success":true,"data":{}}', 200)),
+      ),
+      localCache: LocalCache(),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginScreen(
+          authService: authService,
+          languageController: LanguageController(),
+          onAuthenticated: (_) {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('login_ussd_button')), findsNothing);
+    expect(find.textContaining('Dial Simulator'), findsNothing);
+    expect(find.textContaining('Offline? Open *842#'), findsNothing);
+    expect(find.textContaining('*842#'), findsNothing);
   });
 
   testWidgets('WelcomeLandingScreen auto-advances hero images and loops seamlessly',
@@ -213,7 +233,6 @@ void main() {
         home: WelcomeLandingScreen(
           languageController: LanguageController(),
           onGetStarted: () {},
-          onOpenUssdSimulator: () {},
           enableAutoPlay: true,
           autoPlayInterval: const Duration(seconds: 4),
         ),
@@ -245,7 +264,6 @@ void main() {
         home: WelcomeLandingScreen(
           languageController: LanguageController(),
           onGetStarted: () {},
-          onOpenUssdSimulator: () {},
           enableAutoPlay: false,
         ),
       ),
@@ -298,7 +316,6 @@ void main() {
           authService: authService,
           languageController: langCtrl,
           onAuthenticated: (res) => session = res,
-          onOpenUssdSimulator: () {},
         ),
       ),
     );

@@ -1,21 +1,24 @@
 import 'package:flutter/material.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/language_switcher.dart';
 import '../services/ussd_service.dart';
+
+String _formatUssdError(ApiException error, String Function(String) tr) {
+  return error.isNetworkError ? tr('ussd_connection_failed') : error.message;
+}
 
 /// In-app *842# dialer and interactive USSD menu simulator matching Figma USSD / 01–05.
 class UssdSimulatorScreen extends StatefulWidget {
   final UssdService ussdService;
   final LanguageController languageController;
-  final String phoneNumber;
 
   const UssdSimulatorScreen({
     super.key,
     required this.ussdService,
     required this.languageController,
-    this.phoneNumber = '+251911482910',
   });
 
   @override
@@ -40,7 +43,6 @@ class _UssdSimulatorScreenState extends State<UssdSimulatorScreen> {
 
   String _dialedCode = AppConfig.ussdMainCode;
   bool _isDialing = false;
-  bool _lastUsedFallback = false;
 
   void _appendKey(String key) {
     if (_dialedCode.length >= 16) return;
@@ -69,15 +71,11 @@ class _UssdSimulatorScreenState extends State<UssdSimulatorScreen> {
     try {
       final firstReply = await widget.ussdService.sendSessionStep(
         sessionId: sessionId,
-        phoneNumber: widget.phoneNumber,
         text: '',
         serviceCode: code,
       );
       if (!mounted) return;
-      setState(() {
-        _isDialing = false;
-        _lastUsedFallback = firstReply.isLocalFallback;
-      });
+      setState(() => _isDialing = false);
 
       await showDialog<void>(
         context: context,
@@ -85,10 +83,17 @@ class _UssdSimulatorScreenState extends State<UssdSimulatorScreen> {
         builder: (_) => _UssdPromptDialog(
           ussdService: widget.ussdService,
           sessionId: sessionId,
-          phoneNumber: widget.phoneNumber,
           serviceCode: code,
           initialResponse: firstReply,
           tr: widget.languageController.tr,
+        ),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _isDialing = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_formatUssdError(e, widget.languageController.tr)),
         ),
       );
     } finally {
@@ -151,9 +156,7 @@ class _UssdSimulatorScreenState extends State<UssdSimulatorScreen> {
                               ),
                             ),
                             Text(
-                              _lastUsedFallback
-                                  ? tr('ussd_local_mock')
-                                  : tr('ussd_live_gateway'),
+                              tr('ussd_live_gateway'),
                               style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
                             ),
                           ],
@@ -321,7 +324,6 @@ class _UssdSimulatorScreenState extends State<UssdSimulatorScreen> {
 class _UssdPromptDialog extends StatefulWidget {
   final UssdService ussdService;
   final String sessionId;
-  final String phoneNumber;
   final String serviceCode;
   final UssdSessionResponse initialResponse;
   final String Function(String) tr;
@@ -329,7 +331,6 @@ class _UssdPromptDialog extends StatefulWidget {
   const _UssdPromptDialog({
     required this.ussdService,
     required this.sessionId,
-    required this.phoneNumber,
     required this.serviceCode,
     required this.initialResponse,
     required this.tr,
@@ -359,24 +360,40 @@ class _UssdPromptDialogState extends State<_UssdPromptDialog> {
 
   Future<void> _sendReply() async {
     final reply = _replyController.text.trim();
-    if (reply.isEmpty || _isSending) return;
+    if (reply.isEmpty || _isSending || !_current.isContinue) return;
 
     setState(() => _isSending = true);
     _inputs.add(reply);
 
-    final next = await widget.ussdService.sendSessionStep(
-      sessionId: widget.sessionId,
-      phoneNumber: widget.phoneNumber,
-      text: _inputs.join('*'),
-      serviceCode: widget.serviceCode,
-    );
+    try {
+      final next = await widget.ussdService.sendSessionStep(
+        sessionId: widget.sessionId,
+        text: _inputs.join('*'),
+        serviceCode: widget.serviceCode,
+      );
 
-    if (!mounted) return;
-    _replyController.clear();
-    setState(() {
-      _current = next;
-      _isSending = false;
-    });
+      if (!mounted) return;
+      _replyController.clear();
+      setState(() {
+        _current = next;
+        _isSending = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _current = UssdSessionResponse(
+          sessionId: widget.sessionId,
+          type: 'END',
+          lang: _current.lang,
+          response: _formatUssdError(e, widget.tr),
+        );
+        _isSending = false;
+      });
+    } finally {
+      if (mounted && _isSending) {
+        setState(() => _isSending = false);
+      }
+    }
   }
 
   @override
