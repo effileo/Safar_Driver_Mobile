@@ -91,7 +91,7 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
 
   SettlementsResponse _fallbackSettlements() {
     return const SettlementsResponse(
-      totalNetPayoutEtb: 22230.00,
+      totalNetPayoutEtb: 24700.00,
       settledTripsCount: 1,
       pendingTripsCount: 0,
       settlements: [
@@ -110,10 +110,8 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
           mobileMoneyEtb: 19500,
           walkInCashPax: 8,
           walkInCashEtb: 5200,
-          stationFeeRate: 0.10,
-          stationFeeEtb: 2470,
-          netDriverPayoutEtb: 22230,
-          cashHandoverEtb: 2730,
+          netDriverPayoutEtb: 24700,
+          cashHandoverEtb: 5200,
           settlementStatus: 'SETTLED',
           settlementId: 'STL-2026-0418',
           verifiedByOperatorName: 'Olit Oljira',
@@ -166,12 +164,6 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
             _LedgerRow(
               label: _tr('gross_fares_label'),
               value: '${_etbFormat.format(item.grossFaresEtb)} ETB',
-            ),
-            const SizedBox(height: 6),
-            _LedgerRow(
-              label: '${_tr('station_mol_fee_label')} (${(item.stationFeeRate * 100).toStringAsFixed(0)}%)',
-              value: '-${_etbFormat.format(item.stationFeeEtb)} ETB',
-              valueColor: AppTheme.dangerFg,
             ),
             const SizedBox(height: 6),
             _LedgerRow(
@@ -494,12 +486,6 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
             _LedgerRow(
               label: '${_tr('walk_in_cash_label')} (${item.walkInCashPax} ${_tr('pax_short').toLowerCase()})',
               value: '${_etbFormat.format(item.walkInCashEtb)} ETB',
-            ),
-            const SizedBox(height: 8),
-            _LedgerRow(
-              label: '${_tr('station_mol_fee_label')} (${(item.stationFeeRate * 100).toStringAsFixed(0)}%)',
-              value: '-${_etbFormat.format(item.stationFeeEtb)} ETB',
-              valueColor: AppTheme.dangerFg,
             ),
             const Divider(height: 22),
             _LedgerRow(

@@ -17,8 +17,6 @@ class TripSettlementModel {
   final double mobileMoneyEtb;
   final int walkInCashPax;
   final double walkInCashEtb;
-  final double stationFeeRate;
-  final double stationFeeEtb;
   final double netDriverPayoutEtb;
   final double cashHandoverEtb;
   final String settlementStatus;
@@ -41,8 +39,6 @@ class TripSettlementModel {
     required this.mobileMoneyEtb,
     required this.walkInCashPax,
     required this.walkInCashEtb,
-    required this.stationFeeRate,
-    required this.stationFeeEtb,
     required this.netDriverPayoutEtb,
     required this.cashHandoverEtb,
     required this.settlementStatus,
@@ -70,8 +66,6 @@ class TripSettlementModel {
       mobileMoneyEtb: (json['mobileMoneyEtb'] as num?)?.toDouble() ?? 0,
       walkInCashPax: (json['walkInCashPax'] as num?)?.toInt() ?? 0,
       walkInCashEtb: (json['walkInCashEtb'] as num?)?.toDouble() ?? 0,
-      stationFeeRate: (json['stationFeeRate'] as num?)?.toDouble() ?? 0.10,
-      stationFeeEtb: (json['stationFeeEtb'] as num?)?.toDouble() ?? 0,
       netDriverPayoutEtb: (json['netDriverPayoutEtb'] as num?)?.toDouble() ?? 0,
       cashHandoverEtb: (json['cashHandoverEtb'] as num?)?.toDouble() ?? 0,
       settlementStatus: (json['settlementStatus'] as String?) ?? 'PENDING',

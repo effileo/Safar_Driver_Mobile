@@ -31,7 +31,6 @@ class AppConfig {
 
   static const int maxLoginAttempts = 5;
   static const int lockoutMinutes = 15;
-  static const double stationFeeRate = 0.10;
 
   static const List<String> supportedLanguages = ['EN', 'AM', 'AO'];
   static const String defaultLanguage = 'EN';

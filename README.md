@@ -19,7 +19,7 @@ Built to align with the Safar SRS/SDS specifications and the `Fita Alemayehu —
   - Passenger manifest showing seat number, passenger name, booking code, and channel (`Mobile` / `*842# USSD`) while **never exposing Chapa/Telebirr payment credentials**.
   - Delay (`Delayed`) and Cancellation (`Cancelled`) alert sheet triggering `PATCH /api/trips/:id/status`.
 - **Cash Settlement & Vehicle APR Compliance (`FR-05`, `FR-10`)**
-  - Trip-by-trip **Cash Settlement Ledger** (Gross Fares, 10% Station Fee, Cash Handover, Net Driver Payout) and settlement receipt dialog.
+  - Trip-by-trip **Cash Settlement Ledger** (Gross Fares, Cash Handover, Net Driver Payout) and settlement receipt dialog.
   - **Vehicle & APR Status** screen with valid APR capability slip and expired-license/permit compliance guard blocking new trip announcements.
 - **Offline Cache & In-App `*842#` USSD Simulator (`FR-17`, `US-17`)**
   - Automatic connectivity monitoring (`connectivity_plus`) with `Offline Mode — Cached Data` banner showing cached snapshots (`LocalCache`).

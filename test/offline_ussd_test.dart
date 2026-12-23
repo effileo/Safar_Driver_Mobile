@@ -359,7 +359,7 @@ void main() {
             'success': true,
             'data': <String, dynamic>{
               'summary': <String, dynamic>{
-                'totalNetPayoutEtb': 22230,
+                'totalNetPayoutEtb': 24700,
                 'settledTripsCount': 1,
                 'pendingTripsCount': 0,
               },
@@ -367,9 +367,8 @@ void main() {
                 <String, dynamic>{
                   'tripId': 'TRP-2026-0842',
                   'routeLabel': 'Mercato → Hawassa',
-                  'netDriverPayoutEtb': 22230,
+                  'netDriverPayoutEtb': 24700,
                   'grossFaresEtb': 24700,
-                  'stationFeeEtb': 2470,
                   'settlementStatus': 'SETTLED',
                 },
               ],

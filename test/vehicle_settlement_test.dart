@@ -89,8 +89,31 @@ void main() {
       ),
     );
 
-    expect(find.text('22,230.00 ETB'), findsOneWidget);
-    expect(find.text('2,730.00 ETB'), findsOneWidget);
+    final payoutHeroCard = find.ancestor(
+      of: find.text('NET DRIVER PAYOUT'),
+      matching: find.byType(Card),
+    );
+    expect(payoutHeroCard, findsOneWidget);
+    expect(
+      find.descendant(
+        of: payoutHeroCard,
+        matching: find.text('24,700.00 ETB'),
+      ),
+      findsOneWidget,
+    );
+
+    final handoverRow = find.ancestor(
+      of: find.text('Cash Handover'),
+      matching: find.byType(Row),
+    );
+    expect(handoverRow, findsOneWidget);
+    expect(
+      find.descendant(
+        of: handoverRow,
+        matching: find.text('5,200.00 ETB'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('STL-2026-0418 • Operator Verified'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('download_receipt_btn')));
@@ -144,7 +167,7 @@ void main() {
             'success': true,
             'data': <String, dynamic>{
               'summary': <String, dynamic>{
-                'totalNetPayoutEtb': 1170,
+                'totalNetPayoutEtb': 1300,
                 'settledTripsCount': 1,
                 'pendingTripsCount': 0,
               },
@@ -197,7 +220,7 @@ void main() {
               'success': true,
               'data': <String, dynamic>{
                 'summary': <String, dynamic>{
-                  'totalNetPayoutEtb': 22230,
+                  'totalNetPayoutEtb': 24700,
                   'settledTripsCount': 1,
                   'pendingTripsCount': 0,
                 },
@@ -217,10 +240,8 @@ void main() {
                     'mobileMoneyEtb': 20800,
                     'walkInCashPax': 6,
                     'walkInCashEtb': 3900,
-                    'stationFeeRate': 0.10,
-                    'stationFeeEtb': 2470,
-                    'netDriverPayoutEtb': 22230,
-                    'cashHandoverEtb': 1430,
+                    'netDriverPayoutEtb': 24700,
+                    'cashHandoverEtb': 3900,
                     'settlementStatus': 'VERIFIED',
                   },
                 ],
@@ -236,7 +257,7 @@ void main() {
 
     final live = await onlineService.fetchSettlements();
     expect(live.isFromCache, isFalse);
-    expect(live.totalNetPayoutEtb, 22230);
+    expect(live.totalNetPayoutEtb, 24700);
 
     final offlineService = EarningsService(
       apiClient: ApiClient(
@@ -249,7 +270,7 @@ void main() {
     expect(cached.isFromCache, isTrue);
     expect(cached.cachedAt, isNotNull);
     expect(cached.settlements, hasLength(1));
-    expect(cached.settlements.first.netDriverPayoutEtb, 22230);
+    expect(cached.settlements.first.netDriverPayoutEtb, 24700);
   });
 
   testWidgets('VehicleStatusScreen renders Retry on initial fetch failure and switches multiple vehicles',
@@ -331,7 +352,7 @@ void main() {
       (tester) async {
     final multiTripData = SettlementsResponse.fromJson(<String, dynamic>{
       'summary': <String, dynamic>{
-        'totalNetPayoutEtb': 1170,
+        'totalNetPayoutEtb': 1300,
         'settledTripsCount': 1,
         'pendingTripsCount': 2,
       },
@@ -352,8 +373,6 @@ void main() {
           'mobileMoneyEtb': 0,
           'walkInCashPax': 0,
           'walkInCashEtb': 0,
-          'stationFeeRate': 0.1,
-          'stationFeeEtb': 0,
           'netDriverPayoutEtb': 0,
           'cashHandoverEtb': 0,
           'settlementStatus': 'PENDING',
@@ -374,10 +393,8 @@ void main() {
           'mobileMoneyEtb': 650,
           'walkInCashPax': 1,
           'walkInCashEtb': 650,
-          'stationFeeRate': 0.1,
-          'stationFeeEtb': 130,
-          'netDriverPayoutEtb': 1170,
-          'cashHandoverEtb': 520,
+          'netDriverPayoutEtb': 1300,
+          'cashHandoverEtb': 650,
           'settlementStatus': 'SETTLED',
           'settlement': <String, dynamic>{
             'id': 'STL-2026-0418',
@@ -402,10 +419,34 @@ void main() {
     expect(find.byKey(const Key('settlements_summary_bar')), findsOneWidget);
     expect(find.text('1 Settled'), findsOneWidget);
     expect(find.text('2 Pending'), findsOneWidget);
+    final summaryBar = find.byKey(const Key('settlements_summary_bar'));
+    final payoutHeroCard = find.ancestor(
+      of: find.text('NET DRIVER PAYOUT'),
+      matching: find.byType(Card),
+    );
+    final handoverRow = find.ancestor(
+      of: find.text('Cash Handover'),
+      matching: find.byType(Row),
+    );
     // Smart-selected the non-zero SETTLED trip instead of index 0 (0.00 ETB).
-    expect(find.text('1,170.00 ETB'), findsNWidgets(2));
+    // 1,300.00 ETB appears in the summary bar, payout hero card, and gross fares row.
+    expect(find.text('1,300.00 ETB'), findsNWidgets(3));
+    expect(
+      find.descendant(of: summaryBar, matching: find.text('1,300.00 ETB')),
+      findsOneWidget,
+    );
+    expect(payoutHeroCard, findsOneWidget);
+    expect(
+      find.descendant(of: payoutHeroCard, matching: find.text('1,300.00 ETB')),
+      findsOneWidget,
+    );
+    expect(handoverRow, findsOneWidget);
+    expect(
+      find.descendant(of: handoverRow, matching: find.text('650.00 ETB')),
+      findsOneWidget,
+    );
     expect(find.textContaining('Dec 23 · 0 ETB'), findsOneWidget);
-    expect(find.textContaining('Dec 21 · 1,170 ETB'), findsOneWidget);
+    expect(find.textContaining('Dec 21 · 1,300 ETB'), findsOneWidget);
 
     final receiptBtn = find.byKey(const Key('download_receipt_btn'));
     await tester.scrollUntilVisible(receiptBtn, 200, scrollable: find.byType(Scrollable).first);

@@ -21,7 +21,8 @@ class LocalCache {
   static const String _keyDriverProfile = 'safar_driver_profile';
   static const String _keyDemandSnapshot = 'safar_cache_demand';
   static const String _keyTripsSnapshot = 'safar_cache_trips';
-  static const String _keySettlementsSnapshot = 'safar_cache_settlements';
+  static const String _keySettlementsSnapshot = 'safar_cache_settlements_v2';
+  static const String _legacyKeySettlementsSnapshot = 'safar_cache_settlements';
   static const String _keyVehicleSnapshot = 'safar_cache_vehicle';
   static const String _manifestPrefix = 'safar_cache_manifest_';
 
@@ -123,11 +124,17 @@ class LocalCache {
   Future<CachedSnapshot?> readManifestSnapshot(String tripId) =>
       _readSnapshot('$_manifestPrefix$tripId');
 
-  Future<void> saveSettlementsSnapshot(Map<String, dynamic> data) =>
-      _saveSnapshot(_keySettlementsSnapshot, data);
+  Future<void> saveSettlementsSnapshot(Map<String, dynamic> data) async {
+    final prefs = await _ensurePrefs();
+    await prefs.remove(_legacyKeySettlementsSnapshot);
+    await _saveSnapshot(_keySettlementsSnapshot, data);
+  }
 
-  Future<CachedSnapshot?> readSettlementsSnapshot() =>
-      _readSnapshot(_keySettlementsSnapshot);
+  Future<CachedSnapshot?> readSettlementsSnapshot() async {
+    final prefs = await _ensurePrefs();
+    await prefs.remove(_legacyKeySettlementsSnapshot);
+    return _readSnapshot(_keySettlementsSnapshot);
+  }
 
   Future<void> saveVehicleSnapshot(Map<String, dynamic> data) =>
       _saveSnapshot(_keyVehicleSnapshot, data);
@@ -142,6 +149,7 @@ class LocalCache {
     await prefs.remove(_keyDemandSnapshot);
     await prefs.remove(_keyTripsSnapshot);
     await prefs.remove(_keySettlementsSnapshot);
+    await prefs.remove(_legacyKeySettlementsSnapshot);
     await prefs.remove(_keyVehicleSnapshot);
 
     final manifestKeys = prefs
