@@ -387,6 +387,7 @@ void main() {
           'settlementStatus': 'SETTLED',
           'settlement': <String, dynamic>{
             'id': 'STL-2026-0418',
+            'settledAmountEtb': 1300,
             'verifiedByOperatorName': 'Olit Oljira',
           },
         },

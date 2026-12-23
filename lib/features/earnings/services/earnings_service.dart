@@ -12,6 +12,7 @@ class TripSettlementModel {
   final String tripStatus;
   final double officialFareEtb;
   final int paidPassengers;
+  final int unpaidPassengers;
   final double grossFaresEtb;
   final int mobileMoneyPax;
   final double mobileMoneyEtb;
@@ -19,6 +20,8 @@ class TripSettlementModel {
   final double walkInCashEtb;
   final double netDriverPayoutEtb;
   final double cashHandoverEtb;
+  final double settledTotalEtb;
+  final double outstandingEtb;
   final String settlementStatus;
   final String? settlementId;
   final String? verifiedByOperatorName;
@@ -34,6 +37,7 @@ class TripSettlementModel {
     required this.tripStatus,
     required this.officialFareEtb,
     required this.paidPassengers,
+    this.unpaidPassengers = 0,
     required this.grossFaresEtb,
     required this.mobileMoneyPax,
     required this.mobileMoneyEtb,
@@ -41,6 +45,8 @@ class TripSettlementModel {
     required this.walkInCashEtb,
     required this.netDriverPayoutEtb,
     required this.cashHandoverEtb,
+    this.settledTotalEtb = 0,
+    this.outstandingEtb = 0,
     required this.settlementStatus,
     this.settlementId,
     this.verifiedByOperatorName,
@@ -49,6 +55,15 @@ class TripSettlementModel {
   factory TripSettlementModel.fromJson(Map<String, dynamic> json) {
     final settlementObj = json['settlement'] as Map<String, dynamic>?;
     final depStr = json['plannedDeparture'] as String?;
+    final netDriverPayoutEtb =
+        (json['netDriverPayoutEtb'] as num?)?.toDouble() ?? 0;
+    final settledTotalEtb = (json['settledTotalEtb'] as num?)?.toDouble() ??
+        (settlementObj?['settledAmountEtb'] as num?)?.toDouble() ??
+        0;
+    final rawOutstanding = (json['outstandingEtb'] as num?)?.toDouble() ??
+        (netDriverPayoutEtb - settledTotalEtb);
+    final outstandingEtb = rawOutstanding < 0 ? 0.0 : rawOutstanding;
+    final unpaidRaw = (json['unpaidPassengers'] as num?)?.toInt() ?? 0;
 
     return TripSettlementModel(
       tripId: (json['tripId'] as String?) ?? '',
@@ -61,13 +76,16 @@ class TripSettlementModel {
       tripStatus: (json['tripStatus'] as String?) ?? '',
       officialFareEtb: (json['officialFareEtb'] as num?)?.toDouble() ?? 0,
       paidPassengers: (json['paidPassengers'] as num?)?.toInt() ?? 0,
+      unpaidPassengers: unpaidRaw < 0 ? 0 : unpaidRaw,
       grossFaresEtb: (json['grossFaresEtb'] as num?)?.toDouble() ?? 0,
       mobileMoneyPax: (json['mobileMoneyPax'] as num?)?.toInt() ?? 0,
       mobileMoneyEtb: (json['mobileMoneyEtb'] as num?)?.toDouble() ?? 0,
       walkInCashPax: (json['walkInCashPax'] as num?)?.toInt() ?? 0,
       walkInCashEtb: (json['walkInCashEtb'] as num?)?.toDouble() ?? 0,
-      netDriverPayoutEtb: (json['netDriverPayoutEtb'] as num?)?.toDouble() ?? 0,
+      netDriverPayoutEtb: netDriverPayoutEtb,
       cashHandoverEtb: (json['cashHandoverEtb'] as num?)?.toDouble() ?? 0,
+      settledTotalEtb: settledTotalEtb,
+      outstandingEtb: outstandingEtb,
       settlementStatus: (json['settlementStatus'] as String?) ?? 'PENDING',
       settlementId: settlementObj?['id'] as String?,
       verifiedByOperatorName: settlementObj?['verifiedByOperatorName'] as String?,
@@ -77,7 +95,9 @@ class TripSettlementModel {
 
 class SettlementsResponse {
   final double totalNetPayoutEtb;
+  final double totalOutstandingEtb;
   final int settledTripsCount;
+  final int partialTripsCount;
   final int pendingTripsCount;
   final List<TripSettlementModel> settlements;
   final bool isFromCache;
@@ -85,7 +105,9 @@ class SettlementsResponse {
 
   const SettlementsResponse({
     required this.totalNetPayoutEtb,
+    this.totalOutstandingEtb = 0,
     required this.settledTripsCount,
+    this.partialTripsCount = 0,
     required this.pendingTripsCount,
     required this.settlements,
     this.isFromCache = false,
@@ -99,14 +121,32 @@ class SettlementsResponse {
   }) {
     final summary = (json['summary'] as Map<String, dynamic>?) ?? const <String, dynamic>{};
     final listRaw = (json['settlements'] as List<dynamic>?) ?? const <dynamic>[];
+    final settlements = listRaw
+        .whereType<Map<String, dynamic>>()
+        .map(TripSettlementModel.fromJson)
+        .toList();
+    final rawTotalOutstanding =
+        (summary['totalOutstandingEtb'] as num?)?.toDouble() ??
+            settlements.fold<double>(
+              0,
+              (sum, item) => sum + item.outstandingEtb,
+            );
+    final totalOutstandingEtb =
+        rawTotalOutstanding < 0 ? 0.0 : rawTotalOutstanding;
+    final partialTripsCount = (summary['partialTripsCount'] as num?)?.toInt() ??
+        settlements
+            .where(
+              (item) => item.settlementStatus.trim().toUpperCase() == 'PARTIAL',
+            )
+            .length;
+
     return SettlementsResponse(
       totalNetPayoutEtb: (summary['totalNetPayoutEtb'] as num?)?.toDouble() ?? 0,
+      totalOutstandingEtb: totalOutstandingEtb,
       settledTripsCount: (summary['settledTripsCount'] as num?)?.toInt() ?? 0,
+      partialTripsCount: partialTripsCount,
       pendingTripsCount: (summary['pendingTripsCount'] as num?)?.toInt() ?? 0,
-      settlements: listRaw
-          .whereType<Map<String, dynamic>>()
-          .map(TripSettlementModel.fromJson)
-          .toList(),
+      settlements: settlements,
       isFromCache: isFromCache,
       cachedAt: cachedAt,
     );

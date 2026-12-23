@@ -309,6 +309,16 @@ class AppLocalizations {
       'current_total_delay_label': 'Current total delay',
       'delay_alert_sent_details_result':
           'Delay alert sent to {notified} passenger(s). Total delay: +{delay} min. Original: {original}, new departure: {estimated}.',
+      'partly_settled_status': 'Partly settled',
+      'already_received_label': 'Already received',
+      'still_to_be_paid_label': 'Still to be paid',
+      'total_outstanding_label': 'OUTSTANDING',
+      'unpaid_passengers_notice':
+          '{count} confirmed passenger(s) have not paid and are not included in the amount.',
+      'partial_settlement_remaining_generic':
+          'Visit your station desk to collect the remaining amount.',
+      'partial_settlement_remaining_station':
+          'Visit {station} desk to collect the remaining amount.',
     },
     'AM': {
       'app_title': 'ሳፋር አሽከርካሪ',
@@ -563,6 +573,16 @@ class AppLocalizations {
       'current_total_delay_label': 'የአሁኑ ጠቅላላ መዘግየት',
       'delay_alert_sent_details_result':
           'የመዘግየት ማሳወቂያ ለ {notified} መንገደኛ(ዎች) ተልኳል። ጠቅላላ መዘግየት: +{delay} ደቂቃ። የመጀመሪያ: {original}፣ አዲስ መነሻ: {estimated}።',
+      'partly_settled_status': 'በከፊል ተወራርዷል',
+      'already_received_label': 'ቀድሞ የተከፈለ',
+      'still_to_be_paid_label': 'ቀሪ ክፍያ',
+      'total_outstanding_label': 'ጠቅላላ ቀሪ ክፍያ',
+      'unpaid_passengers_notice':
+          '{count} የተረጋገጡ መንገደኛ(ዎች) አልከፈሉም እና በዚህ መጠን ውስጥ አልተካተቱም።',
+      'partial_settlement_remaining_generic':
+          'ቀሪውን ክፍያ ለመቀበል የጣቢያዎን ዴስክ ይጎብኙ።',
+      'partial_settlement_remaining_station':
+          'ቀሪውን ክፍያ ለመቀበል የ{station} ዴስክን ይጎብኙ።',
     },
     'AO': {
       'app_title': 'SAFAR KONKOLAACHISAA',
@@ -819,6 +839,16 @@ class AppLocalizations {
       'current_total_delay_label': 'Turtii waliigalaa ammaa',
       'delay_alert_sent_details_result':
           'Beeksisni turtii imaltoota {notified}tti ergameera. Turtii waliigalaa: +{delay} daq. Isa duraa: {original}, ka\'umsa haaraa: {estimated}.',
+      'partly_settled_status': 'Gartokkeen Kaffalame',
+      'already_received_label': 'Kaffaltii fudhatame',
+      'still_to_be_paid_label': 'Kan hafu',
+      'total_outstanding_label': 'KAN HAFU',
+      'unpaid_passengers_notice':
+          'Imaltoonni mirkanaa\'an {count} hin kaffalle; maallaqa kana keessattis hin dabalamne.',
+      'partial_settlement_remaining_generic':
+          'Maallaqa hafe fudhachuuf waajjira buufata keessanii deemaa.',
+      'partial_settlement_remaining_station':
+          'Maallaqa hafe fudhachuuf waajjira {station} deemaa.',
     },
   };
 }
