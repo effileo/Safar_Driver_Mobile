@@ -318,22 +318,24 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
                     child: Text(
                       '${_tr('dep_short')}: ${t.departureTime.isEmpty ? _tr('scheduled_word') : t.departureTime}'
                       '${t.plateNo.isNotEmpty ? ' • ${t.plateNo}' : ''}'
-                      ' • ${t.bookedSeats}/${t.capacity} ${_tr('seats_lower')}',
+                      ' • ${t.capacity > 0 ? '${t.bookedSeats}/${t.capacity}' : '${t.bookedSeats}'} ${_tr('seats_lower')}',
                       style: const TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(999),
-                child: LinearProgressIndicator(
-                  value: occupancy,
-                  minHeight: 6,
-                  backgroundColor: AppTheme.elevatedSurface,
-                  valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.accentLime),
+              if (t.capacity > 0) ...[
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: LinearProgressIndicator(
+                    value: occupancy,
+                    minHeight: 6,
+                    backgroundColor: AppTheme.elevatedSurface,
+                    valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.accentLime),
+                  ),
                 ),
-              ),
+              ],
               if (t.delayOrCancelNote != null && t.delayOrCancelNote!.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 Container(
@@ -369,7 +371,9 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      '${(occupancy * 100).round()}% ${t.bookedSeats}/${t.capacity}',
+                      t.capacity > 0
+                          ? '${(occupancy * 100).round()}% ${t.bookedSeats}/${t.capacity}'
+                          : '${t.bookedSeats} ${_tr('seats_lower')}',
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,

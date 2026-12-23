@@ -66,7 +66,7 @@ class AppLocalizations {
       'back_to_overview': 'Overview',
       'account_locked_title': 'Account Locked (15:00)',
       'disabled_cooldown': 'Disabled during cooldown',
-      'contact_operator': 'Contact Mercato Operator',
+      'contact_operator': 'Contact your Station Operator',
       'tab_demand': 'Demand',
       'tab_trips': 'Trips',
       'tab_settle': 'Settle',
@@ -107,7 +107,7 @@ class AppLocalizations {
       'sign_out': 'Sign Out',
       'profile_title': 'Driver Profile',
       'login_empty_fields': 'Enter your registered phone number and driver PIN.',
-      'operator_desk_title': 'Mercato Station Operator Desk',
+      'operator_desk_title': 'Station Operator Desk',
       'operator_desk_body':
           'Drivers cannot self-register or reset locks directly. Present your National ID (FAN/NID) and driving license to your Station Operator to unlock or reset your PIN.',
       'close_btn': 'Close',
@@ -115,7 +115,7 @@ class AppLocalizations {
       'sign_in_locked_prefix': 'Sign In Locked',
       'left_suffix': 'left',
       'lockout_body_prefix': '5 consecutive failed PIN attempts for',
-      'lockout_body_suffix': 'Wait for cooldown or verify NID at Mercato desk.',
+      'lockout_body_suffix': 'Wait for cooldown or verify NID at your station desk.',
       'next_peak_window': 'NEXT PEAK WINDOW',
       'high_demand': 'High Demand',
       'moderate_demand': 'Moderate',
@@ -172,6 +172,8 @@ class AppLocalizations {
       'confirmed_by_prefix': 'Confirmed by',
       'visit_station_checkout': 'Visit',
       'visit_station_checkout_suffix': 'desk to finalize cash checkout.',
+      'visit_station_checkout_generic':
+          'Visit your station desk to finalize cash checkout.',
       'receipt_summary_title': 'Settlement Receipt Summary',
       'download_receipt_btn': 'View Receipt Summary',
       'done_btn': 'Done',
@@ -217,6 +219,24 @@ class AppLocalizations {
       'pick_date_label': 'Pick Date',
       'retry_btn': 'Retry',
       'loading_demand_msg': 'Loading live corridor demand...',
+      'route_permit_label': 'Route Operating Permit',
+      'driver_license_label': 'Driver License',
+      'last_station_check_label': 'Last station check',
+      'valid_status': 'Valid',
+      'passed_status': 'Passed',
+      'failed_status': 'Failed',
+      'not_inspected_status': 'Not inspected',
+      'blocked_default_msg':
+          'Trip announcements and departures are locked until renewed by your Station Operator.',
+      'max_prefix': 'Max',
+      'demand_unavailable_msg': 'Demand data is unavailable right now.',
+      'announce_service_unavailable':
+          'Trip announcing is currently unavailable. Please try again when connected.',
+      'announce_no_vehicle':
+          'No vehicle is assigned to your account. Contact your Station Operator.',
+      'announce_unknown_capacity':
+          'Vehicle seat capacity is unavailable. Contact your Station Operator.',
+      'direction_unavailable_error': 'This direction is not available for announcing.',
     },
     'AM': {
       'app_title': 'ሳፋር አሽከርካሪ',
@@ -246,7 +266,7 @@ class AppLocalizations {
       'back_to_overview': 'መግቢያ',
       'account_locked_title': 'መለያ ተቆልፏል (15:00)',
       'disabled_cooldown': 'በመቆለፊያ ጊዜ ተሰናክሏል',
-      'contact_operator': 'የጣቢያ ኦፕሬተርን ያግኙ',
+      'contact_operator': 'የጣቢያ ኦፕሬተርዎን ያግኙ',
       'tab_demand': 'ፍላጎት',
       'tab_trips': 'ጉዞዎች',
       'tab_settle': 'ክፍያ',
@@ -286,7 +306,7 @@ class AppLocalizations {
       'sign_out': 'ውጣ',
       'profile_title': 'የአሽከርካሪ መገለጫ',
       'login_empty_fields': 'የተመዘገበ ስልክ ቁጥርዎን እና የአሽከርካሪ ፒንዎን ያስገቡ።',
-      'operator_desk_title': 'የመርካቶ ጣቢያ ኦፕሬተር ዴስክ',
+      'operator_desk_title': 'የጣቢያ ኦፕሬተር ዴስክ',
       'operator_desk_body':
           'አሽከርካሪዎች በራሳቸው መመዝገብ ወይም መቆለፊያ መክፈት አይችሉም። ፒንዎን ለመክፈት ወይም ለማደስ መታወቂያዎን (FAN/NID) እና መንጃ ፈቃድዎን ለጣቢያ ኦፕሬተር ያቅርቡ።',
       'close_btn': 'ዝጋ',
@@ -294,7 +314,7 @@ class AppLocalizations {
       'sign_in_locked_prefix': 'መግቢያ ተቆልፏል',
       'left_suffix': 'ቀርቷል',
       'lockout_body_prefix': '5 ተከታታይ የተሳሳተ የፒን ሙከራ ለ',
-      'lockout_body_suffix': 'እስኪከፈት ይጠብቁ ወይም በመርካቶ ዴስክ መታወቂያዎን ያረጋግጡ።',
+      'lockout_body_suffix': 'እስኪከፈት ይጠብቁ ወይም በጣቢያዎ ዴስክ መታወቂያዎን ያረጋግጡ።',
       'next_peak_window': 'ቀጣይ ከፍተኛ የፍላጎት ሰዓት',
       'high_demand': 'ከፍተኛ ፍላጎት',
       'moderate_demand': 'መካከለኛ ፍላጎት',
@@ -350,6 +370,7 @@ class AppLocalizations {
       'confirmed_by_prefix': 'የተረጋገጠው በ',
       'visit_station_checkout': 'ሂሳብ ለመዝጋት የ',
       'visit_station_checkout_suffix': 'ዴስክን ይጎብኙ።',
+      'visit_station_checkout_generic': 'ሂሳብ ለመዝጋት የጣቢያዎን ዴስክ ይጎብኙ።',
       'receipt_summary_title': 'የሂሳብ ማጠቃለያ ደረሰኝ',
       'download_receipt_btn': 'የሂሳብ ደረሰኝ እይ',
       'done_btn': 'ተጠናቋል',
@@ -395,6 +416,24 @@ class AppLocalizations {
       'pick_date_label': 'ቀን ይምረጡ',
       'retry_btn': 'ድጋሚ ሞክር',
       'loading_demand_msg': 'የመንገደኞች ፍላጎት በመጫን ላይ...',
+      'route_permit_label': 'የመስመር ስራ ፈቃድ',
+      'driver_license_label': 'የመንጃ ፈቃድ',
+      'last_station_check_label': 'የመጨረሻ የጣቢያ ምርመራ',
+      'valid_status': 'ትክክለኛ',
+      'passed_status': 'አልፏል',
+      'failed_status': 'ወድቋል',
+      'not_inspected_status': 'አልተመረመረም',
+      'blocked_default_msg':
+          'የጉዞ ማሳወቂያዎች እና መነሻዎች በጣቢያ ኦፕሬተርዎ እስኪታደሱ ድረስ ተቆልፈዋል።',
+      'max_prefix': 'ከፍተኛ',
+      'demand_unavailable_msg': 'የመንገደኞች ፍላጎት መረጃ በአሁኑ ጊዜ አይገኝም።',
+      'announce_service_unavailable':
+          'ጉዞ ማሳወቅ በአሁኑ ጊዜ አይገኝም። እባክዎ ሲገናኙ ድጋሚ ይሞክሩ።',
+      'announce_no_vehicle':
+          'ለመለያዎ የተመደበ ተሽከርካሪ የለም። የጣቢያ ኦፕሬተርዎን ያግኙ።',
+      'announce_unknown_capacity':
+          'የተሽከርካሪ መቀመጫ ብዛት አይገኝም። የጣቢያ ኦፕሬተርዎን ያግኙ።',
+      'direction_unavailable_error': 'ይህ አቅጣጫ ለጉዞ ማሳወቅ አይገኝም።',
     },
     'AO': {
       'app_title': 'SAFAR KONKOLAACHISAA',
@@ -424,7 +463,7 @@ class AppLocalizations {
       'back_to_overview': 'Seensa',
       'account_locked_title': 'Herregni Cufameera (15:00)',
       'disabled_cooldown': 'Yeroo cufiinsaa keessatti cufame',
-      'contact_operator': 'Opareetara Buufataa Quunnami',
+      'contact_operator': 'Opareetara Buufataa Keessan Quunnami',
       'tab_demand': 'Fedhii',
       'tab_trips': 'Imala',
       'tab_settle': 'Kaffaltii',
@@ -464,7 +503,7 @@ class AppLocalizations {
       'sign_out': 'Ba\'i',
       'profile_title': 'Eenyummaa Konkolaachisaa',
       'login_empty_fields': 'Lakkoofsa bilbilaa galmaa\'ee fi PIN keessan galchaa.',
-      'operator_desk_title': 'Waajjira Opareetara Buufata Markaaatoo',
+      'operator_desk_title': 'Waajjira Opareetara Buufataa',
       'operator_desk_body':
           'Konkolaachistoonni ofiin galmaa\'uu ykn cufiinsa banuu hin danda\'an. PIN haaromsuuf Waraqaa Eenyummaa (FAN/NID) fi hayyama konkolaachisummaa Opareetara Buufataatti dhiyeessaa.',
       'close_btn': 'Cufi',
@@ -472,7 +511,7 @@ class AppLocalizations {
       'sign_in_locked_prefix': 'Seensi Cufameera',
       'left_suffix': 'hafe',
       'lockout_body_prefix': 'Yaaliin PIN dogoggoraa 5 walitti aanee kan',
-      'lockout_body_suffix': 'Yeroo eegaa ykn waajjira Markaaatootti NID mirkaneessaa.',
+      'lockout_body_suffix': 'Yeroo eegaa ykn waajjira buufata keessaniitti NID mirkaneessaa.',
       'next_peak_window': 'YEROO FEDHII OL\'AANAA ITTI AANU',
       'high_demand': 'Fedhii Ol\'aanaa',
       'moderate_demand': 'Fedhii Giddugaleessaa',
@@ -528,6 +567,8 @@ class AppLocalizations {
       'confirmed_by_prefix': 'Kan mirkaneesse',
       'visit_station_checkout': 'Herrega xumuruuf waajjira',
       'visit_station_checkout_suffix': 'deemaa.',
+      'visit_station_checkout_generic':
+          'Herrega xumuruuf waajjira buufata keessanii deemaa.',
       'receipt_summary_title': 'Cuunfaa Nagahee Herregaa',
       'download_receipt_btn': 'Cuunfaa Nagahee Ilaali',
       'done_btn': 'Xumurame',
@@ -573,6 +614,24 @@ class AppLocalizations {
       'pick_date_label': 'Guyyaa Filadhu',
       'retry_btn': 'Irra Deebi\'i',
       'loading_demand_msg': 'Fedhii imaltootaa fe\'aa jira...',
+      'route_permit_label': 'Hayyama Daandii',
+      'driver_license_label': 'Hayyama Konkolaachisaa',
+      'last_station_check_label': 'Sakatta\'iinsa buufataa isa dhumaa',
+      'valid_status': 'Sirrii',
+      'passed_status': 'Darbeera',
+      'failed_status': 'Kufeera',
+      'not_inspected_status': 'Hin sakatta\'amne',
+      'blocked_default_msg':
+          'Beeksisni imalaa fi ka\'umsi hanga Opareetara Buufataa keessaniin haaromfamutti cufamaniiru.',
+      'max_prefix': 'Ol\'aanaan',
+      'demand_unavailable_msg': 'Odeeffannoon fedhii imaltootaa yeroo ammaa hin argamu.',
+      'announce_service_unavailable':
+          'Imala beeksisuun yeroo ammaa hin danda\'amu. Yeroo walqunnamtan irra deebi\'aa yaalaa.',
+      'announce_no_vehicle':
+          'Herrega keessaniif konkolaataan hin ramadamne. Opareetara Buufataa keessan quunnamaa.',
+      'announce_unknown_capacity':
+          'Baay\'inni teessoo konkolaataa hin argamu. Opareetara Buufataa keessan quunnamaa.',
+      'direction_unavailable_error': 'Kallattiin kun imala beeksisuuf hin argamu.',
     },
   };
 }

@@ -34,7 +34,7 @@ class _LoginScreenState extends State<LoginScreen> {
   static const Color _borderDark = Color(0xFF2C2C32);
   static const Color _mutedLight = Color(0xFFA1A1AA);
 
-  final _phoneController = TextEditingController(text: '+251911482910');
+  final _phoneController = TextEditingController();
   final _pinController = TextEditingController();
 
   bool _keepShiftActive = true;
@@ -338,7 +338,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             decoration: darkLimeInputDecoration(
               icon: Icons.phone_outlined,
-              hintText: '+251 911 482 910',
+              hintText: '+251 9XX XXX XXX',
             ),
           ),
           const SizedBox(height: 16),
@@ -414,12 +414,14 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          tr('keep_shift'),
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: _mutedLight,
+                        Flexible(
+                          child: Text(
+                            tr('keep_shift'),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: _mutedLight,
+                            ),
                           ),
                         ),
                       ],
@@ -468,71 +470,82 @@ class _LoginScreenState extends State<LoginScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (widget.onBackToLanding != null) ...[
-                  Material(
-                    color: _surfaceDark.withValues(alpha: 0.85),
-                    shape: const CircleBorder(),
-                    child: InkWell(
-                      key: const Key('login_back_to_landing_btn'),
-                      customBorder: const CircleBorder(),
-                      onTap: widget.onBackToLanding,
+            Flexible(
+              child: Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (widget.onBackToLanding != null) ...[
+                      Material(
+                        color: _surfaceDark.withValues(alpha: 0.85),
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          key: const Key('login_back_to_landing_btn'),
+                          customBorder: const CircleBorder(),
+                          onTap: widget.onBackToLanding,
+                          child: Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: _borderDark),
+                            ),
+                            child: const Icon(
+                              Icons.arrow_back_ios_new_rounded,
+                              color: Colors.white,
+                              size: 15,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Flexible(
                       child: Container(
-                        width: 34,
-                        height: 34,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
-                          shape: BoxShape.circle,
+                          color: _surfaceDark.withValues(alpha: 0.85),
+                          borderRadius: BorderRadius.circular(999),
                           border: Border.all(color: _borderDark),
                         ),
-                        child: const Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          color: Colors.white,
-                          size: 15,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 22,
+                              height: 22,
+                              decoration: const BoxDecoration(
+                                color: _lime,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.airport_shuttle_rounded,
+                                color: Colors.black,
+                                size: 13,
+                              ),
+                            ),
+                            const SizedBox(width: 7),
+                            Flexible(
+                              child: Text(
+                                tr('app_title'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12.5,
+                                  letterSpacing: 0.7,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: _surfaceDark.withValues(alpha: 0.85),
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: _borderDark),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 22,
-                        height: 22,
-                        decoration: const BoxDecoration(
-                          color: _lime,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.airport_shuttle_rounded,
-                          color: Colors.black,
-                          size: 13,
-                        ),
-                      ),
-                      const SizedBox(width: 7),
-                      Text(
-                        tr('app_title'),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 12.5,
-                          letterSpacing: 0.7,
-                        ),
-                      ),
-                    ],
-                  ),
+                  ],
                 ),
-              ],
+              ),
             ),
             LanguageSwitcher(
               currentLang: widget.languageController.lang,

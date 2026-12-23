@@ -55,7 +55,7 @@ class TripSettlementModel {
       origin: (json['origin'] as String?) ?? '',
       destination: (json['destination'] as String?) ?? '',
       routeLabel: (json['routeLabel'] as String?) ?? '',
-      stationName: (json['stationName'] as String?) ?? 'Mercato',
+      stationName: (json['stationName'] as String?) ?? '',
       plateNo: (json['plateNo'] as String?) ?? '',
       plannedDeparture: depStr != null ? DateTime.tryParse(depStr) : null,
       tripStatus: (json['tripStatus'] as String?) ?? '',

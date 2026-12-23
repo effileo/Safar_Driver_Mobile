@@ -74,7 +74,7 @@ class DriverTripModel {
       plateNo: (json['plateNo'] as String?) ?? '',
       bookedSeats: (json['bookedSeats'] as num?)?.toInt() ?? 0,
       lockedSeats: (json['lockedSeats'] as num?)?.toInt() ?? 0,
-      capacity: (json['capacity'] as num?)?.toInt() ?? 44,
+      capacity: (json['capacity'] as num?)?.toInt() ?? 0,
       officialFareEtb: (json['officialFareEtb'] as num?)?.toDouble() ?? 0,
       status: (json['status'] as String?) ?? 'Announced',
       isFlagged: (json['isFlagged'] as bool?) ?? false,
@@ -84,22 +84,6 @@ class DriverTripModel {
       delayOrCancelNote: json['delayOrCancelNote'] as String?,
     );
   }
-}
-
-class RouteDemandSummary {
-  final String route;
-  final int outboundBooked;
-  final int outboundRequests;
-  final int returnBooked;
-  final int returnRequests;
-
-  const RouteDemandSummary({
-    required this.route,
-    required this.outboundBooked,
-    required this.outboundRequests,
-    required this.returnBooked,
-    required this.returnRequests,
-  });
 }
 
 class DemandTimeSlot {
@@ -273,7 +257,7 @@ class DriverVehicleSummary {
     return DriverVehicleSummary(
       id: (json['id'] as String?) ?? '',
       plateNo: (json['plateNo'] as String?) ?? '',
-      seatCapacity: (json['seatCapacity'] as num?)?.toInt() ?? 44,
+      seatCapacity: (json['seatCapacity'] as num?)?.toInt() ?? 0,
       permitExpiry: expiryStr != null
           ? (DateTime.tryParse(expiryStr) ?? DateTime.now())
           : DateTime.now(),
@@ -327,7 +311,7 @@ class DriverComplianceProfile {
         (json['driver'] as Map<String, dynamic>?) ?? const <String, dynamic>{},
       ),
       operatorName: (operatorJson?['name'] as String?) ?? 'Station Operator',
-      stationName: (stationJson?['name'] as String?) ?? 'Mercato',
+      stationName: (stationJson?['name'] as String?) ?? '',
       vehicles: vehiclesRaw
           .whereType<Map<String, dynamic>>()
           .map(DriverVehicleSummary.fromJson)
@@ -431,7 +415,7 @@ class TripManifestResponse {
       plateNo: (tripJson['plateNo'] as String?) ?? '',
       bookedSeats: (tripJson['confirmedSeats'] as num?)?.toInt() ?? items.length,
       lockedSeats: (tripJson['lockedSeats'] as num?)?.toInt() ?? 0,
-      capacity: (tripJson['capacity'] as num?)?.toInt() ?? 44,
+      capacity: (tripJson['capacity'] as num?)?.toInt() ?? 0,
       officialFareEtb: (tripJson['officialFareEtb'] as num?)?.toDouble() ?? 0,
       status: (tripJson['status'] as String?) ?? 'Announced',
       isFlagged: (tripJson['isFlagged'] as bool?) ?? false,

@@ -283,7 +283,9 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
                     border: Border.all(color: AppTheme.borderSlate),
                   ),
                   child: Text(
-                    '${trip.bookedSeats} / ${trip.capacity} ${tr('seats_word')}',
+                    trip.capacity > 0
+                        ? '${trip.bookedSeats} / ${trip.capacity} ${tr('seats_word')}'
+                        : '${trip.bookedSeats} ${tr('seats_word')}',
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                   ),
                 ),

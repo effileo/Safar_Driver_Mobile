@@ -6,6 +6,8 @@ import 'package:safar_driver_mobile/core/theme/app_theme.dart';
 import 'package:safar_driver_mobile/features/earnings/screens/checkout_summary_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'fixtures/sample_data.dart';
+
 void main() {
   testWidgets(
     'ledger and receipt show no fee row and payout equals gross',
@@ -18,8 +20,10 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light,
-          home: const Scaffold(
-            body: CheckoutSummaryScreen(),
+          home: Scaffold(
+            body: CheckoutSummaryScreen(
+              initialData: sampleSettlementsResponse(),
+            ),
           ),
         ),
       );

@@ -84,10 +84,14 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
 
   void _showOperatorContactDialog(String stationName) {
     final tr = widget.languageController.tr;
+    final trimmedStation = stationName.trim();
+    final title = trimmedStation.isEmpty
+        ? tr('station_operator_suffix')
+        : '$trimmedStation ${tr('station_operator_suffix')}';
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('$stationName ${tr('station_operator_suffix')}'),
+        title: Text(title),
         content: Text(tr('reinspection_dialog_body')),
         actions: [
           TextButton(
@@ -198,7 +202,7 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
               ),
               const SizedBox(height: 12),
             ],
-            if (state.profile.canAnnounceTrip)
+            if (_isSelectedVehicleVerified(state.profile))
               ..._buildVerifiedView(state, tr)
             else
               ..._buildBlockedView(state, tr),
@@ -208,80 +212,34 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
     );
   }
 
+  bool _isSelectedVehicleVerified(DriverComplianceProfile profile) {
+    final vehicle = _selectedVehicle(profile);
+    return profile.canAnnounceTrip &&
+        profile.driver.isLicenseValid &&
+        vehicle != null &&
+        vehicle.isPermitValid &&
+        vehicle.latestApprovalDecision?.trim() != 'Rejected';
+  }
+
   List<Widget> _buildVerifiedView(
     VehicleComplianceState state,
     String Function(String) tr,
   ) {
     final profile = state.profile;
     final vehicle = _selectedVehicle(profile);
+    final checklist = VehicleComplianceState.buildChecklist(
+      profile,
+      vehicle: vehicle,
+      tr: tr,
+    );
 
     return [
       _buildIdentityCard(profile, vehicle, isVerified: true, tr: tr),
       const SizedBox(height: 14),
-      Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    tr('apr_capability_slip'),
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.5,
-                      color: AppTheme.textMuted,
-                    ),
-                  ),
-                  Text(
-                    vehicle?.latestApprovalCode ?? 'APR-READY',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.primaryTeal,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              ...state.checklist.map(
-                (item) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            item.passed ? Icons.check_circle_outline : Icons.error_outline,
-                            size: 16,
-                            color: item.passed ? AppTheme.successFg : AppTheme.dangerFg,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            item.label,
-                            style: const TextStyle(fontSize: 13, color: AppTheme.textPrimary),
-                          ),
-                        ],
-                      ),
-                      Text(
-                        item.statusText,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: item.passed ? AppTheme.successFg : AppTheme.dangerFg,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+      _AprChecklistCard(
+        checklist: checklist,
+        vehicle: vehicle,
+        tr: tr,
       ),
       const SizedBox(height: 16),
       PrimaryButton(
@@ -298,6 +256,15 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
   ) {
     final profile = state.profile;
     final vehicle = _selectedVehicle(profile);
+    final checklist = VehicleComplianceState.buildChecklist(
+      profile,
+      vehicle: vehicle,
+      tr: tr,
+    );
+    final trimmedStation = profile.stationName.trim();
+    final contactLabel = trimmedStation.isEmpty
+        ? tr('contact_operator')
+        : '${tr('contact_prefix')} $trimmedStation ${tr('station_operator_suffix')}';
 
     return [
       _buildIdentityCard(profile, vehicle, isVerified: false, tr: tr),
@@ -329,9 +296,9 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
             ),
             const SizedBox(height: 8),
             if (profile.complianceMessages.isEmpty)
-              const Text(
-                'Trip announcements and departures are locked until renewed by your Station Operator.',
-                style: TextStyle(color: AppTheme.dangerFg, fontSize: 12, height: 1.4),
+              Text(
+                tr('blocked_default_msg'),
+                style: const TextStyle(color: AppTheme.dangerFg, fontSize: 12, height: 1.4),
               )
             else
               ...profile.complianceMessages.map(
@@ -349,6 +316,12 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
               ),
           ],
         ),
+      ),
+      const SizedBox(height: 12),
+      _AprChecklistCard(
+        checklist: checklist,
+        vehicle: vehicle,
+        tr: tr,
       ),
       const SizedBox(height: 12),
       Card(
@@ -372,12 +345,14 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
                 ],
               ),
               const SizedBox(height: 10),
-              _RuleRow(
-                label: tr('seat_limit_check'),
-                value: 'Max ${vehicle?.seatCapacity ?? 44} ${tr('seats_word')}',
-                isDanger: false,
-              ),
-              const SizedBox(height: 6),
+              if (vehicle != null && vehicle.seatCapacity > 0) ...[
+                _RuleRow(
+                  label: tr('seat_limit_check'),
+                  value: '${tr('max_prefix')} ${vehicle.seatCapacity} ${tr('seats_word')}',
+                  isDanger: false,
+                ),
+                const SizedBox(height: 6),
+              ],
               _RuleRow(
                 label: tr('verification_status'),
                 value: tr('pending_operator'),
@@ -395,7 +370,7 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
       ),
       const SizedBox(height: 10),
       PrimaryButton(
-        label: '${tr('contact_prefix')} ${profile.stationName} ${tr('station_operator_suffix')}',
+        label: contactLabel,
         onPressed: () => _showOperatorContactDialog(profile.stationName),
       ),
     ];
@@ -413,6 +388,24 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
     required bool isVerified,
     required String Function(String) tr,
   }) {
+    final isApproved = vehicle?.latestApprovalDecision?.trim() == 'Approved';
+    final capacity = vehicle?.seatCapacity ?? 0;
+    final trimmedStation = profile.stationName.trim();
+    final subtitleParts = <String>[
+      if (capacity > 0) '$capacity ${tr('seats_word')}',
+      if (trimmedStation.isNotEmpty) trimmedStation,
+    ];
+    final (String badgeLabel, StatusTone badgeTone) = !isVerified
+        ? (tr('blocked_status'), StatusTone.danger)
+        : (isApproved
+            ? (tr('verified_status'), StatusTone.success)
+            : (tr('not_inspected_status'), StatusTone.neutral));
+    final (Color iconBg, Color iconBorder, Color iconFg) = !isVerified
+        ? (AppTheme.dangerBg, AppTheme.dangerBorder, AppTheme.dangerFg)
+        : (isApproved
+            ? (AppTheme.mintSurface, AppTheme.mintBorder, AppTheme.accentLime)
+            : (AppTheme.elevatedSurface, AppTheme.borderSlate, AppTheme.textSecondary));
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -428,15 +421,15 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: isVerified ? AppTheme.mintSurface : AppTheme.dangerBg,
+                        color: iconBg,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: isVerified ? AppTheme.mintBorder : AppTheme.dangerBorder,
+                          color: iconBorder,
                         ),
                       ),
                       child: Icon(
                         Icons.directions_bus_filled_rounded,
-                        color: isVerified ? AppTheme.accentLime : AppTheme.dangerFg,
+                        color: iconFg,
                         size: 20,
                       ),
                     ),
@@ -452,18 +445,20 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
                             color: AppTheme.textPrimary,
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${vehicle?.seatCapacity ?? 0} ${tr('seats_word')} • ${profile.stationName}',
-                          style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
-                        ),
+                        if (subtitleParts.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitleParts.join(' • '),
+                            style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                          ),
+                        ],
                       ],
                     ),
                   ],
                 ),
                 StatusBadge(
-                  label: isVerified ? tr('verified_status') : tr('blocked_status'),
-                  tone: isVerified ? StatusTone.success : StatusTone.danger,
+                  label: badgeLabel,
+                  tone: badgeTone,
                 ),
               ],
             ),
@@ -500,6 +495,118 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
                   ),
                 ),
               ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AprChecklistCard extends StatelessWidget {
+  final List<AprCapabilityItem> checklist;
+  final DriverVehicleSummary? vehicle;
+  final String Function(String) tr;
+
+  const _AprChecklistCard({
+    required this.checklist,
+    required this.vehicle,
+    required this.tr,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final decision = vehicle?.latestApprovalDecision?.trim();
+    final isApproved = decision == 'Approved';
+    final isRejected = decision == 'Rejected';
+    final approvalCode = isApproved ? vehicle?.latestApprovalCode : null;
+
+    final (String trailingText, Color trailingColor) =
+        approvalCode != null && approvalCode.isNotEmpty
+            ? (approvalCode, AppTheme.primaryTeal)
+            : (isRejected
+                ? (tr('failed_status'), AppTheme.dangerFg)
+                : (isApproved
+                    ? (tr('passed_status'), AppTheme.successFg)
+                    : (tr('not_inspected_status'), AppTheme.textMuted)));
+
+    return Card(
+      key: const Key('apr_checklist_card'),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: Text(
+                    tr('apr_capability_slip'),
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.5,
+                      color: AppTheme.textMuted,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  trailingText,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: trailingColor,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            ...checklist.map(
+              (item) {
+                final (IconData icon, Color color) = switch (item.status) {
+                  AprCheckStatus.passed => (Icons.check_circle_outline, AppTheme.successFg),
+                  AprCheckStatus.failed => (Icons.error_outline, AppTheme.dangerFg),
+                  AprCheckStatus.neutral => (Icons.remove_circle_outline, AppTheme.textMuted),
+                };
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Icon(icon, size: 16, color: color),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                item.label,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AppTheme.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        item.statusText,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: color,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
           ],
         ),

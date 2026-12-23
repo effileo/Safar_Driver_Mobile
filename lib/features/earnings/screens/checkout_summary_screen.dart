@@ -44,21 +44,23 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
 
   int _lastRefreshSignal = 0;
 
+  static const SettlementsResponse _emptySettlements = SettlementsResponse(
+    totalNetPayoutEtb: 0,
+    settledTripsCount: 0,
+    pendingTripsCount: 0,
+    settlements: [],
+  );
+
   @override
   void initState() {
     super.initState();
     _lastRefreshSignal = widget.refreshSignal;
     if (widget.earningsService != null && widget.initialData == null) {
-      _data = const SettlementsResponse(
-        totalNetPayoutEtb: 0,
-        settledTripsCount: 0,
-        pendingTripsCount: 0,
-        settlements: [],
-      );
+      _data = _emptySettlements;
       _isLoading = true;
       _loadSettlements();
     } else {
-      _data = widget.initialData ?? _fallbackSettlements();
+      _data = widget.initialData ?? _emptySettlements;
       _selectedIndex = _defaultIndexFor(_data.settlements);
       _hasLoadedLiveOnce = true;
     }
@@ -87,37 +89,6 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
         _loadSettlements();
       }
     }
-  }
-
-  SettlementsResponse _fallbackSettlements() {
-    return const SettlementsResponse(
-      totalNetPayoutEtb: 24700.00,
-      settledTripsCount: 1,
-      pendingTripsCount: 0,
-      settlements: [
-        TripSettlementModel(
-          tripId: 'TRP-2026-0842',
-          origin: 'Mercato',
-          destination: 'Hawassa',
-          routeLabel: 'Mercato → Hawassa',
-          stationName: 'Mercato Desk 02',
-          plateNo: 'ET-3-B4821',
-          tripStatus: 'Approved',
-          officialFareEtb: 650,
-          paidPassengers: 38,
-          grossFaresEtb: 24700,
-          mobileMoneyPax: 30,
-          mobileMoneyEtb: 19500,
-          walkInCashPax: 8,
-          walkInCashEtb: 5200,
-          netDriverPayoutEtb: 24700,
-          cashHandoverEtb: 5200,
-          settlementStatus: 'SETTLED',
-          settlementId: 'STL-2026-0418',
-          verifiedByOperatorName: 'Olit Oljira',
-        ),
-      ],
-    );
   }
 
   Future<void> _loadSettlements() async {
@@ -508,6 +479,16 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
             : item.settlementId!)
         : 'PENDING';
 
+    final trimmedStation = item.stationName.trim();
+    final verifier = item.verifiedByOperatorName ?? _tr('station_operator_suffix');
+    final verificationMessage = isSettled
+        ? (trimmedStation.isEmpty
+            ? '${_tr('confirmed_by_prefix')} $verifier.'
+            : '${_tr('confirmed_by_prefix')} $verifier ($trimmedStation).')
+        : (trimmedStation.isEmpty
+            ? _tr('visit_station_checkout_generic')
+            : '${_tr('visit_station_checkout')} $trimmedStation ${_tr('visit_station_checkout_suffix')}');
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -532,9 +513,7 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
           ),
           const SizedBox(height: 3),
           Text(
-            isSettled
-                ? '${_tr('confirmed_by_prefix')} ${item.verifiedByOperatorName ?? _tr('station_operator_suffix')} (${item.stationName}).'
-                : '${_tr('visit_station_checkout')} ${item.stationName} ${_tr('visit_station_checkout_suffix')}',
+            verificationMessage,
             style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
           ),
         ],

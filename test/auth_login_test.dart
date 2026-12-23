@@ -98,6 +98,7 @@ void main() {
     await tester.tap(find.text('EN'));
     await tester.pumpAndSettle();
 
+    await tester.enterText(find.byKey(const Key('login_phone_field')), '+251911482910');
     await tester.enterText(find.byKey(const Key('login_pin_field')), '123456');
     await tester.tap(find.byKey(const Key('login_submit_button')));
     await tester.pumpAndSettle();
@@ -138,6 +139,7 @@ void main() {
       ),
     );
 
+    await tester.enterText(find.byKey(const Key('login_phone_field')), '+251911482910');
     await tester.enterText(find.byKey(const Key('login_pin_field')), '000000');
     await tester.tap(find.byKey(const Key('login_submit_button')));
     await tester.pump();
@@ -323,6 +325,7 @@ void main() {
     await tester.tap(find.text('AM'));
     await tester.pumpAndSettle();
 
+    await tester.enterText(find.byKey(const Key('login_phone_field')), '+251911482910');
     await tester.enterText(find.byKey(const Key('login_pin_field')), '123456');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
@@ -330,5 +333,31 @@ void main() {
     expect(session, isNotNull);
     expect(langCtrl.lang, 'AM');
     expect(syncedLanguage, 'AM');
+  });
+
+  testWidgets('LoginScreen phone field starts empty with format-only hint', (tester) async {
+    final authService = AuthService(
+      apiClient: ApiClient(
+        client: MockClient((_) async => http.Response('{"success":true,"data":{}}', 200)),
+      ),
+      localCache: LocalCache(),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginScreen(
+          authService: authService,
+          languageController: LanguageController(),
+          onAuthenticated: (_) {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final phoneField = tester.widget<TextField>(find.byKey(const Key('login_phone_field')));
+    expect(phoneField.controller?.text, isEmpty);
+    expect(phoneField.decoration?.hintText, equals('+251 9XX XXX XXX'));
+    expect(find.textContaining('+251911482910'), findsNothing);
+    expect(find.textContaining('+251 911 482 910'), findsNothing);
   });
 }

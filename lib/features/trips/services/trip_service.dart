@@ -88,39 +88,3 @@ class TripService {
     return TripStatusUpdateResult.fromJson(data);
   }
 }
-
-/// Static prototype fixtures preserved for offline/smoke-test previews.
-class DriverTripService {
-  static const List<RouteDemandSummary> demandList = [
-    RouteDemandSummary(
-      route: 'Addis Ababa ↔ Hawassa',
-      outboundBooked: 38,
-      outboundRequests: 14,
-      returnBooked: 29,
-      returnRequests: 19,
-    ),
-    RouteDemandSummary(
-      route: 'Addis Ababa ↔ Adama',
-      outboundBooked: 22,
-      outboundRequests: 9,
-      returnBooked: 18,
-      returnRequests: 12,
-    ),
-  ];
-
-  static const List<DriverTripModel> initialTrips = [
-    DriverTripModel(
-      id: 'TRP-2026-0842',
-      origin: 'Mercato',
-      destination: 'Hawassa',
-      route: 'Mercato → Hawassa',
-      departureTime: '14:30',
-      plateNo: 'ET-3-B4821',
-      bookedSeats: 38,
-      capacity: 44,
-      officialFareEtb: 650,
-      status: 'Boarding',
-      approvalCode: 'APR-1904',
-    ),
-  ];
-}

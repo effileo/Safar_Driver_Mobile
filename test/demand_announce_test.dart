@@ -324,4 +324,157 @@ void main() {
         '${tomorrow.day.toString().padLeft(2, '0')}';
     expect(requestedDates.last, expectedTomorrow);
   });
+
+  testWidgets(
+      'DriverHomeScreen keeps sheet open, shows error and sends nothing when direction has no routeId',
+      (tester) async {
+    const utf8JsonHeaders = {'content-type': 'application/json; charset=utf-8'};
+    var tripPostCount = 0;
+    final demandJson = _sampleDemandJson();
+    final corridors = demandJson['corridors'] as List<Map<String, dynamic>>;
+    (corridors.first['returnDirection'] as Map<String, dynamic>)['routeId'] = null;
+
+    final apiClient = ApiClient(
+      client: MockClient((req) async {
+        if (req.url.path.endsWith('/api/drivers/me')) {
+          return http.Response(
+            jsonEncode(<String, dynamic>{'success': true, 'data': _sampleMeJson()}),
+            200,
+            headers: utf8JsonHeaders,
+          );
+        }
+        if (req.url.path.endsWith('/api/drivers/demand')) {
+          return http.Response(
+            jsonEncode(<String, dynamic>{'success': true, 'data': demandJson}),
+            200,
+            headers: utf8JsonHeaders,
+          );
+        }
+        if (req.url.path.endsWith('/api/trips') && req.method == 'POST') {
+          tripPostCount++;
+          return http.Response('{"success":false}', 500, headers: utf8JsonHeaders);
+        }
+        return http.Response('{"success":true,"data":{}}', 200, headers: utf8JsonHeaders);
+      }),
+    );
+
+    final service = DashboardService(apiClient: apiClient, localCache: LocalCache());
+    DriverTripModel? published;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DriverHomeScreen(
+            dashboardService: service,
+            languageController: LanguageController(),
+            onTripPublished: (trip) => published = trip,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('open_announce_trip_btn')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.textContaining('Return (21)'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('publish_trip_confirm_btn')));
+    await tester.pumpAndSettle();
+
+    expect(tripPostCount, 0);
+    expect(published, isNull);
+    expect(find.byKey(const Key('publish_trip_confirm_btn')), findsOneWidget);
+    expect(find.text('This direction is not available for announcing.'), findsOneWidget);
+  });
+
+  testWidgets('DriverHomeScreen without a service shows error state and no demo data',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DriverHomeScreen(
+            languageController: LanguageController(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('demand_error_card')), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('Demand data is unavailable right now.'), findsWidgets);
+    expect(find.textContaining('Fita Alemayehu'), findsNothing);
+    expect(find.textContaining('Olit Oljira'), findsNothing);
+    expect(find.textContaining('ET-3-B4821'), findsNothing);
+    expect(find.textContaining('Hawassa'), findsNothing);
+    expect(find.textContaining('Adama'), findsNothing);
+    expect(find.textContaining('650'), findsNothing);
+    expect(find.textContaining('220'), findsNothing);
+    expect(find.textContaining('24,700'), findsNothing);
+  });
+
+  testWidgets('DriverHomeScreen does not open announce sheet without a vehicle',
+      (tester) async {
+    final profileWithoutVehicle = DriverComplianceProfile.fromJson(<String, dynamic>{
+      ..._sampleMeJson(),
+      'vehicles': const <dynamic>[],
+    });
+    final demand = DemandResponse.fromJson(_sampleDemandJson());
+    final service = DashboardService(
+      apiClient: ApiClient(
+        client: MockClient((_) async => http.Response('{"success":true,"data":{}}', 200)),
+      ),
+      localCache: LocalCache(),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DriverHomeScreen(
+            dashboardService: service,
+            languageController: LanguageController(),
+            initialProfile: profileWithoutVehicle,
+            initialDemand: demand,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('open_announce_trip_btn')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('publish_trip_confirm_btn')), findsNothing);
+    expect(
+      find.text('No vehicle is assigned to your account. Contact your Station Operator.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('DriverHomeScreen does not open announce sheet without a service',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DriverHomeScreen(
+            languageController: LanguageController(),
+            initialProfile: DriverComplianceProfile.fromJson(_sampleMeJson()),
+            initialDemand: DemandResponse.fromJson(_sampleDemandJson()),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('open_announce_trip_btn')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('publish_trip_confirm_btn')), findsNothing);
+    expect(
+      find.text('Trip announcing is currently unavailable. Please try again when connected.'),
+      findsOneWidget,
+    );
+  });
 }
