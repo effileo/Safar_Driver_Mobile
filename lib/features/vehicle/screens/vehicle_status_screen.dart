@@ -33,6 +33,7 @@ class VehicleStatusScreen extends StatefulWidget {
 
 class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
   VehicleComplianceState? _state;
+  int _selectedVehicleIndex = 0;
   bool _isLoading = false;
   String? _errorMessage;
 
@@ -82,17 +83,16 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
   }
 
   void _showOperatorContactDialog(String stationName) {
+    final tr = widget.languageController.tr;
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('$stationName Station Operator'),
-        content: const Text(
-          'Re-inspection and license/permit renewals must be verified in person by your Station Operator using your National ID and vehicle permit.',
-        ),
+        title: Text('$stationName ${tr('station_operator_suffix')}'),
+        content: Text(tr('reinspection_dialog_body')),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('OK'),
+            child: Text(tr('ok_btn')),
           ),
         ],
       ),
@@ -144,16 +144,65 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
           ),
           const SizedBox(height: 10),
           if (state == null)
-            const Card(
+            Card(
               child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: Text('Loading vehicle & APR compliance...')),
+                padding: const EdgeInsets.all(24),
+                child: _isLoading
+                    ? Center(child: Text(tr('loading_vehicle_msg')))
+                    : Column(
+                        children: [
+                          Text(
+                            _errorMessage ?? tr('loading_vehicle_msg'),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: AppTheme.textSecondary),
+                          ),
+                          const SizedBox(height: 12),
+                          PrimaryButton(
+                            key: const Key('vehicle_retry_btn'),
+                            label: tr('retry_btn'),
+                            variant: PrimaryButtonVariant.outlined,
+                            onPressed: _loadCompliance,
+                          ),
+                        ],
+                      ),
               ),
             )
-          else if (state.profile.canAnnounceTrip)
-            ..._buildVerifiedView(state, tr)
-          else
-            ..._buildBlockedView(state, tr),
+          else ...[
+            if (state.profile.vehicles.length > 1) ...[
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: state.profile.vehicles.asMap().entries.map((entry) {
+                    final selected = entry.key == _selectedVehicleIndex;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(entry.value.plateNo),
+                        selected: selected,
+                        showCheckmark: false,
+                        selectedColor: AppTheme.accentLime,
+                        backgroundColor: AppTheme.surfaceWhite,
+                        side: BorderSide(
+                          color: selected ? AppTheme.accentLime : AppTheme.borderSlate,
+                        ),
+                        labelStyle: TextStyle(
+                          color: selected ? AppTheme.onAccent : AppTheme.textPrimary,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                        ),
+                        onSelected: (_) => setState(() => _selectedVehicleIndex = entry.key),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (state.profile.canAnnounceTrip)
+              ..._buildVerifiedView(state, tr)
+            else
+              ..._buildBlockedView(state, tr),
+          ],
         ],
       ),
     );
@@ -164,10 +213,10 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
     String Function(String) tr,
   ) {
     final profile = state.profile;
-    final vehicle = profile.primaryVehicle;
+    final vehicle = _selectedVehicle(profile);
 
     return [
-      _buildIdentityCard(profile, vehicle, isVerified: true),
+      _buildIdentityCard(profile, vehicle, isVerified: true, tr: tr),
       const SizedBox(height: 14),
       Card(
         child: Padding(
@@ -236,7 +285,7 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
       ),
       const SizedBox(height: 16),
       PrimaryButton(
-        label: 'Request Operator Re-Inspection',
+        label: tr('request_reinspection_btn'),
         variant: PrimaryButtonVariant.outlined,
         onPressed: () => _showOperatorContactDialog(profile.stationName),
       ),
@@ -248,34 +297,34 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
     String Function(String) tr,
   ) {
     final profile = state.profile;
-    final vehicle = profile.primaryVehicle;
+    final vehicle = _selectedVehicle(profile);
 
     return [
-      _buildIdentityCard(profile, vehicle, isVerified: false),
+      _buildIdentityCard(profile, vehicle, isVerified: false, tr: tr),
       const SizedBox(height: 12),
       Container(
         key: const Key('apr_blocked_card'),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: AppTheme.dangerBg.withValues(alpha: 0.65),
+          color: AppTheme.dangerBg,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFFCA5A5)),
+          border: Border.all(color: AppTheme.dangerBorder),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'APR Check Failed',
-                  style: TextStyle(
+                  tr('apr_check_failed'),
+                  style: const TextStyle(
                     color: AppTheme.dangerFg,
                     fontWeight: FontWeight.w800,
                     fontSize: 15,
                   ),
                 ),
-                StatusBadge(label: 'Flagged', tone: StatusTone.danger),
+                StatusBadge(label: tr('flagged_status'), tone: StatusTone.danger),
               ],
             ),
             const SizedBox(height: 8),
@@ -308,30 +357,30 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(
+              Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'BLOCKED RULES (FR-02 / FR-03)',
-                    style: TextStyle(
+                    tr('blocked_rules_title'),
+                    style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
                       color: AppTheme.textMuted,
                     ),
                   ),
-                  StatusBadge(label: 'Pending Renewal', tone: StatusTone.warning),
+                  StatusBadge(label: tr('pending_renewal'), tone: StatusTone.warning),
                 ],
               ),
               const SizedBox(height: 10),
               _RuleRow(
-                label: 'Seat Limit Check',
-                value: 'Max ${vehicle?.seatCapacity ?? 44} Seats',
+                label: tr('seat_limit_check'),
+                value: 'Max ${vehicle?.seatCapacity ?? 44} ${tr('seats_word')}',
                 isDanger: false,
               ),
               const SizedBox(height: 6),
-              const _RuleRow(
-                label: 'Verification Status',
-                value: 'Pending Operator',
+              _RuleRow(
+                label: tr('verification_status'),
+                value: tr('pending_operator'),
                 isDanger: true,
               ),
             ],
@@ -339,23 +388,30 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
         ),
       ),
       const SizedBox(height: 16),
-      const PrimaryButton(
-        key: Key('blocked_publish_trip_btn'),
-        label: 'Publish Intended Trip (Blocked)',
+      PrimaryButton(
+        key: const Key('blocked_publish_trip_btn'),
+        label: tr('blocked_publish_btn'),
         onPressed: null,
       ),
       const SizedBox(height: 10),
       PrimaryButton(
-        label: 'Contact ${profile.stationName} Station Operator',
+        label: '${tr('contact_prefix')} ${profile.stationName} ${tr('station_operator_suffix')}',
         onPressed: () => _showOperatorContactDialog(profile.stationName),
       ),
     ];
+  }
+
+  DriverVehicleSummary? _selectedVehicle(DriverComplianceProfile profile) {
+    if (profile.vehicles.isEmpty) return null;
+    final idx = _selectedVehicleIndex < profile.vehicles.length ? _selectedVehicleIndex : 0;
+    return profile.vehicles[idx];
   }
 
   Widget _buildIdentityCard(
     DriverComplianceProfile profile,
     DriverVehicleSummary? vehicle, {
     required bool isVerified,
+    required String Function(String) tr,
   }) {
     return Card(
       child: Padding(
@@ -366,26 +422,47 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                Row(
                   children: [
-                    Text(
-                      vehicle?.plateNo ?? 'No Vehicle Registered',
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.textPrimary,
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: isVerified ? AppTheme.mintSurface : AppTheme.dangerBg,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: isVerified ? AppTheme.mintBorder : AppTheme.dangerBorder,
+                        ),
+                      ),
+                      child: Icon(
+                        Icons.directions_bus_filled_rounded,
+                        color: isVerified ? AppTheme.accentLime : AppTheme.dangerFg,
+                        size: 20,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Coach • ${vehicle?.seatCapacity ?? 0} Seats (2+2)',
-                      style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                    const SizedBox(width: 12),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          vehicle?.plateNo ?? tr('no_vehicle'),
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${vehicle?.seatCapacity ?? 0} ${tr('seats_word')} • ${profile.stationName}',
+                          style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                        ),
+                      ],
                     ),
                   ],
                 ),
                 StatusBadge(
-                  label: isVerified ? 'Verified' : 'Blocked',
+                  label: isVerified ? tr('verified_status') : tr('blocked_status'),
                   tone: isVerified ? StatusTone.success : StatusTone.danger,
                 ),
               ],

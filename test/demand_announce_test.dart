@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -261,5 +262,66 @@ void main() {
     expect(compliance.cachedAt, isNotNull);
     expect(compliance.driver.name, 'Fita Alemayehu');
     expect(compliance.canAnnounceTrip, isTrue);
+  });
+
+  testWidgets('DriverHomeScreen date selector fetches demand for Tomorrow without mock flash',
+      (tester) async {
+    final requestedDates = <String>[];
+    final firstLoadGate = Completer<void>();
+    var firstDemandCall = true;
+    final apiClient = ApiClient(
+      client: MockClient((req) async {
+        if (req.url.path.endsWith('/api/drivers/me')) {
+          return http.Response(
+            jsonEncode(<String, dynamic>{'success': true, 'data': _sampleMeJson()}),
+            200,
+            headers: const {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        if (req.url.path.endsWith('/api/drivers/demand')) {
+          if (firstDemandCall) {
+            firstDemandCall = false;
+            await firstLoadGate.future;
+          }
+          requestedDates.add(req.url.queryParameters['date'] ?? '');
+          return http.Response(
+            jsonEncode(<String, dynamic>{'success': true, 'data': _sampleDemandJson()}),
+            200,
+            headers: const {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        return http.Response('{"success":true,"data":{}}', 200);
+      }),
+    );
+
+    final service = DashboardService(apiClient: apiClient, localCache: LocalCache());
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DriverHomeScreen(
+            dashboardService: service,
+            languageController: LanguageController(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const Key('loading_demand_card')), findsOneWidget);
+    expect(find.text('34'), findsNothing);
+
+    firstLoadGate.complete();
+    await tester.pumpAndSettle();
+    expect(requestedDates, hasLength(1));
+
+    await tester.tap(find.byKey(const Key('demand_date_tomorrow')));
+    await tester.pumpAndSettle();
+
+    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    final expectedTomorrow =
+        '${tomorrow.year.toString().padLeft(4, '0')}-'
+        '${tomorrow.month.toString().padLeft(2, '0')}-'
+        '${tomorrow.day.toString().padLeft(2, '0')}';
+    expect(requestedDates.last, expectedTomorrow);
   });
 }

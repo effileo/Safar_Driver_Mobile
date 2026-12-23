@@ -35,6 +35,8 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
     'Announced',
     'Boarding',
     'Approved',
+    'Departed',
+    'Arrived',
     'Delayed',
     'Cancelled',
     'Flagged',
@@ -47,6 +49,19 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
 
   String _tr(String key) =>
       widget.languageController?.tr(key) ?? AppLocalizations.translate('EN', key);
+
+  String _filterLabel(String filter) => switch (filter) {
+        'All' => _tr('filter_all'),
+        'Announced' => _tr('filter_announced'),
+        'Boarding' => _tr('filter_boarding'),
+        'Approved' => _tr('filter_approved'),
+        'Departed' => _tr('filter_departed'),
+        'Arrived' => _tr('filter_arrived'),
+        'Delayed' => _tr('filter_delayed'),
+        'Cancelled' => _tr('filter_cancelled'),
+        'Flagged' => _tr('filter_flagged'),
+        _ => filter,
+      };
 
   @override
   void initState() {
@@ -144,12 +159,17 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
-                    label: Text(filter),
+                    label: Text(_filterLabel(filter)),
                     selected: selected,
-                    selectedColor: AppTheme.primaryTeal,
+                    showCheckmark: false,
+                    selectedColor: AppTheme.accentLime,
+                    backgroundColor: AppTheme.surfaceWhite,
+                    side: BorderSide(
+                      color: selected ? AppTheme.accentLime : AppTheme.borderSlate,
+                    ),
                     labelStyle: TextStyle(
-                      color: selected ? Colors.white : AppTheme.textPrimary,
-                      fontWeight: FontWeight.w700,
+                      color: selected ? AppTheme.onAccent : AppTheme.textPrimary,
+                      fontWeight: FontWeight.w800,
                       fontSize: 12,
                     ),
                     onSelected: (_) => setState(() => _selectedFilter = filter),
@@ -168,7 +188,7 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
                     const Icon(Icons.directions_bus_outlined, size: 32, color: AppTheme.textMuted),
                     const SizedBox(height: 8),
                     Text(
-                      'No trips in "$_selectedFilter" state.',
+                      '${_tr('no_trips_filter_prefix')} "${_filterLabel(_selectedFilter)}" ${_tr('no_trips_filter_suffix')}',
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
                         color: AppTheme.textSecondary,
@@ -192,22 +212,31 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         onTap: widget.onOpenManifest == null ? null : () => widget.onOpenManifest!(t),
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    shortId,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.textMuted,
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppTheme.elevatedSurface,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: AppTheme.borderSlate),
+                    ),
+                    child: Text(
+                      shortId,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.3,
+                        color: AppTheme.textMuted,
+                      ),
                     ),
                   ),
                   Wrap(
@@ -221,91 +250,138 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
                               : StatusTone.success,
                           showDot: false,
                         ),
-                      if (t.isFlagged) const StatusBadge(label: 'Flagged', tone: StatusTone.danger),
+                      if (t.isFlagged)
+                        StatusBadge(
+                          label: _tr('flagged_status'),
+                          tone: StatusTone.danger,
+                        ),
                       StatusBadge.fromStatus(t.status),
                     ],
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: AppTheme.mintSurface,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppTheme.mintBorder),
+                    ),
+                    child: const Icon(
+                      Icons.airport_shuttle_rounded,
+                      color: AppTheme.accentLime,
+                      size: 18,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       t.route,
                       style: const TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 16,
+                        letterSpacing: -0.2,
                         color: AppTheme.textPrimary,
                       ),
                     ),
                   ),
                   if (t.officialFareEtb > 0)
-                    Text(
-                      '${t.officialFareEtb.toStringAsFixed(0)} ETB',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.primaryTeal,
-                        fontSize: 14,
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: AppTheme.elevatedSurface,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: AppTheme.borderSlate),
+                      ),
+                      child: Text(
+                        '${t.officialFareEtb.toStringAsFixed(0)} ETB',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.accentLime,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
                 ],
               ),
-              const SizedBox(height: 6),
-              Text(
-                'Dep: ${t.departureTime.isEmpty ? 'Scheduled' : t.departureTime}'
-                '${t.plateNo.isNotEmpty ? ' • ${t.plateNo}' : ''}'
-                ' • ${t.bookedSeats}/${t.capacity} seats',
-                style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  const Icon(Icons.schedule_rounded, size: 14, color: AppTheme.textMuted),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      '${_tr('dep_short')}: ${t.departureTime.isEmpty ? _tr('scheduled_word') : t.departureTime}'
+                      '${t.plateNo.isNotEmpty ? ' • ${t.plateNo}' : ''}'
+                      ' • ${t.bookedSeats}/${t.capacity} ${_tr('seats_lower')}',
+                      style: const TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               ClipRRect(
                 borderRadius: BorderRadius.circular(999),
                 child: LinearProgressIndicator(
                   value: occupancy,
-                  minHeight: 5,
-                  backgroundColor: AppTheme.borderSlate,
-                  valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.primaryTeal),
+                  minHeight: 6,
+                  backgroundColor: AppTheme.elevatedSurface,
+                  valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.accentLime),
                 ),
               ),
               if (t.delayOrCancelNote != null && t.delayOrCancelNote!.isNotEmpty) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                   decoration: BoxDecoration(
                     color: AppTheme.warningBg,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppTheme.warningBorder),
                   ),
                   child: Text(
                     t.delayOrCancelNote!,
                     style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
                       color: AppTheme.warningFg,
                     ),
                   ),
                 ),
               ],
               if (t.approvalReason != null && t.approvalReason!.isNotEmpty) ...[
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 Text(
-                  'Operator note: ${t.approvalReason!}',
-                  style: const TextStyle(fontSize: 11, color: AppTheme.dangerFg),
+                  '${_tr('operator_note_prefix')}: ${t.approvalReason!}',
+                  style: const TextStyle(fontSize: 11.5, color: AppTheme.dangerFg),
                 ),
               ],
               if (widget.onOpenManifest != null) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
+                const Divider(height: 1),
+                const SizedBox(height: 10),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
+                    Text(
+                      '${(occupancy * 100).round()}% ${t.bookedSeats}/${t.capacity}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.textMuted,
+                      ),
+                    ),
                     Text(
                       '${_tr('open_manifest_btn')} →',
                       style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.primaryTeal,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.accentLime,
                       ),
                     ),
                   ],

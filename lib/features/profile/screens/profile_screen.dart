@@ -95,7 +95,9 @@ class ProfileScreen extends StatelessWidget {
                         ),
                       ),
                       StatusBadge(
-                        label: driver.isLicenseValid ? 'Active' : 'Expired',
+                        label: driver.isLicenseValid
+                            ? tr('active_status')
+                            : tr('expired_status'),
                         tone: driver.isLicenseValid ? StatusTone.success : StatusTone.danger,
                       ),
                     ],
@@ -108,13 +110,29 @@ class ProfileScreen extends StatelessWidget {
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     children: [
-                      _InfoRow(label: 'National ID (NID)', value: driver.nationalId),
-                      const Divider(height: 20),
-                      _InfoRow(label: 'Driving License', value: driver.licenseNo),
-                      const Divider(height: 20),
-                      _InfoRow(label: 'License Expiry', value: expiryText),
-                      const Divider(height: 20),
-                      _InfoRow(label: 'Preferred Language', value: languageController.lang),
+                      _InfoRow(
+                        icon: Icons.badge_outlined,
+                        label: tr('nid_field_label'),
+                        value: driver.nationalId,
+                      ),
+                      const Divider(height: 22),
+                      _InfoRow(
+                        icon: Icons.credit_card_outlined,
+                        label: tr('license_field_label'),
+                        value: driver.licenseNo,
+                      ),
+                      const Divider(height: 22),
+                      _InfoRow(
+                        icon: Icons.event_available_outlined,
+                        label: tr('license_expiry_label'),
+                        value: expiryText,
+                      ),
+                      const Divider(height: 22),
+                      _InfoRow(
+                        icon: Icons.translate_rounded,
+                        label: tr('preferred_lang_label'),
+                        value: languageController.lang,
+                      ),
                     ],
                   ),
                 ),
@@ -151,17 +169,28 @@ class ProfileScreen extends StatelessWidget {
 }
 
 class _InfoRow extends StatelessWidget {
+  final IconData icon;
   final String label;
   final String value;
 
-  const _InfoRow({required this.label, required this.value});
+  const _InfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
+        Row(
+          children: [
+            Icon(icon, size: 16, color: AppTheme.accentLime),
+            const SizedBox(width: 8),
+            Text(label, style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
+          ],
+        ),
         Text(
           value,
           style: const TextStyle(

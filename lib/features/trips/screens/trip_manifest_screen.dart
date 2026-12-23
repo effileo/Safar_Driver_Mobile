@@ -15,6 +15,7 @@ class TripManifestScreen extends StatefulWidget {
   final LanguageController languageController;
   final TripManifestResponse? initialManifest;
   final VoidCallback? onTripUpdated;
+  final VoidCallback? onOpenUssdSimulator;
 
   const TripManifestScreen({
     super.key,
@@ -23,6 +24,7 @@ class TripManifestScreen extends StatefulWidget {
     required this.languageController,
     this.initialManifest,
     this.onTripUpdated,
+    this.onOpenUssdSimulator,
   });
 
   @override
@@ -72,7 +74,7 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
     final updated = await showModalBottomSheet<TripStatusUpdateResult>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.surfaceWhite,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -88,7 +90,7 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
     widget.onTripUpdated?.call();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        backgroundColor: AppTheme.primaryTeal,
+        backgroundColor: AppTheme.elevatedSurface,
         content: Text(
           updated.status == 'Cancelled'
               ? 'Trip cancelled. ${updated.notificationsSent} notified, ${updated.refundsInitiated} refund(s) initiated.'
@@ -135,10 +137,39 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
                   Card(
                     color: AppTheme.dangerBg,
                     child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Text(
-                        _errorMessage!,
-                        style: const TextStyle(color: AppTheme.dangerFg),
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            _errorMessage!,
+                            style: const TextStyle(color: AppTheme.dangerFg, fontSize: 13),
+                          ),
+                          if (trip == null) ...[
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton(
+                                    key: const Key('manifest_retry_btn'),
+                                    onPressed: _loadManifest,
+                                    child: Text(tr('retry_btn')),
+                                  ),
+                                ),
+                                if (widget.onOpenUssdSimulator != null) ...[
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: ElevatedButton(
+                                      key: const Key('manifest_ussd_fallback_btn'),
+                                      onPressed: widget.onOpenUssdSimulator,
+                                      child: const Text('*842#'),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ),
@@ -158,7 +189,7 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
                         ),
                       ),
                       Text(
-                        '${trip.bookedSeats} Confirmed',
+                        '${trip.bookedSeats} ${tr('confirmed_word')}',
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -169,13 +200,13 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
                   ),
                   const SizedBox(height: 8),
                   if (data.manifest.isEmpty)
-                    const Card(
+                    Card(
                       child: Padding(
-                        padding: EdgeInsets.all(20),
+                        padding: const EdgeInsets.all(20),
                         child: Text(
-                          'No passengers reserved on this trip yet.',
+                          tr('no_passengers_yet'),
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: AppTheme.textSecondary),
+                          style: const TextStyle(color: AppTheme.textSecondary),
                         ),
                       ),
                     )
@@ -235,7 +266,7 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      trip.departureTime.isEmpty ? 'Scheduled' : trip.departureTime,
+                      trip.departureTime.isEmpty ? tr('scheduled_word') : trip.departureTime,
                       style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
                     ),
                     Text(
@@ -252,7 +283,7 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
                     border: Border.all(color: AppTheme.borderSlate),
                   ),
                   child: Text(
-                    '${trip.bookedSeats} / ${trip.capacity} Seats',
+                    '${trip.bookedSeats} / ${trip.capacity} ${tr('seats_word')}',
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -275,6 +306,31 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
                 ),
               ],
             ),
+            if (trip.delayOrCancelNote != null && trip.delayOrCancelNote!.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Container(
+                key: const Key('manifest_delay_cancel_note'),
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: trip.status == 'Cancelled' ? AppTheme.dangerBg : AppTheme.warningBg,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: trip.status == 'Cancelled'
+                        ? AppTheme.dangerBorder
+                        : AppTheme.warningBorder,
+                  ),
+                ),
+                child: Text(
+                  trip.delayOrCancelNote!,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: trip.status == 'Cancelled' ? AppTheme.dangerFg : AppTheme.warningFg,
+                  ),
+                ),
+              ),
+            ],
             if (isMutable) ...[
               const SizedBox(height: 14),
               Row(
@@ -292,7 +348,7 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
                       key: const Key('manifest_cancel_trip_btn'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppTheme.dangerFg,
-                        side: const BorderSide(color: Color(0xFFFCA5A5)),
+                        side: const BorderSide(color: AppTheme.dangerBorder),
                       ),
                       onPressed: () => _openDelayCancelSheet(startInCancelMode: true),
                       child: Text(tr('cancel_trip')),
@@ -460,7 +516,7 @@ class _DelayCancelSheetState extends State<_DelayCancelSheet> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${trip.bookedSeats} booked passengers will be notified',
+                      '${trip.bookedSeats} ${widget.languageController.tr('booked_notify_suffix')}',
                       style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                     ),
                   ],
@@ -469,9 +525,9 @@ class _DelayCancelSheetState extends State<_DelayCancelSheet> {
             ),
             const SizedBox(height: 14),
             if (!widget.startInCancelMode) ...[
-              const Text(
-                'DELAY REASON',
-                style: TextStyle(
+              Text(
+                widget.languageController.tr('delay_reason_label'),
+                style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
                   color: AppTheme.textMuted,
@@ -486,7 +542,12 @@ class _DelayCancelSheetState extends State<_DelayCancelSheet> {
                   return ChoiceChip(
                     label: Text(reason),
                     selected: selected,
+                    showCheckmark: false,
                     selectedColor: AppTheme.warningBg,
+                    backgroundColor: AppTheme.elevatedSurface,
+                    side: BorderSide(
+                      color: selected ? AppTheme.warningFg : AppTheme.borderSlate,
+                    ),
                     labelStyle: TextStyle(
                       color: selected ? AppTheme.warningFg : AppTheme.textPrimary,
                       fontWeight: FontWeight.w700,
@@ -497,9 +558,9 @@ class _DelayCancelSheetState extends State<_DelayCancelSheet> {
                 }).toList(),
               ),
               const SizedBox(height: 12),
-              const Text(
-                'ESTIMATED DELAY',
-                style: TextStyle(
+              Text(
+                widget.languageController.tr('estimated_delay_label'),
+                style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
                   color: AppTheme.textMuted,
@@ -513,9 +574,14 @@ class _DelayCancelSheetState extends State<_DelayCancelSheet> {
                     child: Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: ChoiceChip(
-                        label: Text('+$mins min'),
+                        label: Text('+$mins ${widget.languageController.tr('min_short')}'),
                         selected: selected,
+                        showCheckmark: false,
                         selectedColor: AppTheme.warningBg,
+                        backgroundColor: AppTheme.elevatedSurface,
+                        side: BorderSide(
+                          color: selected ? AppTheme.warningFg : AppTheme.borderSlate,
+                        ),
                         labelStyle: TextStyle(
                           color: selected ? AppTheme.warningFg : AppTheme.textPrimary,
                           fontWeight: FontWeight.w800,
@@ -528,9 +594,9 @@ class _DelayCancelSheetState extends State<_DelayCancelSheet> {
                 }).toList(),
               ),
               const SizedBox(height: 10),
-              const Text(
-                'Sends instant SMS, *842# & Push alerts in EN / AM / AO.',
-                style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+              Text(
+                widget.languageController.tr('delay_alerts_channels'),
+                style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
               ),
               const SizedBox(height: 12),
               PrimaryButton(
@@ -546,32 +612,32 @@ class _DelayCancelSheetState extends State<_DelayCancelSheet> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: AppTheme.dangerBg.withValues(alpha: 0.35),
+                color: AppTheme.dangerBg.withValues(alpha: 0.7),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFFCA5A5)),
+                border: Border.all(color: AppTheme.dangerBorder),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    'Need to cancel this trip?',
-                    style: TextStyle(
+                  Text(
+                    widget.languageController.tr('need_cancel_trip'),
+                    style: const TextStyle(
                       fontWeight: FontWeight.w800,
                       color: AppTheme.dangerFg,
                       fontSize: 13,
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    'Auto-triggers Telebirr / CBE Birr refunds (FR-08) and notifies passengers.',
-                    style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                  Text(
+                    widget.languageController.tr('cancel_refund_note'),
+                    style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     key: const Key('cancel_reason_field'),
                     controller: _customReasonCtrl,
-                    decoration: const InputDecoration(
-                      hintText: 'Cancellation reason (optional)',
+                    decoration: InputDecoration(
+                      hintText: widget.languageController.tr('cancel_reason_hint'),
                     ),
                   ),
                   const SizedBox(height: 10),

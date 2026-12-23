@@ -9,7 +9,9 @@ import 'package:safar_driver_mobile/core/l10n/app_localizations.dart';
 import 'package:safar_driver_mobile/core/network/api_client.dart';
 import 'package:safar_driver_mobile/core/storage/local_cache.dart';
 import 'package:safar_driver_mobile/features/auth/screens/login_screen.dart';
+import 'package:safar_driver_mobile/features/auth/screens/welcome_landing_screen.dart';
 import 'package:safar_driver_mobile/features/auth/services/auth_service.dart';
+import 'package:safar_driver_mobile/main.dart';
 import 'package:safar_driver_mobile/shared/models/driver_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -145,5 +147,171 @@ void main() {
     expect(find.byKey(const Key('login_lockout_card')), findsOneWidget);
     expect(find.text('Account Locked (15:00)'), findsOneWidget);
     expect(find.textContaining('14:42 left'), findsOneWidget);
+  });
+
+  testWidgets('WelcomeLandingScreen switches slides/languages and Get Started navigates to LoginScreen',
+      (tester) async {
+    await tester.pumpWidget(
+      const SafarDriverApp(skipAutoRestore: true),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('From Terminal To Destination — Coordinate Live'), findsOneWidget);
+    expect(find.byKey(const Key('landing_hero_slide_0')), findsOneWidget);
+    expect(find.byKey(const Key('landing_get_started_btn')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('landing_dot_1')));
+    await tester.pumpAndSettle();
+    expect(find.text('APR-Verified Trips & Clean Manifests'), findsOneWidget);
+    expect(find.byKey(const Key('landing_hero_slide_1')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('landing_dot_2')));
+    await tester.pumpAndSettle();
+    expect(find.text('Stay Connected Offline Via *842# USSD'), findsOneWidget);
+    expect(find.byKey(const Key('landing_hero_slide_2')), findsOneWidget);
+
+    await tester.tap(find.text('AM'));
+    await tester.pumpAndSettle();
+    expect(find.text('ጀምር'), findsOneWidget);
+
+    await tester.tap(find.text('EN'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('landing_get_started_btn')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Welcome Back, Driver'), findsOneWidget);
+    expect(find.byKey(const Key('login_back_to_landing_btn')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('login_back_to_landing_btn')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('landing_get_started_btn')), findsOneWidget);
+  });
+
+  testWidgets('WelcomeLandingScreen triggers USSD callback', (tester) async {
+    var openedUssd = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: WelcomeLandingScreen(
+          languageController: LanguageController(),
+          onGetStarted: () {},
+          onOpenUssdSimulator: () => openedUssd = true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('landing_ussd_btn')));
+    await tester.pump();
+    expect(openedUssd, isTrue);
+  });
+
+  testWidgets('WelcomeLandingScreen auto-advances hero images and loops seamlessly',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: WelcomeLandingScreen(
+          languageController: LanguageController(),
+          onGetStarted: () {},
+          onOpenUssdSimulator: () {},
+          enableAutoPlay: true,
+          autoPlayInterval: const Duration(seconds: 4),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byKey(const Key('landing_hero_slide_0')), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byKey(const Key('landing_hero_slide_1')), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byKey(const Key('landing_hero_slide_2')), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byKey(const Key('landing_hero_slide_0')), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('WelcomeLandingScreen syncs image and text when switching slides rapidly',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: WelcomeLandingScreen(
+          languageController: LanguageController(),
+          onGetStarted: () {},
+          onOpenUssdSimulator: () {},
+          enableAutoPlay: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('landing_dot_1')));
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.tap(find.byKey(const Key('landing_dot_2')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('landing_hero_slide_2')), findsOneWidget);
+    expect(find.text('Stay Connected Offline Via *842# USSD'), findsOneWidget);
+  });
+
+  testWidgets('LoginScreen preserves selected language across login and submits on keyboard done',
+      (tester) async {
+    var syncedLanguage = '';
+    final apiClient = ApiClient(
+      client: MockClient((req) async {
+        if (req.url.path.endsWith('/api/auth/driver/login')) {
+          return http.Response(
+            jsonEncode(<String, dynamic>{
+              'success': true,
+              'data': <String, dynamic>{
+                'token': 'jwt-lang-test',
+                'role': 'DRIVER',
+                'user': _sampleDriverJson(), // preferredLang: 'EN'
+              },
+            }),
+            200,
+          );
+        }
+        if (req.url.path.endsWith('/api/auth/language') && req.method == 'PATCH') {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          syncedLanguage = (body['preferredLang'] as String?) ?? '';
+          return http.Response('{"success":true,"data":{}}', 200);
+        }
+        return http.Response('{"success":true,"data":{}}', 200);
+      }),
+    );
+
+    final authService = AuthService(apiClient: apiClient, localCache: LocalCache());
+    final langCtrl = LanguageController();
+    AuthSessionResult? session;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginScreen(
+          authService: authService,
+          languageController: langCtrl,
+          onAuthenticated: (res) => session = res,
+          onOpenUssdSimulator: () {},
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('AM'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('login_pin_field')), '123456');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(session, isNotNull);
+    expect(langCtrl.lang, 'AM');
+    expect(syncedLanguage, 'AM');
   });
 }
