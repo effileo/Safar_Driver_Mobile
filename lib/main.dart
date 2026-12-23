@@ -8,6 +8,7 @@ import 'core/router/app_router.dart';
 import 'core/storage/local_cache.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/screens/login_screen.dart';
+import 'features/auth/screens/welcome_landing_screen.dart';
 import 'features/auth/services/auth_service.dart';
 import 'features/dashboard/screens/driver_home_screen.dart';
 import 'features/dashboard/services/dashboard_service.dart';
@@ -58,6 +59,7 @@ class _SafarDriverAppState extends State<SafarDriverApp> {
 
   AuthSessionResult? _session;
   bool _isRestoring = false;
+  bool _hasStarted = false;
 
   @override
   void initState() {
@@ -70,6 +72,7 @@ class _SafarDriverAppState extends State<SafarDriverApp> {
       widget.initialSession?.driver.preferredLang ?? 'EN',
     );
     _session = widget.initialSession;
+    _hasStarted = _session != null;
 
     if (_session != null) {
       _apiClient.setToken(_session!.token);
@@ -82,13 +85,16 @@ class _SafarDriverAppState extends State<SafarDriverApp> {
     setState(() => _isRestoring = true);
     try {
       final savedLang = await _localCache.readLanguage();
-      _languageController.setLanguage(savedLang);
+      _languageController.setLanguage(savedLang, userSelected: false);
       final restored = await _authService.restoreSession();
       if (!mounted) return;
       setState(() {
         _session = restored;
         if (restored != null) {
-          _languageController.setLanguage(restored.driver.preferredLang);
+          _languageController.setLanguage(
+            restored.driver.preferredLang,
+            userSelected: false,
+          );
         }
       });
     } finally {
@@ -124,16 +130,26 @@ class _SafarDriverAppState extends State<SafarDriverApp> {
                   body: Center(child: CircularProgressIndicator()),
                 )
               : _session == null
-                  ? Builder(
-                      builder: (ctx) => LoginScreen(
-                        authService: _authService,
-                        languageController: _languageController,
-                        onAuthenticated: (result) {
-                          setState(() => _session = result);
-                        },
-                        onOpenUssdSimulator: () => _openUssdSimulator(ctx),
-                      ),
-                    )
+                  ? (!_hasStarted
+                      ? Builder(
+                          builder: (ctx) => WelcomeLandingScreen(
+                            authService: _authService,
+                            languageController: _languageController,
+                            onGetStarted: () => setState(() => _hasStarted = true),
+                            onOpenUssdSimulator: () => _openUssdSimulator(ctx),
+                          ),
+                        )
+                      : Builder(
+                          builder: (ctx) => LoginScreen(
+                            authService: _authService,
+                            languageController: _languageController,
+                            onAuthenticated: (result) {
+                              setState(() => _session = result);
+                            },
+                            onOpenUssdSimulator: () => _openUssdSimulator(ctx),
+                            onBackToLanding: () => setState(() => _hasStarted = false),
+                          ),
+                        ))
                   : DriverShell(
                       session: _session!,
                       apiClient: _apiClient,
@@ -142,7 +158,10 @@ class _SafarDriverAppState extends State<SafarDriverApp> {
                       ussdService: _ussdService,
                       languageController: _languageController,
                       forceOffline: widget.forceOffline,
-                      onSignedOut: () => setState(() => _session = null),
+                      onSignedOut: () => setState(() {
+                        _session = null;
+                        _hasStarted = true;
+                      }),
                     ),
         );
       },
@@ -179,7 +198,8 @@ class DriverShell extends StatefulWidget {
 class _DriverShellState extends State<DriverShell> {
   int _tab = 0;
   bool _isOffline = false;
-  int _refreshSignal = 0;
+  final List<int> _tabRefreshSignals = <int>[0, 0, 0, 0];
+  final Set<int> _dirtyTabs = <int>{};
   DateTime? _lastSyncedAt;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
 
@@ -259,12 +279,17 @@ class _DriverShellState extends State<DriverShell> {
     }
   }
 
-  /// Clears the offline banner, bumps the refresh signal so the active tab
-  /// reloads live data in the background, warms caches for all four tabs, and
+  /// Clears the offline banner, bumps the refresh signal for the active tab,
+  /// marks background tabs to refresh on next visit after caches warm, and
   /// records the sync timestamp (FR-17).
   void _runReconnectSync() {
     setState(() {
-      _refreshSignal++;
+      _tabRefreshSignals[_tab]++;
+      for (var i = 0; i < _tabRefreshSignals.length; i++) {
+        if (i != _tab) {
+          _dirtyTabs.add(i);
+        }
+      }
       _lastSyncedAt = DateTime.now();
     });
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
@@ -274,6 +299,27 @@ class _DriverShellState extends State<DriverShell> {
       ),
     );
     unawaited(_warmCachesInBackground());
+  }
+
+  void _selectTab(int index) {
+    setState(() {
+      _tab = index;
+      if (_dirtyTabs.remove(index)) {
+        _tabRefreshSignals[index]++;
+      }
+    });
+  }
+
+  void _handleTripMutated({bool openTripsTab = false}) {
+    setState(() {
+      _tabRefreshSignals[0]++;
+      _tabRefreshSignals[1]++;
+      _tabRefreshSignals[2]++;
+      if (openTripsTab) {
+        _tab = 1;
+        _dirtyTabs.remove(1);
+      }
+    });
   }
 
   Future<void> _warmCachesInBackground() async {
@@ -306,6 +352,8 @@ class _DriverShellState extends State<DriverShell> {
         tripId: trip.id,
         tripService: _tripService,
         languageController: widget.languageController,
+        onTripUpdated: () => _handleTripMutated(),
+        onOpenUssdSimulator: _openUssdSimulator,
       ),
       routeName: AppRoutes.tripManifest,
     );
@@ -345,35 +393,51 @@ class _DriverShellState extends State<DriverShell> {
       DriverHomeScreen(
         dashboardService: _dashboardService,
         languageController: widget.languageController,
-        onTripPublished: (_) => setState(() => _tab = 1),
+        onTripPublished: (_) => _handleTripMutated(),
         onOpenManifest: _openTripManifest,
-        refreshSignal: _refreshSignal,
+        refreshSignal: _tabRefreshSignals[0],
       ),
       AssignedTripsScreen(
         tripService: _tripService,
         languageController: widget.languageController,
         onOpenManifest: _openTripManifest,
-        refreshSignal: _refreshSignal,
+        refreshSignal: _tabRefreshSignals[1],
       ),
       CheckoutSummaryScreen(
         earningsService: _earningsService,
         languageController: widget.languageController,
-        refreshSignal: _refreshSignal,
+        refreshSignal: _tabRefreshSignals[2],
       ),
       VehicleStatusScreen(
         vehicleService: _vehicleService,
         languageController: widget.languageController,
         onOpenProfile: _openProfile,
-        refreshSignal: _refreshSignal,
+        refreshSignal: _tabRefreshSignals[3],
       ),
     ];
 
     return Scaffold(
       appBar: AppBar(
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: AppTheme.borderSlate),
+        ),
         title: Row(
           children: [
-            const Icon(Icons.directions_bus_filled, size: 18),
-            const SizedBox(width: 8),
+            Container(
+              width: 28,
+              height: 28,
+              decoration: const BoxDecoration(
+                color: AppTheme.accentLime,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.airport_shuttle_rounded,
+                color: Colors.black,
+                size: 16,
+              ),
+            ),
+            const SizedBox(width: 9),
             Flexible(
               child: Text(
                 tr('app_title'),
@@ -397,13 +461,19 @@ class _DriverShellState extends State<DriverShell> {
             key: const Key('shell_profile_btn'),
             tooltip: tr('profile_title'),
             onPressed: _openProfile,
-            icon: CircleAvatar(
-              radius: 14,
-              backgroundColor: Colors.white.withValues(alpha: 0.2),
+            icon: Container(
+              width: 30,
+              height: 30,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: AppTheme.surfaceWhite,
+                shape: BoxShape.circle,
+                border: Border.all(color: AppTheme.accentLime.withValues(alpha: 0.7)),
+              ),
               child: Text(
                 widget.session.driver.initials,
                 style: const TextStyle(
-                  color: Colors.white,
+                  color: AppTheme.accentLime,
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
                 ),
@@ -420,30 +490,44 @@ class _DriverShellState extends State<DriverShell> {
               lastUpdated: _lastSyncedAt,
               onOpenUssd: _openUssdSimulator,
             ),
-          Expanded(child: pages[_tab]),
+          Expanded(
+            child: IndexedStack(
+              index: _tab,
+              children: pages,
+            ),
+          ),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.analytics_outlined),
-            label: tr('tab_demand'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.directions_bus_outlined),
-            label: tr('tab_trips'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.payments_outlined),
-            label: tr('tab_settle'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.verified_user_outlined),
-            label: tr('tab_vehicle'),
-          ),
-        ],
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: AppTheme.borderSlate)),
+        ),
+        child: NavigationBar(
+          selectedIndex: _tab,
+          onDestinationSelected: _selectTab,
+          destinations: [
+            NavigationDestination(
+              icon: const Icon(Icons.analytics_outlined),
+              selectedIcon: const Icon(Icons.analytics_rounded),
+              label: tr('tab_demand'),
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.directions_bus_outlined),
+              selectedIcon: const Icon(Icons.directions_bus_rounded),
+              label: tr('tab_trips'),
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.payments_outlined),
+              selectedIcon: const Icon(Icons.payments_rounded),
+              label: tr('tab_settle'),
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.verified_user_outlined),
+              selectedIcon: const Icon(Icons.verified_user_rounded),
+              label: tr('tab_vehicle'),
+            ),
+          ],
+        ),
       ),
     );
   }

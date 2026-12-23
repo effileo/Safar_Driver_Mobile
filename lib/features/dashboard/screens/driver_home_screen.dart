@@ -43,6 +43,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   DriverComplianceProfile? _profile;
   DemandResponse? _demand;
   int _selectedCorridorIndex = 0;
+  DateTime _selectedDate = DateTime.now();
   bool _isLoading = false;
   String? _errorMessage;
 
@@ -55,10 +56,41 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   void initState() {
     super.initState();
     _lastRefreshSignal = widget.refreshSignal;
-    _profile = widget.initialProfile ?? _fallbackProfile();
-    _demand = widget.initialDemand ?? _fallbackDemand();
     if (widget.dashboardService != null && widget.initialDemand == null) {
+      _profile = widget.initialProfile;
+      _demand = null;
+      _isLoading = true;
       _loadDashboard();
+    } else {
+      _profile = widget.initialProfile ?? _fallbackProfile();
+      _demand = widget.initialDemand ?? _fallbackDemand();
+    }
+  }
+
+  String _formatApiDate(DateTime dt) =>
+      '${dt.year.toString().padLeft(4, '0')}-'
+      '${dt.month.toString().padLeft(2, '0')}-'
+      '${dt.day.toString().padLeft(2, '0')}';
+
+  bool _isSameCalendarDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  Future<void> _selectDemandDate(DateTime target) async {
+    if (_isSameCalendarDay(target, _selectedDate)) return;
+    setState(() => _selectedDate = target);
+    await _loadDashboard();
+  }
+
+  Future<void> _pickDemandDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: DateTime(now.year - 1),
+      lastDate: now.add(const Duration(days: 60)),
+    );
+    if (picked != null && mounted) {
+      await _selectDemandDate(picked);
     }
   }
 
@@ -173,7 +205,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
 
   Future<void> _loadDashboard() async {
     final service = widget.dashboardService;
-    if (service == null) return;
+    if (service == null || !mounted) return;
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -181,7 +213,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
 
     try {
       final profile = await service.fetchComplianceProfile();
-      final demand = await service.fetchDemand();
+      final demand = await service.fetchDemand(date: _formatApiDate(_selectedDate));
       if (!mounted) return;
       setState(() {
         _profile = profile;
@@ -226,7 +258,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.surfaceWhite,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -237,7 +269,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             final maxCapacity = vehicle?.seatCapacity ?? 44;
             final targetTime = DateTime.now().add(Duration(hours: selectedSlotHours));
             final timeLabel =
-                'Today, ${targetTime.hour.toString().padLeft(2, '0')}:${targetTime.minute.toString().padLeft(2, '0')}';
+                '${_tr('today_word')}, ${targetTime.hour.toString().padLeft(2, '0')}:${targetTime.minute.toString().padLeft(2, '0')}';
 
             return Padding(
               padding: EdgeInsets.fromLTRB(
@@ -291,14 +323,14 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                       children: [
                         Expanded(
                           child: _DirectionTab(
-                            label: 'Outbound (${corridor.outbound.totalWaiting})',
+                            label: '${_tr('outbound_label')} (${corridor.outbound.totalWaiting})',
                             selected: isOutbound,
                             onTap: () => setSheetState(() => isOutbound = true),
                           ),
                         ),
                         Expanded(
                           child: _DirectionTab(
-                            label: 'Return (${corridor.returnDirection.totalWaiting})',
+                            label: '${_tr('return_label')} (${corridor.returnDirection.totalWaiting})',
                             selected: !isOutbound,
                             onTap: () => setSheetState(() => isOutbound = false),
                           ),
@@ -310,6 +342,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
+                      color: AppTheme.elevatedSurface,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: AppTheme.borderSlate),
                     ),
@@ -326,7 +359,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Station: ${direction.originStationName}',
+                          '${_tr('station_label')}: ${direction.originStationName}',
                           style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
                         ),
                       ],
@@ -338,11 +371,11 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                       Expanded(
                         child: DropdownButtonFormField<int>(
                           initialValue: selectedSlotHours,
-                          decoration: const InputDecoration(labelText: 'Departure Time'),
-                          items: const [
-                            DropdownMenuItem(value: 2, child: Text('In 2 hours')),
-                            DropdownMenuItem(value: 4, child: Text('In 4 hours')),
-                            DropdownMenuItem(value: 24, child: Text('Tomorrow 08:00')),
+                          decoration: InputDecoration(labelText: _tr('departure_time_label')),
+                          items: [
+                            DropdownMenuItem(value: 2, child: Text(_tr('in_2_hours'))),
+                            DropdownMenuItem(value: 4, child: Text(_tr('in_4_hours'))),
+                            DropdownMenuItem(value: 24, child: Text(_tr('tomorrow_0800'))),
                           ],
                           onChanged: (v) =>
                               setSheetState(() => selectedSlotHours = v ?? selectedSlotHours),
@@ -352,7 +385,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                       Expanded(
                         child: DropdownButtonFormField<int>(
                           initialValue: offeredSeats,
-                          decoration: const InputDecoration(labelText: 'Offered Seats'),
+                          decoration: InputDecoration(labelText: _tr('offered_seats_label')),
                           items: [
                             DropdownMenuItem(
                               value: maxCapacity,
@@ -439,6 +472,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                           Navigator.of(ctx).pop();
                           widget.onTripPublished?.call(created);
                           await _showTripPublishedDialog(created);
+                          if (!mounted) return;
                           await _loadDashboard();
                         } on ApiException catch (e) {
                           setSheetState(() {
@@ -565,6 +599,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
           ],
           if (profile != null) _buildDriverBanner(profile),
           const SizedBox(height: 12),
+          _buildDateSelectorRow(),
+          const SizedBox(height: 10),
           if (corridors.isNotEmpty) ...[
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -576,10 +612,15 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                     child: ChoiceChip(
                       label: Text(entry.value.label),
                       selected: selected,
-                      selectedColor: AppTheme.primaryTeal,
+                      showCheckmark: false,
+                      selectedColor: AppTheme.accentLime,
+                      backgroundColor: AppTheme.surfaceWhite,
+                      side: BorderSide(
+                        color: selected ? AppTheme.accentLime : AppTheme.borderSlate,
+                      ),
                       labelStyle: TextStyle(
-                        color: selected ? Colors.white : AppTheme.textPrimary,
-                        fontWeight: FontWeight.w700,
+                        color: selected ? AppTheme.onAccent : AppTheme.textPrimary,
+                        fontWeight: FontWeight.w800,
                         fontSize: 12,
                       ),
                       onSelected: (_) => setState(() => _selectedCorridorIndex = entry.key),
@@ -590,14 +631,61 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             ),
             const SizedBox(height: 14),
           ],
-          if (selectedCorridor == null || selectedCorridor.totalWaiting == 0)
+          if (_isLoading && demand == null)
+            Card(
+              key: const Key('loading_demand_card'),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+                child: Column(
+                  children: [
+                    const SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2.4),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      _tr('loading_demand_msg'),
+                      style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else if (!_isLoading && demand == null && _errorMessage != null)
+            Card(
+              key: const Key('demand_error_card'),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  children: [
+                    const Icon(Icons.cloud_off_outlined, color: AppTheme.warningFg, size: 28),
+                    const SizedBox(height: 8),
+                    Text(
+                      _errorMessage!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+                    ),
+                    const SizedBox(height: 12),
+                    PrimaryButton(
+                      label: _tr('retry_btn'),
+                      variant: PrimaryButtonVariant.outlined,
+                      onPressed: _loadDashboard,
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else if (selectedCorridor == null || selectedCorridor.totalWaiting == 0)
             _buildEmptyDemandCard(corridors)
           else ...[
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  _tr('corridor_demand_today'),
+                  _isSameCalendarDay(_selectedDate, DateTime.now())
+                      ? _tr('corridor_demand_today')
+                      : '${_tr('corridor_demand_today').split('·').first.trim()} · ${_formatApiDate(_selectedDate)}',
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
@@ -606,7 +694,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                   ),
                 ),
                 Text(
-                  '${selectedCorridor.officialFareEtb.toStringAsFixed(0)} ETB MoL',
+                  '${selectedCorridor.officialFareEtb.toStringAsFixed(0)} ETB ${_tr('mol_short')}',
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
@@ -623,6 +711,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                     badgeLabel: '↗ ${_tr('outbound')}',
                     isOutbound: true,
                     waitingLabel: _tr('waiting'),
+                    reservedLabel: _tr('reserved_word'),
+                    openLabel: _tr('open_word'),
                     direction: selectedCorridor.outbound,
                   ),
                 ),
@@ -632,6 +722,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                     badgeLabel: '↘ ${_tr('return_dir')}',
                     isOutbound: false,
                     waitingLabel: _tr('waiting'),
+                    reservedLabel: _tr('reserved_word'),
+                    openLabel: _tr('open_word'),
                     direction: selectedCorridor.returnDirection,
                   ),
                 ),
@@ -659,8 +751,75 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     );
   }
 
+  Widget _buildDateSelectorRow() {
+    final now = DateTime.now();
+    final tomorrow = now.add(const Duration(days: 1));
+    final isToday = _isSameCalendarDay(_selectedDate, now);
+    final isTomorrow = _isSameCalendarDay(_selectedDate, tomorrow);
+    final isCustom = !isToday && !isTomorrow;
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          ChoiceChip(
+            key: const Key('demand_date_today'),
+            label: Text(_tr('today_word')),
+            selected: isToday,
+            showCheckmark: false,
+            selectedColor: AppTheme.accentLime,
+            backgroundColor: AppTheme.surfaceWhite,
+            side: BorderSide(color: isToday ? AppTheme.accentLime : AppTheme.borderSlate),
+            labelStyle: TextStyle(
+              color: isToday ? AppTheme.onAccent : AppTheme.textPrimary,
+              fontWeight: FontWeight.w800,
+              fontSize: 12,
+            ),
+            onSelected: (_) => _selectDemandDate(now),
+          ),
+          const SizedBox(width: 8),
+          ChoiceChip(
+            key: const Key('demand_date_tomorrow'),
+            label: Text(_tr('tomorrow_word')),
+            selected: isTomorrow,
+            showCheckmark: false,
+            selectedColor: AppTheme.accentLime,
+            backgroundColor: AppTheme.surfaceWhite,
+            side: BorderSide(color: isTomorrow ? AppTheme.accentLime : AppTheme.borderSlate),
+            labelStyle: TextStyle(
+              color: isTomorrow ? AppTheme.onAccent : AppTheme.textPrimary,
+              fontWeight: FontWeight.w800,
+              fontSize: 12,
+            ),
+            onSelected: (_) => _selectDemandDate(tomorrow),
+          ),
+          const SizedBox(width: 8),
+          ActionChip(
+            key: const Key('demand_date_picker'),
+            avatar: Icon(
+              Icons.calendar_today_outlined,
+              size: 14,
+              color: isCustom ? AppTheme.onAccent : AppTheme.accentLime,
+            ),
+            backgroundColor: isCustom ? AppTheme.accentLime : AppTheme.surfaceWhite,
+            side: BorderSide(color: isCustom ? AppTheme.accentLime : AppTheme.borderSlate),
+            label: Text(
+              isCustom ? _formatApiDate(_selectedDate) : _tr('pick_date_label'),
+              style: TextStyle(
+                color: isCustom ? AppTheme.onAccent : AppTheme.textPrimary,
+                fontWeight: FontWeight.w700,
+                fontSize: 12,
+              ),
+            ),
+            onPressed: _pickDemandDate,
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildDriverBanner(DriverComplianceProfile profile) {
-    final plate = profile.primaryVehicle?.plateNo ?? 'No Vehicle';
+    final plate = profile.primaryVehicle?.plateNo ?? _tr('no_vehicle');
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -699,8 +858,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                 ],
               ),
             ),
-            StatusBadge.fromStatus(
-              profile.canAnnounceTrip ? 'APR Ready' : 'Flagged',
+            StatusBadge(
+              label: profile.canAnnounceTrip ? _tr('apr_ready') : _tr('flagged_status'),
+              tone: profile.canAnnounceTrip ? StatusTone.success : StatusTone.danger,
             ),
           ],
         ),
@@ -742,7 +902,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             ),
             const SizedBox(height: 16),
             PrimaryButton(
-              label: 'Refresh Demand',
+              label: _tr('refresh_demand_btn'),
               variant: PrimaryButtonVariant.outlined,
               onPressed: _loadDashboard,
             ),
@@ -755,7 +915,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                   });
                 },
                 child: Text(
-                  'Switch to ${corridors[(_selectedCorridorIndex + 1) % corridors.length].label} →',
+                  '${_tr('switch_to_prefix')} ${corridors[(_selectedCorridorIndex + 1) % corridors.length].label} →',
                   style: const TextStyle(
                     color: AppTheme.primaryTeal,
                     fontWeight: FontWeight.w700,
@@ -784,9 +944,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'NEXT PEAK WINDOW',
-                  style: TextStyle(
+                Text(
+                  _tr('next_peak_window'),
+                  style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.5,
@@ -794,7 +954,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                   ),
                 ),
                 StatusBadge(
-                  label: corridor.totalWaiting >= 20 ? 'High Demand' : 'Moderate',
+                  label: corridor.totalWaiting >= 20 ? _tr('high_demand') : _tr('moderate_demand'),
                   tone: corridor.totalWaiting >= 20 ? StatusTone.info : StatusTone.neutral,
                 ),
               ],
@@ -817,7 +977,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                   ],
                 ),
                 Text(
-                  '$capacity Seats',
+                  '$capacity ${_tr('seats_word')}',
                   style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                 ),
                 Column(
@@ -850,25 +1010,29 @@ class _DirectionDemandCard extends StatelessWidget {
   final String badgeLabel;
   final bool isOutbound;
   final String waitingLabel;
+  final String reservedLabel;
+  final String openLabel;
   final DirectionDemand direction;
 
   const _DirectionDemandCard({
     required this.badgeLabel,
     required this.isOutbound,
     required this.waitingLabel,
+    required this.reservedLabel,
+    required this.openLabel,
     required this.direction,
   });
 
   @override
   Widget build(BuildContext context) {
-    final accentColor = isOutbound ? AppTheme.primaryTeal : AppTheme.accentAmber;
+    final accentColor = isOutbound ? AppTheme.accentLime : AppTheme.warningFg;
     final badgeBg = isOutbound ? AppTheme.mintSurface : AppTheme.warningBg;
 
     return Card(
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: isOutbound ? AppTheme.primaryTeal.withValues(alpha: 0.45) : AppTheme.borderSlate,
+          color: isOutbound ? AppTheme.mintBorder : AppTheme.borderSlate,
         ),
       ),
       child: Padding(
@@ -928,13 +1092,13 @@ class _DirectionDemandCard extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: (direction.totalWaiting / 44).clamp(0.0, 1.0),
                 minHeight: 5,
-                backgroundColor: AppTheme.borderSlate,
+                backgroundColor: AppTheme.elevatedSurface,
                 valueColor: AlwaysStoppedAnimation<Color>(accentColor),
               ),
             ),
             const SizedBox(height: 8),
             Text(
-              '${direction.reservedSeats} reserved · ${direction.requestedSeats} open',
+              '${direction.reservedSeats} $reservedLabel · ${direction.requestedSeats} $openLabel',
               style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
             ),
           ],
@@ -962,7 +1126,7 @@ class _DirectionTab extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 9),
         decoration: BoxDecoration(
-          color: selected ? AppTheme.mintSurface : Colors.transparent,
+          color: selected ? AppTheme.accentLime : Colors.transparent,
           borderRadius: BorderRadius.circular(9),
         ),
         child: Text(
@@ -970,8 +1134,8 @@ class _DirectionTab extends StatelessWidget {
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: selected ? AppTheme.primaryTeal : AppTheme.textSecondary,
+            fontWeight: FontWeight.w800,
+            color: selected ? AppTheme.onAccent : AppTheme.textSecondary,
           ),
         ),
       ),

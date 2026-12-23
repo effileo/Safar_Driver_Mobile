@@ -56,6 +56,8 @@ class AuthService {
       await localCache.saveToken(token);
       await localCache.saveDriverProfile(driver.toJson());
       await localCache.saveLanguage(driver.preferredLang);
+    } else {
+      await localCache.clearSession();
     }
 
     return AuthSessionResult(token: token, driver: driver);
