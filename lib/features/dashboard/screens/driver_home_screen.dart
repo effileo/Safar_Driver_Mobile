@@ -408,9 +408,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                                     child: Text(
                                       _tr('announce_sheet_title'),
                                       style: const TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppTheme.textPrimary,
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppTheme.brandTeal,
                                       ),
                                     ),
                                   ),
@@ -471,8 +471,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                                     Text(
                                       '${direction.origin} → ${direction.destination}',
                                       style: const TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w600,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
                                         color: AppTheme.textPrimary,
                                       ),
                                     ),
@@ -534,8 +534,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                                       _tr('departure_time_label'),
                                       style: const TextStyle(
                                         fontSize: 12,
-                                        fontWeight: FontWeight.w500,
-                                        color: AppTheme.textMuted,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppTheme.textSecondary,
                                       ),
                                     ),
                                   ),
@@ -544,8 +544,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                                     _tr('ethiopian_time_label'),
                                     style: const TextStyle(
                                       fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                      color: AppTheme.primaryTeal,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppTheme.coralText,
                                     ),
                                   ),
                                 ],
@@ -672,7 +672,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                                         _tr('official_mol_fare'),
                                         style: const TextStyle(
                                           color: AppTheme.primaryTeal,
-                                          fontWeight: FontWeight.w500,
+                                          fontWeight: FontWeight.w600,
                                           fontSize: 13,
                                         ),
                                       ),
@@ -682,8 +682,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                                       '${direction.officialFareEtb.toStringAsFixed(2)} ETB',
                                       style: const TextStyle(
                                         color: AppTheme.primaryTeal,
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: 15,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 17,
                                       ),
                                     ),
                                   ],
@@ -827,7 +827,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             const SizedBox(height: 12),
             Text(
               _tr('trip_announced_title'),
-              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
+              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: AppTheme.brandTeal),
             ),
             const SizedBox(height: 6),
             Text(
@@ -1170,7 +1170,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             side: BorderSide.none,
             labelStyle: TextStyle(
               color: isToday ? Colors.white : AppTheme.textPrimary,
-              fontWeight: FontWeight.w500,
+              fontWeight: FontWeight.w600,
               fontSize: 13,
             ),
             onSelected: (_) => _selectDemandDate(now),
@@ -1186,7 +1186,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             side: BorderSide.none,
             labelStyle: TextStyle(
               color: isTomorrow ? Colors.white : AppTheme.textPrimary,
-              fontWeight: FontWeight.w500,
+              fontWeight: FontWeight.w600,
               fontSize: 13,
             ),
             onSelected: (_) => _selectDemandDate(tomorrow),
@@ -1205,7 +1205,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
               isCustom ? _formatApiDate(_selectedDate) : _tr('pick_date_label'),
               style: TextStyle(
                 color: isCustom ? Colors.white : AppTheme.textPrimary,
-                fontWeight: FontWeight.w500,
+                fontWeight: FontWeight.w600,
                 fontSize: 13,
               ),
             ),
@@ -1242,7 +1242,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                   profile.driver.initials,
                   style: const TextStyle(
                     color: AppTheme.brandTeal,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w700,
                     fontSize: 14,
                   ),
                 ),
@@ -1255,8 +1255,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                     Text(
                       profile.driver.name,
                       style: const TextStyle(
-                        fontWeight: FontWeight.w500,
-                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 17,
                         color: AppTheme.textPrimary,
                       ),
                     ),
@@ -1343,9 +1343,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
               child: Text(
                 headingText,
                 style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: AppTheme.textMuted,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.textPrimary,
                 ),
               ),
             ),
@@ -1356,9 +1356,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                 fareText,
                 textAlign: TextAlign.end,
                 style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: AppTheme.brandTeal,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.coralText,
                 ),
               ),
             ),
@@ -1389,8 +1389,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: AppTheme.textPrimary,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.brandTeal,
             ),
           ),
           const SizedBox(height: 6),
@@ -1458,9 +1458,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                 Text(
                   _tr('next_peak_window'),
                   style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: AppTheme.textMuted,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.brandTeal,
                   ),
                 ),
                 StatusBadge(
@@ -1487,9 +1487,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                           ? peakSlot.label
                           : '—',
                       style: const TextStyle(
-                        fontWeight: FontWeight.w500,
-                        fontSize: 16,
-                        color: AppTheme.textPrimary,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 20,
+                        color: AppTheme.coral,
                       ),
                     ),
                     Text(
@@ -1524,8 +1524,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                       '${corridor.officialFareEtb.toStringAsFixed(0)} ETB',
                       textAlign: TextAlign.end,
                       style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
                         color: AppTheme.primaryTeal,
                       ),
                     ),
@@ -1575,7 +1575,7 @@ class _SceneCountCluster extends StatelessWidget {
       maxLines: 1,
       style: const TextStyle(
         fontSize: 54,
-        fontWeight: FontWeight.w500,
+        fontWeight: FontWeight.w800,
         height: 1.0,
         color: Colors.white,
       ),
@@ -1590,8 +1590,8 @@ class _SceneCountCluster extends StatelessWidget {
           maxLines: 1,
           style: const TextStyle(
             fontSize: 13,
-            fontWeight: FontWeight.w400,
-            color: Colors.white,
+            fontWeight: FontWeight.w500,
+            color: AppTheme.sunText,
           ),
         ),
         Text(
@@ -1599,7 +1599,7 @@ class _SceneCountCluster extends StatelessWidget {
           maxLines: 1,
           style: const TextStyle(
             fontSize: 15,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w700,
             color: Colors.white,
           ),
         ),
@@ -1691,7 +1691,7 @@ class _DemandDirectionTile extends StatelessWidget {
                   style: TextStyle(
                     color: fg,
                     fontSize: 12,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -1699,8 +1699,8 @@ class _DemandDirectionTile extends StatelessWidget {
               Text(
                 '${direction.origin} → ${direction.destination}',
                 style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
                   color: fg,
                 ),
               ),
@@ -1709,7 +1709,7 @@ class _DemandDirectionTile extends StatelessWidget {
                 '${direction.reservedSeats} $reservedLabel · ${direction.requestedSeats} $openLabel',
                 style: TextStyle(
                   fontSize: 12,
-                  fontWeight: FontWeight.w400,
+                  fontWeight: FontWeight.w500,
                   color: fg,
                 ),
               ),
@@ -1761,7 +1761,7 @@ class _DirectionTab extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 13,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w600,
             color: selected ? Colors.white : AppTheme.textSecondary,
           ),
         ),
@@ -1800,7 +1800,7 @@ class _CorridorChip extends StatelessWidget {
               label,
               style: TextStyle(
                 color: selected ? Colors.white : AppTheme.textPrimary,
-                fontWeight: FontWeight.w500,
+                fontWeight: FontWeight.w600,
                 fontSize: 13,
               ),
             ),

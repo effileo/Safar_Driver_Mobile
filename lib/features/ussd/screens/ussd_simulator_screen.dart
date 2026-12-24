@@ -168,7 +168,7 @@ class _UssdSimulatorScreenState extends State<UssdSimulatorScreen> {
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
                                   fontSize: 30,
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: FontWeight.w700,
                                   letterSpacing: 0.2,
                                   color: AppTheme.heroDarkTeal,
                                 ),
@@ -348,8 +348,8 @@ class _UssdSimulatorScreenState extends State<UssdSimulatorScreen> {
                       tr('ussd_subtitle'),
                       style: const TextStyle(
                         fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.sunText,
                       ),
                     ),
                   ],
@@ -404,7 +404,7 @@ class _UssdSimulatorScreenState extends State<UssdSimulatorScreen> {
                   digit,
                   style: const TextStyle(
                     fontSize: 20,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                     color: AppTheme.textPrimary,
                   ),
                 ),
@@ -516,7 +516,7 @@ class _UssdPromptDialogState extends State<_UssdPromptDialog> {
               widget.serviceCode,
               style: const TextStyle(
                 fontSize: 15,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
                 color: AppTheme.heroDarkTeal,
               ),
             ),
@@ -526,7 +526,7 @@ class _UssdPromptDialogState extends State<_UssdPromptDialog> {
             _current.lang,
             style: const TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
               color: AppTheme.brandTeal,
             ),
           ),

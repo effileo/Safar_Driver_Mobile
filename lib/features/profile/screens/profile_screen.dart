@@ -119,7 +119,7 @@ class ProfileScreen extends StatelessWidget {
                     driver.initials,
                     style: const TextStyle(
                       color: AppTheme.brandTeal,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w800,
                       fontSize: 26,
                     ),
                   ),
@@ -130,8 +130,8 @@ class ProfileScreen extends StatelessWidget {
                 driver.name,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w500,
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
                   color: AppTheme.textPrimary,
                 ),
               ),
@@ -141,8 +141,8 @@ class ProfileScreen extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 14,
-                  fontWeight: FontWeight.w400,
-                  color: AppTheme.textSecondary,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.brandTeal,
                 ),
               ),
               const SizedBox(height: 10),
@@ -266,8 +266,8 @@ class _InfoRow extends StatelessWidget {
             value,
             textAlign: TextAlign.end,
             style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
               color: AppTheme.textPrimary,
             ),
           ),

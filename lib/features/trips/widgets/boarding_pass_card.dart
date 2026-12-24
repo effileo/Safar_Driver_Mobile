@@ -155,7 +155,7 @@ class _BoardingPassCardState extends State<BoardingPassCard> {
                             tr('from_label'),
                             style: const TextStyle(
                               fontSize: 12,
-                              fontWeight: FontWeight.w400,
+                              fontWeight: FontWeight.w500,
                               color: AppTheme.textMuted,
                             ),
                           ),
@@ -164,7 +164,7 @@ class _BoardingPassCardState extends State<BoardingPassCard> {
                             originLabel,
                             style: const TextStyle(
                               fontSize: 22,
-                              fontWeight: FontWeight.w500,
+                              fontWeight: FontWeight.w700,
                               height: 1.15,
                               color: AppTheme.textPrimary,
                             ),
@@ -194,7 +194,7 @@ class _BoardingPassCardState extends State<BoardingPassCard> {
                               textAlign: TextAlign.end,
                               style: const TextStyle(
                                 fontSize: 12,
-                                fontWeight: FontWeight.w400,
+                                fontWeight: FontWeight.w500,
                                 color: AppTheme.textMuted,
                               ),
                             ),
@@ -204,9 +204,9 @@ class _BoardingPassCardState extends State<BoardingPassCard> {
                               textAlign: TextAlign.end,
                               style: const TextStyle(
                                 fontSize: 22,
-                                fontWeight: FontWeight.w500,
+                                fontWeight: FontWeight.w700,
                                 height: 1.15,
-                                color: AppTheme.textPrimary,
+                                color: AppTheme.brandTeal,
                               ),
                             ),
                             if (showDestStation) ...[
@@ -277,8 +277,8 @@ class _BoardingPassCardState extends State<BoardingPassCard> {
                                 Text(
                                   depClockTime,
                                   style: const TextStyle(
-                                    fontSize: 26,
-                                    fontWeight: FontWeight.w500,
+                                    fontSize: 30,
+                                    fontWeight: FontWeight.w800,
                                     height: 1.1,
                                     color: AppTheme.coral,
                                   ),
@@ -291,7 +291,7 @@ class _BoardingPassCardState extends State<BoardingPassCard> {
                                     originalDep,
                                     style: const TextStyle(
                                       fontSize: 22,
-                                      fontWeight: FontWeight.w500,
+                                      fontWeight: FontWeight.w800,
                                       height: 1.15,
                                       color: AppTheme.coral,
                                     ),
@@ -304,9 +304,9 @@ class _BoardingPassCardState extends State<BoardingPassCard> {
                               '${trip.officialFareEtb.toStringAsFixed(0)} ETB',
                               style: const TextStyle(
                                 fontSize: 20,
-                                fontWeight: FontWeight.w500,
+                                fontWeight: FontWeight.w800,
                                 height: 1.15,
-                                color: AppTheme.textPrimary,
+                                color: AppTheme.brandTeal,
                               ),
                             ),
                           Column(
@@ -317,7 +317,7 @@ class _BoardingPassCardState extends State<BoardingPassCard> {
                                 shortId,
                                 style: const TextStyle(
                                   fontSize: 14,
-                                  fontWeight: FontWeight.w500,
+                                  fontWeight: FontWeight.w600,
                                   color: AppTheme.textPrimary,
                                 ),
                               ),
@@ -424,7 +424,7 @@ class _BoardingPassCardState extends State<BoardingPassCard> {
                             seatsText,
                             style: const TextStyle(
                               fontSize: 13,
-                              fontWeight: FontWeight.w400,
+                              fontWeight: FontWeight.w500,
                               color: AppTheme.textMuted,
                             ),
                           ),
@@ -433,7 +433,7 @@ class _BoardingPassCardState extends State<BoardingPassCard> {
                               '${tr('open_manifest_btn')} →',
                               style: const TextStyle(
                                 fontSize: 13,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w700,
                                 color: AppTheme.brandTeal,
                               ),
                             ),

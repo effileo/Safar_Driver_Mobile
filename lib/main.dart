@@ -766,7 +766,7 @@ class _DriverShellState extends State<DriverShell> {
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 12,
-                  fontWeight: FontWeight.w500,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
@@ -1004,7 +1004,7 @@ class _NavAnnounceButton extends StatelessWidget {
                       maxLines: 1,
                       style: const TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w600,
                         color: AppTheme.pale,
                         height: 1.1,
                       ),
@@ -1083,7 +1083,7 @@ class _ShellNavItem extends StatelessWidget {
                       maxLines: 1,
                       style: TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w600,
                         color: fg,
                         height: 1.1,
                       ),

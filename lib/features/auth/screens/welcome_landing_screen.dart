@@ -40,7 +40,7 @@ class _WelcomeLandingScreenState extends State<WelcomeLandingScreen> {
     fontFamilyFallback: AppTheme.fontFamilyFallback,
     color: Colors.white,
     fontSize: 30,
-    fontWeight: FontWeight.w500,
+    fontWeight: FontWeight.w800,
     height: 1.12,
   );
 
@@ -164,17 +164,19 @@ class _WelcomeLandingScreenState extends State<WelcomeLandingScreen> {
   ) {
     final textScaler = MediaQuery.textScalerOf(context);
     final textDirection = Directionality.of(context);
+    // Measure with the fonts the page really uses, Amharic included.
+    final base = Theme.of(context).textTheme.bodyMedium!;
     var maxHeight = 0.0;
 
     for (final slide in _slides) {
       final titlePainter = TextPainter(
-        text: TextSpan(text: tr(slide.titleKey), style: _slideTitleStyle),
+        text: TextSpan(text: tr(slide.titleKey), style: base.merge(_slideTitleStyle)),
         textDirection: textDirection,
         textScaler: textScaler,
       )..layout(maxWidth: maxWidth);
 
       final bodyPainter = TextPainter(
-        text: TextSpan(text: tr(slide.bodyKey), style: _slideBodyStyle),
+        text: TextSpan(text: tr(slide.bodyKey), style: base.merge(_slideBodyStyle)),
         textDirection: textDirection,
         textScaler: textScaler,
       )..layout(maxWidth: maxWidth);
@@ -205,6 +207,7 @@ class _WelcomeLandingScreenState extends State<WelcomeLandingScreen> {
                   DawnDrive(
                     key: const Key('landing_hero_map'),
                     animate: widget.enableAutoPlay ?? true,
+                    loopSky: _shouldAutoPlay,
                     semanticLabel: tr('landing_map_label'),
                   ),
                   if (isWide)
@@ -243,17 +246,7 @@ class _WelcomeLandingScreenState extends State<WelcomeLandingScreen> {
                     constraints: const BoxConstraints(maxWidth: 640),
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Align(
-                            alignment: AlignmentDirectional.centerEnd,
-                            child: _buildLanguageSwitcher(),
-                          ),
-                          const SizedBox(height: 12),
-                          _buildWordmark(colWidth, tr),
-                        ],
-                      ),
+                      child: _buildHeader(40, tr),
                     ),
                   ),
                 ),
@@ -314,13 +307,9 @@ class _WelcomeLandingScreenState extends State<WelcomeLandingScreen> {
                       width: columnWidth,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                          Padding(
-                            padding: const EdgeInsets.only(top: 16),
-                            child: _buildWordmark(columnWidth, tr),
-                          ),
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 72),
                           _buildMessageBlock(tr, slidesHeight),
                         ],
                       ),
@@ -333,13 +322,13 @@ class _WelcomeLandingScreenState extends State<WelcomeLandingScreen> {
         ),
         Positioned(
           top: 0,
+          left: 0,
           right: 0,
           child: SafeArea(
             bottom: false,
-            left: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 18, 24, 0),
-              child: _buildLanguageSwitcher(),
+              padding: EdgeInsets.fromLTRB(leftInset, 18, leftInset, 0),
+              child: _buildHeader(48, tr),
             ),
           ),
         ),
@@ -347,12 +336,21 @@ class _WelcomeLandingScreenState extends State<WelcomeLandingScreen> {
     );
   }
 
-  Widget _buildWordmark(double columnWidth, String Function(String) tr) {
-    return SafarLogo(
-      lang: widget.languageController.lang,
-      semanticLabel: tr('app_title'),
-      height: columnWidth >= 440 ? 56 : 46,
-      color: Colors.white,
+  /// Logo and language choices on one line.
+  Widget _buildHeader(double logoHeight, String Function(String) tr) {
+    return Row(
+      children: [
+        Expanded(
+          child: SafarLogo(
+            lang: widget.languageController.lang,
+            semanticLabel: tr('app_title'),
+            height: logoHeight,
+            color: Colors.white,
+          ),
+        ),
+        const SizedBox(width: 12),
+        _buildLanguageSwitcher(),
+      ],
     );
   }
 
@@ -461,8 +459,8 @@ class _WelcomeLandingScreenState extends State<WelcomeLandingScreen> {
           textStyle: const TextStyle(
             fontFamily: AppTheme.fontFamily,
             fontFamilyFallback: AppTheme.fontFamilyFallback,
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
           ),
         ),
         child: Text(

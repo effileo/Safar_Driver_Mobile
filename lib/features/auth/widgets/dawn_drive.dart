@@ -1,13 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/highland.dart';
 
 /// Geometry of the full-page Highlands dawn drive scene for a given viewport.
 class DawnDriveLayout {
   final double horizon;
-  final Offset sunCenter;
   final double sunRadius;
   final double groundTop;
   final double roadTop;
@@ -22,7 +20,6 @@ class DawnDriveLayout {
 
   const DawnDriveLayout({
     required this.horizon,
-    required this.sunCenter,
     required this.sunRadius,
     required this.groundTop,
     required this.roadTop,
@@ -46,9 +43,6 @@ class DawnDriveLayout {
     final roadHeight = isWide ? 62.0 : (h * 0.072).clamp(44.0, 62.0);
     final roadTop = groundTop + (isWide ? 6.0 : 4.0);
 
-    final sunCenter = isWide
-        ? Offset(w * 0.70, horizon * 0.66)
-        : Offset(w * 0.69, horizon * 0.68);
     final sunRadius = isWide
         ? (h * 0.08).clamp(32.0, 72.0)
         : (h * 0.068).clamp(28.0, 56.0);
@@ -82,7 +76,6 @@ class DawnDriveLayout {
 
     return DawnDriveLayout(
       horizon: horizon,
-      sunCenter: sunCenter,
       sunRadius: sunRadius,
       groundTop: groundTop,
       roadTop: roadTop,
@@ -113,11 +106,15 @@ class DawnDriveLayout {
 /// Full-page Ethiopian highlands dawn drive with a minibus entering from the left.
 class DawnDrive extends StatefulWidget {
   final bool animate;
+
+  /// Keeps the sun, moon and sky moving for as long as the page is open.
+  final bool loopSky;
   final String semanticLabel;
 
   const DawnDrive({
     super.key,
     this.animate = true,
+    this.loopSky = false,
     required this.semanticLabel,
   });
 
@@ -126,13 +123,23 @@ class DawnDrive extends StatefulWidget {
 }
 
 class DawnDriveState extends State<DawnDrive>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
+  /// One full day of sun, dusk, moon and dawn.
+  static const Duration dayLength = Duration(seconds: 48);
+
+  /// Shortly after sunrise: the first picture, and the still one.
+  static const double startPhase = 0.06;
+
   late final AnimationController _controller;
+  late final AnimationController _sky;
   bool _started = false;
 
   /// Normalized eased progress of the minibus (`0.0` at left edge, `1.0` at rest).
   @visibleForTesting
   double get busProgress => Curves.easeOutCubic.transform(_controller.value);
+
+  @visibleForTesting
+  double get skyPhase => _sky.value;
 
   /// Bounding rectangle of the minibus (including roof luggage) for [size] at rest.
   @visibleForTesting
@@ -145,6 +152,11 @@ class DawnDriveState extends State<DawnDrive>
       vsync: this,
       duration: const Duration(milliseconds: 1600),
     );
+    _sky = AnimationController(
+      vsync: this,
+      duration: dayLength,
+      value: startPhase,
+    );
   }
 
   @override
@@ -156,13 +168,21 @@ class DawnDriveState extends State<DawnDrive>
   @override
   void didUpdateWidget(covariant DawnDrive oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.animate != widget.animate) {
+    if (oldWidget.animate != widget.animate ||
+        oldWidget.loopSky != widget.loopSky) {
       _syncAnimation();
     }
   }
 
   void _syncAnimation() {
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    if (widget.loopSky && widget.animate && !disableAnimations) {
+      if (!_sky.isAnimating) _sky.repeat();
+    } else {
+      _sky
+        ..stop()
+        ..value = startPhase;
+    }
     if (!widget.animate || disableAnimations) {
       _controller.value = 1.0;
       _started = true;
@@ -177,6 +197,7 @@ class DawnDriveState extends State<DawnDrive>
   @override
   void dispose() {
     _controller.dispose();
+    _sky.dispose();
     super.dispose();
   }
 
@@ -190,7 +211,7 @@ class DawnDriveState extends State<DawnDrive>
       child: RepaintBoundary(
         child: CustomPaint(
           size: Size.infinite,
-          painter: _DawnDrivePainter(_controller),
+          painter: _DawnDrivePainter(_controller, _sky),
         ),
       ),
     );
@@ -199,8 +220,10 @@ class DawnDriveState extends State<DawnDrive>
 
 class _DawnDrivePainter extends CustomPainter {
   final Animation<double> progress;
+  final Animation<double> sky;
 
-  _DawnDrivePainter(this.progress) : super(repaint: progress);
+  _DawnDrivePainter(this.progress, this.sky)
+      : super(repaint: Listenable.merge([progress, sky]));
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -211,30 +234,14 @@ class _DawnDrivePainter extends CustomPainter {
       ..save()
       ..clipRect(Offset.zero & size);
 
-    paintHighlands(
+    paintHighlandsDay(
       canvas,
       size,
-      time: DayTime.dawn,
+      phase: sky.value,
       horizon: layout.horizon,
-      sun: layout.sunCenter,
+      topShade: math.min(size.height * 0.30, layout.horizon * 0.7),
       sunRadius: layout.sunRadius,
       seed: 23,
-    );
-
-    // Dark teal top gradient behind the white wordmark and language switcher.
-    final topScrimH = math.min(size.height * 0.34, layout.horizon * 0.85);
-    final scrimRect = Rect.fromLTWH(0, 0, size.width, topScrimH);
-    canvas.drawRect(
-      scrimRect,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            AppTheme.heroDarkTeal.withValues(alpha: 0.45),
-            AppTheme.heroDarkTeal.withValues(alpha: 0.0),
-          ],
-        ).createShader(scrimRect),
     );
 
     paintAcacia(canvas, layout.acaciaLeftFoot, layout.acaciaLeftScale);
@@ -261,5 +268,5 @@ class _DawnDrivePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _DawnDrivePainter oldDelegate) =>
-      progress != oldDelegate.progress;
+      progress != oldDelegate.progress || sky != oldDelegate.sky;
 }

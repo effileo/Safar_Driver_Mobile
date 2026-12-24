@@ -773,6 +773,7 @@ void main() {
 
     testWidgets('expired token with manifest open pops back to login once with message',
         (WidgetTester tester) async {
+    useTallWindow(tester);
       final prefs = await SharedPreferences.getInstance();
       final cache = LocalCache(prefs);
       await cache.saveToken('tok-expired');

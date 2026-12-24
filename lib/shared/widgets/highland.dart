@@ -54,6 +54,16 @@ const Map<DayTime, _Sky> _skies = <DayTime, _Sky>{
   ),
 };
 
+/// In-between skies of the moving day, so that no blend turns grey or green.
+const _Sky _goldenSky = _Sky(
+  [Color(0xFF1F6A68), Color(0xFF7FB3A4), Color(0xFFF6CF8E), Color(0xFFFDE6BC)],
+  Color(0xFFDDB083), Color(0xFF8A9A78), Color(0xFF2F7567), Color(0xFF0F4A42), Color(0xFFFFE9B8),
+);
+const _Sky _twilightSky = _Sky(
+  [Color(0xFF0C2436), Color(0xFF443A5E), Color(0xFFA3566A), Color(0xFFE79A6B)],
+  Color(0xFF6B4660), Color(0xFF3C3A55), Color(0xFF173C48), Color(0xFF08302E), Color(0xFFFFD9A0),
+);
+
 /// Builds a [Path] from absolute SVG commands (M L H V Q C Z).
 Path _svg(String d) {
   final path = Path();
@@ -155,10 +165,36 @@ void paintHighlands(
   double? sunRadius,
   int seed = 11,
 }) {
+  final hz = horizon ?? size.height * 0.62;
+  final sky = _skies[time]!;
+  _paintLandscape(
+    canvas,
+    size,
+    sky: sky,
+    hz: hz,
+    stars: time == DayTime.night ? 1 : 0,
+    seed: seed,
+    lights: () {
+      final at = sun ?? Offset(size.width * 0.68, hz * 0.66);
+      final r = sunRadius ?? size.height * 0.075;
+      canvas
+        ..drawCircle(at, r * 1.6, _fill(sky.sun.withValues(alpha: 0.25)))
+        ..drawCircle(at, r, _fill(sky.sun));
+    },
+  );
+}
+
+void _paintLandscape(
+  Canvas canvas,
+  Size size, {
+  required _Sky sky,
+  required double hz,
+  required double stars,
+  required int seed,
+  required VoidCallback lights,
+}) {
   final w = size.width;
   final h = size.height;
-  final hz = horizon ?? h * 0.62;
-  final sky = _skies[time]!;
   final skyRect = Rect.fromLTWH(0, 0, w, hz + 20);
   canvas
     ..save()
@@ -172,20 +208,20 @@ void paintHighlands(
           colors: sky.sky,
         ).createShader(skyRect),
     );
-  if (time == DayTime.night) {
-    for (var i = 0; i < 26; i++) {
+  if (stars > 0) {
+    // Fixed random sky; more stars on wide windows.
+    var s = 4711;
+    double next() => (s = (s * 9301 + 49297) % 233280) / 233280;
+    final count = (w / 13).clamp(26, 90).toInt();
+    for (var i = 0; i < count; i++) {
       canvas.drawCircle(
-        Offset((i * 83.0) % w, (i * 47.0) % (hz * 0.6)),
-        i % 4 == 0 ? 1.5 : 0.8,
-        _fill(const Color(0xB3FFFFFF)),
+        Offset(next() * w, next() * hz * 0.7),
+        0.6 + next() * 0.9,
+        _fill(Colors.white.withValues(alpha: 0.7 * stars)),
       );
     }
   }
-  final sunAt = sun ?? Offset(w * 0.68, hz * 0.66);
-  final sunR = sunRadius ?? h * 0.075;
-  canvas
-    ..drawCircle(sunAt, sunR * 1.6, _fill(sky.sun.withValues(alpha: 0.25)))
-    ..drawCircle(sunAt, sunR, _fill(sky.sun));
+  lights();
   // Mountains keep their size on wide windows instead of stretching.
   _paintAmba(canvas, w, hz, h * 0.24, seed, sky.far, h);
   _paintAmba(canvas, w, hz + h * 0.07, h * 0.20, seed + 37, sky.mid, h);
@@ -193,6 +229,137 @@ void paintHighlands(
   canvas
     ..drawRect(Rect.fromLTRB(0, hz + h * 0.12, w, h), _fill(sky.ground))
     ..restore();
+}
+
+/// Share of the day cycle during which the sun is up; the moon has the rest.
+const double _dayShare = 0.72;
+
+/// Position of the sun (`moon: false`) or moon at [phase] (0..1) of one day,
+/// or null while it is below the horizon. It rises on the left, is highest
+/// in the middle of the sky and sets on the right.
+Offset? skyLightAt(Size size, double horizon, double phase,
+    {bool moon = false}) {
+  final u = moon
+      ? (phase - _dayShare - 0.02) / (1 - _dayShare - 0.04)
+      : phase / _dayShare;
+  if (u < 0 || u > 1) return null;
+  final low = horizon + size.height * 0.05;
+  final top = horizon * (moon ? 0.36 : 0.42);
+  return Offset(
+    size.width * (0.06 + 0.88 * u),
+    low - (low - top) * math.sin(math.pi * u),
+  );
+}
+
+_Sky _skyAt(double phase) {
+  final dawn = _skies[DayTime.dawn]!;
+  final noon = _skies[DayTime.noon]!;
+  final dusk = _skies[DayTime.dusk]!;
+  final night = _skies[DayTime.night]!;
+  final stops = <(double, _Sky)>[
+    (0.00, dawn), (0.14, dawn), (0.30, noon), (0.42, noon),
+    (0.52, _goldenSky), (0.61, dusk), (0.68, dusk), (0.74, _twilightSky),
+    (0.81, night), (0.91, night), (0.96, _twilightSky), (1.00, dawn),
+  ];
+  var i = 0;
+  while (i < stops.length - 2 && phase > stops[i + 1].$1) {
+    i++;
+  }
+  final a = stops[i].$2;
+  final b = stops[i + 1].$2;
+  final t = Curves.easeInOut.transform(
+    ((phase - stops[i].$1) / (stops[i + 1].$1 - stops[i].$1)).clamp(0.0, 1.0),
+  );
+  Color mix(Color x, Color y) => Color.lerp(x, y, t)!;
+  return _Sky(
+    [
+      for (var k = 0; k < 4; k++)
+        mix(a.sky[math.min(k, a.sky.length - 1)],
+            b.sky[math.min(k, b.sky.length - 1)]),
+    ],
+    mix(a.far, b.far), mix(a.mid, b.mid), mix(a.near, b.near),
+    mix(a.ground, b.ground), mix(a.sun, b.sun),
+  );
+}
+
+/// The Highlands at [phase] (0..1) of a full day: the sun and then the moon
+/// cross the sky while its colours change. Phases 0 and 1 look the same.
+void paintHighlandsDay(
+  Canvas canvas,
+  Size size, {
+  required double phase,
+  required double horizon,
+  required double sunRadius,
+  double topShade = 0,
+  int seed = 11,
+}) {
+  final night = phase < 0.85
+      ? ((phase - 0.70) / 0.08).clamp(0.0, 1.0)
+      : ((1.0 - phase) / 0.08).clamp(0.0, 1.0);
+  _paintLandscape(
+    canvas,
+    size,
+    sky: _skyAt(phase),
+    hz: horizon,
+    stars: night,
+    seed: seed,
+    lights: () {
+      if (topShade > 0) {
+        // Behind the sun, so white text stays readable and the sun bright.
+        final shade = Rect.fromLTWH(0, 0, size.width, topShade);
+        canvas.drawRect(
+          shade,
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                AppTheme.heroDarkTeal.withValues(alpha: 0.55),
+                AppTheme.heroDarkTeal.withValues(alpha: 0),
+              ],
+            ).createShader(shade),
+        );
+      }
+      final sun = skyLightAt(size, horizon, phase);
+      if (sun != null) {
+        // Low sun: larger, orange, wide glow. High sun: small and nearly white.
+        final high = math.sin(math.pi * phase / _dayShare);
+        final r = sunRadius * (1.12 - 0.32 * high);
+        final core = Color.lerp(
+            const Color(0xFFFFC06A), const Color(0xFFFFFBEA), high)!;
+        final glow = Color.lerp(
+            const Color(0xFFFF9D45), const Color(0xFFFFF3C4), high)!;
+        final halo = Rect.fromCircle(center: sun, radius: r * 3.6);
+        canvas
+          ..drawCircle(
+            sun,
+            r * 3.6,
+            Paint()
+              ..shader = RadialGradient(
+                colors: [
+                  glow.withValues(alpha: 0.75),
+                  glow.withValues(alpha: 0.28),
+                  glow.withValues(alpha: 0),
+                ],
+                stops: const [0.24, 0.5, 1],
+              ).createShader(halo),
+          )
+          ..drawCircle(sun, r, _fill(core));
+      }
+      final moon = skyLightAt(size, horizon, phase, moon: true);
+      if (moon != null) {
+        final r = sunRadius * 0.5;
+        const c = Color(0xFFF3EAD0);
+        canvas
+          ..drawCircle(moon, r * 1.7, _fill(c.withValues(alpha: 0.16)))
+          ..drawCircle(moon, r, _fill(c))
+          ..drawCircle(moon + Offset(-r * 0.3, -r * 0.2), r * 0.2,
+              _fill(const Color(0x33786F55)))
+          ..drawCircle(moon + Offset(r * 0.28, r * 0.3), r * 0.26,
+              _fill(const Color(0x33786F55)));
+      }
+    },
+  );
 }
 
 /// Paints a gently curved road across [width], its top edge near [top].
@@ -537,7 +704,7 @@ class HighlandAppBar extends StatelessWidget implements PreferredSizeWidget {
           fontFamilyFallback: AppTheme.fontFamilyFallback,
           color: Colors.white,
           fontSize: 18,
-          fontWeight: FontWeight.w500,
+          fontWeight: FontWeight.w700,
         ),
         elevation: 0,
         scrolledUnderElevation: 0,

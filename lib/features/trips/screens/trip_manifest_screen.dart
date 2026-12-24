@@ -232,8 +232,8 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
                             child: Text(
                               trip.route,
                               style: const TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w500,
+                                fontSize: 24,
+                                fontWeight: FontWeight.w800,
                                 color: Colors.white,
                               ),
                             ),
@@ -249,8 +249,8 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
                               ),
                               style: const TextStyle(
                                 fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.sunText,
                               ),
                             ),
                           ),
@@ -337,10 +337,10 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
                       child: Text(
                         '${tr('passenger_manifest')} (${data!.manifest.length})',
                         style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
                           letterSpacing: 0.2,
-                          color: AppTheme.textMuted,
+                          color: AppTheme.textPrimary,
                         ),
                       ),
                     ),
@@ -348,9 +348,9 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
                     Text(
                       '${trip.bookedSeats} ${tr('confirmed_word')}',
                       style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.primaryTeal,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.successFg,
                       ),
                     ),
                   ],
@@ -459,9 +459,8 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
                           Text(
                             originalDep,
                             style: const TextStyle(
-                              fontSize: 19,
-                              fontWeight: FontWeight.w600,
-                            ),
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800, color: AppTheme.coral),
                           ),
                           Text(
                             trip.origin.isNotEmpty ? trip.origin : trip.route,
@@ -501,8 +500,8 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
                           Text(
                             '${trip.officialFareEtb.toStringAsFixed(0)} ETB',
                             style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w600,
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
                               color: AppTheme.primaryTeal,
                             ),
                           ),
@@ -698,8 +697,8 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
                 Text(
                   item.displayPassengerName(tr),
                   style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -729,7 +728,7 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
                   'S${item.seatNo}',
                   style: const TextStyle(
                     color: AppTheme.brandTeal,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w800,
                     fontSize: 12,
                   ),
                 ),
@@ -946,9 +945,8 @@ class _DelayCancelSheetState extends State<_DelayCancelSheet> {
                       child: Text(
                         _tr('delay_cancel_title'),
                         style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                        ),
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700, color: AppTheme.brandTeal),
                       ),
                     ),
                     IconButton(
@@ -971,8 +969,8 @@ class _DelayCancelSheetState extends State<_DelayCancelSheet> {
                         Text(
                           trip.route,
                           style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 16,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -1003,9 +1001,9 @@ class _DelayCancelSheetState extends State<_DelayCancelSheet> {
                   Text(
                     _tr('delay_reason_label'),
                     style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.textMuted,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -1038,9 +1036,9 @@ class _DelayCancelSheetState extends State<_DelayCancelSheet> {
                   Text(
                     _tr('estimated_delay_label'),
                     style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.textMuted,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -1121,9 +1119,9 @@ class _DelayCancelSheetState extends State<_DelayCancelSheet> {
                       Text(
                         _tr('need_cancel_trip'),
                         style: const TextStyle(
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                           color: AppTheme.dangerFg,
-                          fontSize: 13,
+                          fontSize: 14,
                         ),
                       ),
                       const SizedBox(height: 4),

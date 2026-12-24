@@ -252,7 +252,7 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
                   tr('vehicle_apr_status'),
                   style: const TextStyle(
                     fontSize: 26,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w800,
                     color: Colors.white,
                   ),
                 ),
@@ -447,7 +447,7 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
                   style: const TextStyle(
                     color: AppTheme.textPrimary,
                     fontSize: 13,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w600,
                     height: 1.4,
                   ),
                 ),
@@ -514,7 +514,7 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
                     tr('apr_check_failed'),
                     style: const TextStyle(
                       color: AppTheme.dangerFg,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                       fontSize: 16,
                     ),
                   ),
@@ -578,9 +578,9 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
                   Text(
                     tr('blocked_rules_title'),
                     style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: AppTheme.textMuted,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.textPrimary,
                     ),
                   ),
                   StatusBadge(
@@ -648,7 +648,7 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 26,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w800,
               color: AppTheme.heroDarkTeal,
             ),
           ),
@@ -694,7 +694,7 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
                   '$capacity ${tr('seats_word')}',
                   style: const TextStyle(
                     fontSize: 20,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w700,
                     color: AppTheme.textPrimary,
                   ),
                 ),
@@ -718,8 +718,8 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
           Text(
             '${profile.driver.name} • ${profile.displayOperatorName(tr)}',
             style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
               color: AppTheme.textPrimary,
             ),
           ),
@@ -792,9 +792,9 @@ class _AprChecklistCard extends StatelessWidget {
                 child: Text(
                   tr('apr_capability_slip'),
                   style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: AppTheme.textMuted,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.brandTeal,
                   ),
                 ),
               ),
@@ -804,7 +804,7 @@ class _AprChecklistCard extends StatelessWidget {
                   trailingText,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                     color: trailingColor,
                     fontSize: 13,
                   ),
@@ -883,7 +883,7 @@ class _StampChecklistItem extends StatelessWidget {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 16,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w800,
               color: color,
             ),
           ),
@@ -893,7 +893,7 @@ class _StampChecklistItem extends StatelessWidget {
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 13,
-              fontWeight: FontWeight.w400,
+              fontWeight: FontWeight.w500,
               color: AppTheme.textMuted,
             ),
           ),
@@ -932,7 +932,7 @@ class _NarrowChecklistItem extends StatelessWidget {
                 item.statusText,
                 style: TextStyle(
                   fontSize: 16,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w800,
                   color: color,
                 ),
               ),
@@ -941,7 +941,7 @@ class _NarrowChecklistItem extends StatelessWidget {
                 item.label,
                 style: const TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w400,
+                  fontWeight: FontWeight.w500,
                   color: AppTheme.textMuted,
                 ),
               ),
@@ -986,7 +986,7 @@ class _RuleRow extends StatelessWidget {
             textAlign: TextAlign.end,
             style: TextStyle(
               fontSize: 13,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
               color: isDanger ? AppTheme.dangerFg : AppTheme.textPrimary,
             ),
           ),

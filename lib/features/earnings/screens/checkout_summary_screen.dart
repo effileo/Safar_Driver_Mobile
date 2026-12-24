@@ -328,9 +328,9 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
             Text(
               _tr('cash_settlement'),
               style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w500,
-                color: Colors.white,
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.sunText,
               ),
             ),
             if (selected != null) ...[
@@ -342,7 +342,7 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
                   '${_etbFormat.format(selected.netDriverPayoutEtb)} ETB',
                   style: const TextStyle(
                     fontSize: 42,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w800,
                     height: 1.05,
                     color: Colors.white,
                   ),
@@ -531,9 +531,9 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
                 Text(
                   '${_etbFormat.format(_data.totalNetPayoutEtb)} ETB',
                   style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w500,
-                    color: AppTheme.brandTeal,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.successFg,
                   ),
                 ),
               ],
@@ -555,9 +555,9 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
                   Text(
                     '${_etbFormat.format(_data.totalOutstandingEtb)} ETB',
                     style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w500,
-                      color: AppTheme.warningFg,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.coralText,
                     ),
                   ),
                 ],
@@ -632,9 +632,9 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
                       child: Text(
                         _tr('net_driver_payout'),
                         style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: AppTheme.textMuted,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.textPrimary,
                         ),
                       ),
                     ),
@@ -655,8 +655,8 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
             child: Text(
               '${_etbFormat.format(item.netDriverPayoutEtb)} ETB',
               style: const TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w500,
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
                 height: 1.1,
                 color: AppTheme.primaryTeal,
               ),
@@ -771,9 +771,9 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
                   Text(
                     _tr('settlement_ledger'),
                     style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: AppTheme.textMuted,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.brandTeal,
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -864,7 +864,7 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
           Text(
             title,
             style: TextStyle(
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
               fontSize: 13,
               color: isSettled ? AppTheme.primaryTeal : AppTheme.warningFg,
             ),
@@ -911,7 +911,7 @@ class _PartialAmountTile extends StatelessWidget {
             label,
             style: TextStyle(
               fontSize: 13,
-              fontWeight: FontWeight.w400,
+              fontWeight: FontWeight.w500,
               color: labelColor,
             ),
           ),
@@ -923,7 +923,7 @@ class _PartialAmountTile extends StatelessWidget {
               amount,
               style: TextStyle(
                 fontSize: 22,
-                fontWeight: FontWeight.w500,
+                fontWeight: FontWeight.w800,
                 color: amountColor,
               ),
             ),
@@ -1073,8 +1073,8 @@ class _LedgerRow extends StatelessWidget {
             value,
             textAlign: TextAlign.end,
             style: TextStyle(
-              fontSize: isBold ? 15 : 13,
-              fontWeight: isBold ? FontWeight.w600 : FontWeight.w500,
+              fontSize: isBold ? 17 : 14,
+              fontWeight: isBold ? FontWeight.w800 : FontWeight.w600,
               color: valueColor ?? AppTheme.textPrimary,
             ),
           ),

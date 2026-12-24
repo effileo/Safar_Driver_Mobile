@@ -267,7 +267,7 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
               _tr('my_trips_manifest'),
               style: const TextStyle(
                 fontSize: 28,
-                fontWeight: FontWeight.w500,
+                fontWeight: FontWeight.w800,
                 color: Colors.white,
               ),
             ),
@@ -364,9 +364,9 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
           Text(
             _tr('next_trip_label'),
             style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              color: AppTheme.textMuted,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.textPrimary,
             ),
           ),
           const SizedBox(height: 8),
@@ -385,9 +385,9 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
             Text(
               _tr('other_trips_label'),
               style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: AppTheme.textMuted,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.textPrimary,
               ),
             ),
             const SizedBox(height: 10),
@@ -440,8 +440,8 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
                 '${_tr('dep_short')}: $originalDep',
                 style: const TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w400,
-                  color: AppTheme.textMuted,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.coralText,
                 ),
               ),
               Wrap(
@@ -480,7 +480,7 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
               child: Text(
                 t.route,
                 style: const TextStyle(
-                  fontWeight: FontWeight.w500,
+                  fontWeight: FontWeight.w700,
                   fontSize: 17,
                   color: AppTheme.textPrimary,
                 ),
@@ -500,9 +500,9 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
                 child: Text(
                   '${t.officialFareEtb.toStringAsFixed(0)} ETB',
                   style: const TextStyle(
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w700,
                     color: AppTheme.brandTeal,
-                    fontSize: 13,
+                    fontSize: 14,
                   ),
                 ),
               ),
@@ -617,7 +617,7 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
                   '${_tr('open_manifest_btn')} →',
                   style: const TextStyle(
                     fontSize: 13,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w700,
                     color: AppTheme.brandTeal,
                   ),
                 ),

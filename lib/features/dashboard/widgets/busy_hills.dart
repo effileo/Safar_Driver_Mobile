@@ -52,9 +52,9 @@ class BusyHills extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight:
-                            i == peakIndex ? FontWeight.w500 : FontWeight.w400,
+                            i == peakIndex ? FontWeight.w700 : FontWeight.w400,
                         color: i == peakIndex
-                            ? AppTheme.textPrimary
+                            ? AppTheme.coralText
                             : AppTheme.textMuted,
                       ),
                     ),

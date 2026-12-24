@@ -9,6 +9,7 @@ import 'package:safar_driver_mobile/core/theme/app_theme.dart';
 import 'package:safar_driver_mobile/features/auth/screens/welcome_landing_screen.dart';
 import 'package:safar_driver_mobile/features/auth/widgets/dawn_drive.dart';
 import 'package:safar_driver_mobile/shared/widgets/language_switcher.dart';
+import 'package:safar_driver_mobile/shared/widgets/safar_brand.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> _loadBrandFonts() async {
@@ -144,6 +145,66 @@ void main() {
       expect(staticDrive.busProgress, closeTo(1.0, 0.0001));
     },
   );
+
+  testWidgets('sun keeps moving while the page is open and stands still without animations',
+      (tester) async {
+    Widget page({required bool still}) => MaterialApp(
+          theme: AppTheme.light,
+          home: MediaQuery(
+            data: MediaQueryData(disableAnimations: still),
+            child: WelcomeLandingScreen(
+              languageController: LanguageController('EN'),
+              onGetStarted: () {},
+              enableAutoPlay: true,
+            ),
+          ),
+        );
+    double phase() => tester
+        .state<DawnDriveState>(find.byKey(const Key('landing_hero_map')))
+        .skyPhase;
+
+    await tester.pumpWidget(page(still: false));
+    await tester.pump();
+    final first = phase();
+    await tester.pump(const Duration(seconds: 5));
+    expect(phase(), greaterThan(first + 0.08));
+    // More than a whole day later it is still going.
+    await tester.pump(const Duration(seconds: 48));
+    final later = phase();
+    await tester.pump(const Duration(seconds: 2));
+    expect(phase(), isNot(closeTo(later, 0.01)));
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(page(still: true));
+    final fixed = phase();
+    await tester.pump(const Duration(seconds: 5));
+    expect(phase(), fixed);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('logo is level with the language choices', (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1.0;
+    for (final size in const [Size(320, 568), Size(420, 900), Size(1280, 800)]) {
+      tester.view.physicalSize = size;
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: WelcomeLandingScreen(
+            languageController: LanguageController('EN'),
+            onGetStarted: () {},
+            enableAutoPlay: false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getCenter(find.byType(SafarLogo)).dy,
+        closeTo(tester.getCenter(find.byType(LanguageSwitcher)).dy, 1),
+      );
+    }
+  });
 
   testWidgets('SafarLogo and map provide localized semantics in EN, AM, AO',
       (tester) async {

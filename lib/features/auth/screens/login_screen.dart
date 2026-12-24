@@ -360,7 +360,7 @@ class _LoginScreenState extends State<LoginScreen> {
       style: const TextStyle(
         color: AppTheme.textPrimary,
         fontSize: 28,
-        fontWeight: FontWeight.w500,
+        fontWeight: FontWeight.w800,
         height: 1.12,
       ),
     );
@@ -390,9 +390,9 @@ class _LoginScreenState extends State<LoginScreen> {
         Text(
           _isLocked ? tr('temp_lock_title') : tr('mol_subtitle'),
           style: const TextStyle(
-            color: AppTheme.textMuted,
+            color: AppTheme.coralText,
             fontSize: 15,
-            fontWeight: FontWeight.w400,
+            fontWeight: FontWeight.w500,
             height: 1.35,
           ),
         ),
@@ -460,8 +460,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         tr('phone_label'),
                         style: const TextStyle(
                           fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: AppTheme.textMuted,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.textSecondary,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -473,7 +473,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         textInputAction: TextInputAction.next,
                         style: const TextStyle(
                           fontSize: 18,
-                          fontWeight: FontWeight.w400,
+                          fontWeight: FontWeight.w600,
                           color: AppTheme.textPrimary,
                         ),
                         decoration: underlineInputDecoration(
@@ -501,8 +501,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         tr('pin_label'),
                         style: const TextStyle(
                           fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: AppTheme.textMuted,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.textSecondary,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -515,7 +515,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         onSubmitted: (_) => _submitLogin(),
                         style: const TextStyle(
                           fontSize: 18,
-                          fontWeight: FontWeight.w400,
+                          fontWeight: FontWeight.w600,
                           letterSpacing: 0.2,
                           color: AppTheme.textPrimary,
                         ),
@@ -614,7 +614,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         tr('reset_operator'),
                         style: const TextStyle(
                           fontSize: 13.5,
-                          fontWeight: FontWeight.w500,
+                          fontWeight: FontWeight.w700,
                           color: AppTheme.brandTeal,
                         ),
                       ),
@@ -760,8 +760,8 @@ class _LoginScreenState extends State<LoginScreen> {
                 Text(
                   tr('nid_notice_title'),
                   style: const TextStyle(
-                    color: AppTheme.textPrimary,
-                    fontWeight: FontWeight.w600,
+                    color: AppTheme.brandTeal,
+                    fontWeight: FontWeight.w700,
                     fontSize: 14,
                   ),
                 ),

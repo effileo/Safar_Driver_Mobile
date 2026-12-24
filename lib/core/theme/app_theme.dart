@@ -19,6 +19,8 @@ class AppTheme {
   static const Color coralText = Color(0xFFAF3E24);
   /// Small text on amber.
   static const Color onAmber = Color(0xFF4F3104);
+  /// Warm highlight for text over a dark sky.
+  static const Color sunText = Color(0xFFFFDFA3);
   static const Color surfaceWhite = Colors.white;
   static const Color elevatedSurface = Color(0xFFEAF4F1);
   static const Color mintSurface = Color(0xFFE6F3EF);
@@ -194,7 +196,7 @@ class AppTheme {
             backgroundColor: brandTeal,
             foregroundColor: onAccent,
             elevation: 0,
-            textStyle: const TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFamilyFallback, fontSize: 15, fontWeight: FontWeight.w600),
+            textStyle: const TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFamilyFallback, fontSize: 16, fontWeight: FontWeight.w700),
             shape: const StadiumBorder(),
           ),
         ),
@@ -204,14 +206,14 @@ class AppTheme {
             foregroundColor: textPrimary,
             backgroundColor: surfaceWhite,
             side: const BorderSide(color: borderSlate),
-            textStyle: const TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFamilyFallback, fontSize: 14, fontWeight: FontWeight.w500),
+            textStyle: const TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFamilyFallback, fontSize: 14, fontWeight: FontWeight.w600),
             shape: const StadiumBorder(),
           ),
         ),
         textButtonTheme: TextButtonThemeData(
           style: TextButton.styleFrom(
             foregroundColor: brandTeal,
-            textStyle: const TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFamilyFallback, fontWeight: FontWeight.w500),
+            textStyle: const TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFamilyFallback, fontWeight: FontWeight.w600),
           ),
         ),
         progressIndicatorTheme: const ProgressIndicatorThemeData(
