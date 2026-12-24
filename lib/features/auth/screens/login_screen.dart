@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import '../../../core/l10n/app_localizations.dart';
@@ -10,6 +9,7 @@ import '../../../shared/widgets/language_switcher.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/safar_brand.dart';
 import '../services/auth_service.dart';
+import '../widgets/dawn_drive.dart';
 
 /// Driver Sign-In & 15-Minute Security Lockout screen.
 class LoginScreen extends StatefulWidget {
@@ -19,6 +19,9 @@ class LoginScreen extends StatefulWidget {
   final VoidCallback? onBackToLanding;
   final String? noticeMessage;
 
+  /// Moving sun and road; by default on in the app and off in tests.
+  final bool? animateScene;
+
   const LoginScreen({
     super.key,
     required this.authService,
@@ -26,6 +29,7 @@ class LoginScreen extends StatefulWidget {
     required this.onAuthenticated,
     this.onBackToLanding,
     this.noticeMessage,
+    this.animateScene,
   });
 
   @override
@@ -36,13 +40,19 @@ class _LoginScreenState extends State<LoginScreen> {
   static const double _maxColumnWidth = 460.0;
   static const double _sceneHeight = 250.0;
 
+  static DawnDriveLayout _sceneLayout(Size size) =>
+      DawnDriveLayout.header(size, _maxColumnWidth);
+
   final _phoneController = TextEditingController();
   final _pinController = TextEditingController();
 
   bool _keepShiftActive = true;
   bool _obscurePin = true;
   bool _isSubmitting = false;
-  String? _errorMessage;
+  /// Builds the message in the language shown now, so it follows a change.
+  String Function(String Function(String) tr)? _errorMessage;
+  bool _phoneHasError = false;
+  bool _pinHasError = false;
 
   Timer? _lockTimer;
   int _lockRemainingSeconds = 0;
@@ -94,7 +104,9 @@ class _LoginScreenState extends State<LoginScreen> {
     final pin = _pinController.text;
     if (phone.isEmpty || pin.isEmpty) {
       setState(() {
-        _errorMessage = widget.languageController.tr('login_empty_fields');
+        _errorMessage = (tr) => tr('login_empty_fields');
+        _phoneHasError = phone.isEmpty;
+        _pinHasError = pin.isEmpty;
       });
       return;
     }
@@ -102,6 +114,8 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() {
       _isSubmitting = true;
       _errorMessage = null;
+      _phoneHasError = false;
+      _pinHasError = false;
     });
 
     final chosenLang = widget.languageController.lang;
@@ -140,10 +154,8 @@ class _LoginScreenState extends State<LoginScreen> {
         _startLockCountdown(seconds);
       } else {
         setState(() {
-          _errorMessage = AppLocalizations.formatApiError(
-            e,
-            widget.languageController.tr,
-          );
+          _errorMessage = (tr) => AppLocalizations.formatApiError(e, tr);
+          _phoneHasError = _pinHasError = e.statusCode == 401;
         });
       }
     } finally {
@@ -153,6 +165,12 @@ class _LoginScreenState extends State<LoginScreen> {
         });
       }
     }
+  }
+
+  /// Typing again takes the red marks away.
+  void _clearFieldErrors(String _) {
+    if (!_phoneHasError && !_pinHasError) return;
+    setState(() => _phoneHasError = _pinHasError = false);
   }
 
   void _showOperatorHelpDialog() {
@@ -184,13 +202,11 @@ class _LoginScreenState extends State<LoginScreen> {
           body: HighlandPage(
             maxContentWidth: _maxColumnWidth,
             sceneHeight: _sceneHeight,
-            scene: HighlandScene(
-              time: DayTime.dawn,
-              horizon: 132,
-              sun: (size) => Offset(size.width * 0.72, 82),
-              sunRadius: 28,
-              seed: 23,
-              foreground: _paintDawnSceneForeground,
+            scene: DawnDrive(
+              key: const Key('login_drive_scene'),
+              loopSky: widget.animateScene ??
+                  WidgetsBinding.instance is WidgetsFlutterBinding,
+              layout: _sceneLayout,
             ),
             overlay: SafeArea(
               bottom: false,
@@ -207,7 +223,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 _buildLockoutCard(tr),
                 const SizedBox(height: 14),
               ] else if (_errorMessage != null) ...[
-                _buildErrorBanner(_errorMessage!),
+                _buildErrorBanner(_errorMessage!(tr)),
                 const SizedBox(height: 14),
               ] else if (widget.noticeMessage != null) ...[
                 _buildErrorBanner(
@@ -246,42 +262,6 @@ class _LoginScreenState extends State<LoginScreen> {
         );
       },
     );
-  }
-
-  void _paintDawnSceneForeground(Canvas canvas, Size size) {
-    final scrimRect = Rect.fromLTWH(0, 0, size.width, 118);
-    canvas.drawRect(
-      scrimRect,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            AppTheme.heroDarkTeal.withValues(alpha: 0.45),
-            AppTheme.heroDarkTeal.withValues(alpha: 0.0),
-          ],
-        ).createShader(scrimRect),
-    );
-
-    const roadTop = 184.0;
-    const roadHeight = 34.0;
-    paintHighlandRoad(canvas, size.width, roadTop, height: roadHeight);
-
-    final colWidth = math.min(size.width, _maxColumnWidth);
-    final colLeft = (size.width - colWidth) / 2.0;
-
-    paintAcacia(canvas, Offset(colLeft + 34.0, roadTop), 0.62);
-
-    const busScale = 0.68;
-    final busX = colLeft + colWidth - 20.0 - 200.0 * busScale;
-    const wheelsY = roadTop + roadHeight * 0.48;
-    const busY = wheelsY - 98.0 * busScale;
-
-    canvas
-      ..save()
-      ..translate(busX, busY);
-    paintMinibusSide(canvas, busScale, luggage: true);
-    canvas.restore();
   }
 
   Widget _buildSceneTopBar(String Function(String) tr) {
@@ -401,42 +381,8 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _buildAuthCard(String Function(String) tr) {
-    InputDecoration underlineInputDecoration({
-      required String hintText,
-      Widget? suffixIcon,
-    }) {
-      return InputDecoration(
-        filled: false,
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(vertical: 10),
-        hintText: hintText,
-        hintStyle: const TextStyle(
-          color: AppTheme.textMuted,
-          fontSize: 15,
-          fontWeight: FontWeight.w400,
-        ),
-        suffixIcon: suffixIcon,
-        suffixIconConstraints: const BoxConstraints(
-          minWidth: 40,
-          minHeight: 40,
-        ),
-        border: const UnderlineInputBorder(
-          borderSide: BorderSide(color: AppTheme.borderSlate),
-        ),
-        enabledBorder: const UnderlineInputBorder(
-          borderSide: BorderSide(color: AppTheme.borderSlate),
-        ),
-        disabledBorder: const UnderlineInputBorder(
-          borderSide: BorderSide(color: AppTheme.borderSlate),
-        ),
-        focusedBorder: const UnderlineInputBorder(
-          borderSide: BorderSide(color: AppTheme.brandTeal, width: 2),
-        ),
-      );
-    }
-
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 22, 20, 22),
+      padding: const EdgeInsets.fromLTRB(12, 22, 16, 22),
       decoration: BoxDecoration(
         color: AppTheme.surfaceWhite,
         borderRadius: BorderRadius.circular(22),
@@ -448,7 +394,7 @@ class _LoginScreenState extends State<LoginScreen> {
             valueListenable: _phoneController,
             builder: (context, value, _) {
               return _RoadStop(
-                nodeTop: 44,
+                nodeTop: 54,
                 first: true,
                 filled: value.text.trim().isNotEmpty,
                 child: Padding(
@@ -464,21 +410,30 @@ class _LoginScreenState extends State<LoginScreen> {
                           color: AppTheme.textSecondary,
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      TextField(
-                        key: const Key('login_phone_field'),
+                      const SizedBox(height: 8),
+                      _LoginField(
+                        fieldKey: const Key('login_phone_field'),
                         controller: _phoneController,
                         enabled: !_isLocked && !_isSubmitting,
                         keyboardType: TextInputType.phone,
                         textInputAction: TextInputAction.next,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.textPrimary,
-                        ),
-                        decoration: underlineInputDecoration(
-                          hintText: '+251 9XX XXX XXX',
-                        ),
+                        icon: Icons.phone_outlined,
+                        hintText: '+251 9XX XXX XXX',
+                        hasError: _phoneHasError,
+                        onChanged: _clearFieldErrors,
+                        autofillHints: const [AutofillHints.telephoneNumber],
+                        trailing: value.text.isEmpty || _isLocked || _phoneHasError
+                            ? null
+                            : Icon(
+                                _looksLikePhone(value.text)
+                                    ? Icons.check_circle
+                                    : Icons.more_horiz,
+                                key: const Key('login_phone_state_icon'),
+                                size: 22,
+                                color: _looksLikePhone(value.text)
+                                    ? AppTheme.successFg
+                                    : AppTheme.textSubtle,
+                              ),
                       ),
                     ],
                   ),
@@ -490,7 +445,7 @@ class _LoginScreenState extends State<LoginScreen> {
             valueListenable: _pinController,
             builder: (context, value, _) {
               return _RoadStop(
-                nodeTop: 44,
+                nodeTop: 54,
                 filled: value.text.isNotEmpty,
                 child: Padding(
                   padding: EdgeInsets.only(bottom: _isLocked ? 24 : 12),
@@ -505,38 +460,35 @@ class _LoginScreenState extends State<LoginScreen> {
                           color: AppTheme.textSecondary,
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      TextField(
-                        key: const Key('login_pin_field'),
+                      const SizedBox(height: 8),
+                      _LoginField(
+                        fieldKey: const Key('login_pin_field'),
                         controller: _pinController,
                         enabled: !_isLocked && !_isSubmitting,
                         obscureText: _obscurePin,
                         textInputAction: TextInputAction.done,
                         onSubmitted: (_) => _submitLogin(),
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.2,
-                          color: AppTheme.textPrimary,
-                        ),
-                        decoration: underlineInputDecoration(
-                          hintText: _isLocked
-                              ? tr('disabled_cooldown')
-                              : tr('pin_hint'),
-                          suffixIcon: _isLocked
-                              ? null
-                              : IconButton(
-                                  onPressed: () =>
-                                      setState(() => _obscurePin = !_obscurePin),
-                                  icon: Icon(
-                                    _obscurePin
-                                        ? Icons.visibility_outlined
-                                        : Icons.visibility_off_outlined,
-                                    size: 20,
-                                    color: AppTheme.textMuted,
-                                  ),
+                        icon: Icons.lock_outline,
+                        hintText: _isLocked
+                            ? tr('disabled_cooldown')
+                            : tr('pin_hint'),
+                        hasError: _pinHasError,
+                        onChanged: _clearFieldErrors,
+                        letterSpacing: _obscurePin ? 3 : 1,
+                        autofillHints: const [AutofillHints.password],
+                        trailing: _isLocked
+                            ? null
+                            : IconButton(
+                                onPressed: () =>
+                                    setState(() => _obscurePin = !_obscurePin),
+                                icon: Icon(
+                                  _obscurePin
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                  size: 22,
+                                  color: AppTheme.brandTeal,
                                 ),
-                        ),
+                              ),
                       ),
                     ],
                   ),
@@ -784,6 +736,151 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
+/// Ethiopian mobile number: 9 or 7 and eight digits, with 0, 251 or +251.
+bool _looksLikePhone(String text) => RegExp(r'^(\+?251|0)?[79]\d{8}$')
+    .hasMatch(text.replaceAll(RegExp(r'[\s-]'), ''));
+
+/// Boxed sign-in input: icon tile, clear border, and a lit-up focused state.
+class _LoginField extends StatefulWidget {
+  final Key fieldKey;
+  final TextEditingController controller;
+  final bool enabled;
+  final TextInputType? keyboardType;
+  final TextInputAction textInputAction;
+  final ValueChanged<String>? onSubmitted;
+  final ValueChanged<String> onChanged;
+  final bool obscureText;
+  final double letterSpacing;
+  final IconData icon;
+  final String hintText;
+  final bool hasError;
+  final Iterable<String> autofillHints;
+  final Widget? trailing;
+
+  const _LoginField({
+    required this.fieldKey,
+    required this.controller,
+    required this.enabled,
+    this.keyboardType,
+    required this.textInputAction,
+    this.onSubmitted,
+    required this.onChanged,
+    this.obscureText = false,
+    this.letterSpacing = 0.2,
+    required this.icon,
+    required this.hintText,
+    required this.hasError,
+    required this.autofillHints,
+    this.trailing,
+  });
+
+  @override
+  State<_LoginField> createState() => _LoginFieldState();
+}
+
+class _LoginFieldState extends State<_LoginField> {
+  static const Color _idleBorder = Color(0xFF7D9790);
+  final FocusNode _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_onFocusChange);
+  }
+
+  void _onFocusChange() => setState(() {});
+
+  @override
+  void dispose() {
+    _focus
+      ..removeListener(_onFocusChange)
+      ..dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final focused = _focus.hasFocus && widget.enabled;
+    final accent = widget.hasError
+        ? AppTheme.dangerFg
+        : focused
+            ? AppTheme.brandTeal
+            : _idleBorder;
+    OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: color, width: width),
+        );
+    final shown = border(accent, focused || widget.hasError ? 2 : 1.4);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          if (focused)
+            BoxShadow(
+              color: accent.withValues(alpha: 0.18),
+              spreadRadius: 4,
+            ),
+        ],
+      ),
+      child: TextField(
+        key: widget.fieldKey,
+        controller: widget.controller,
+        focusNode: _focus,
+        enabled: widget.enabled,
+        keyboardType: widget.keyboardType,
+        textInputAction: widget.textInputAction,
+        onSubmitted: widget.onSubmitted,
+        onChanged: widget.onChanged,
+        obscureText: widget.obscureText,
+        autofillHints: widget.autofillHints,
+        cursorColor: AppTheme.brandTeal,
+        cursorWidth: 2.5,
+        style: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+          letterSpacing: widget.letterSpacing,
+          color: AppTheme.textPrimary,
+        ),
+        decoration: InputDecoration(
+          filled: true,
+          fillColor: !widget.enabled
+              ? AppTheme.sand
+              : focused
+                  ? Colors.white
+                  : AppTheme.mist,
+          hoverColor: Colors.white,
+          constraints: const BoxConstraints(minHeight: 56),
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 4, vertical: 17),
+          hintText: widget.hintText,
+          hintMaxLines: 1,
+          hintStyle: const TextStyle(
+            color: AppTheme.textSubtle,
+            fontSize: 15,
+            fontWeight: FontWeight.w400,
+            letterSpacing: 0,
+          ),
+          prefixIconConstraints:
+              const BoxConstraints(minWidth: 46, minHeight: 46),
+          prefixIcon: Icon(
+            widget.icon,
+            size: 22,
+            color: widget.hasError ? AppTheme.dangerFg : AppTheme.brandTeal,
+          ),
+          suffixIconConstraints:
+              const BoxConstraints(minWidth: 44, minHeight: 44),
+          suffixIcon: widget.trailing,
+          border: shown,
+          enabledBorder: shown,
+          focusedBorder: shown,
+          disabledBorder: border(AppTheme.sandLine, 1.4),
+        ),
+      ),
+    );
+  }
+}
+
 class _RoadStop extends StatelessWidget {
   final Widget child;
   final double? nodeTop;
@@ -804,7 +901,7 @@ class _RoadStop extends StatelessWidget {
     return Stack(
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 40),
+          padding: const EdgeInsets.only(left: 36),
           child: child,
         ),
         Positioned(

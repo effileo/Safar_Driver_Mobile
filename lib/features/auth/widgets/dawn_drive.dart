@@ -7,6 +7,9 @@ import '../../../shared/widgets/highland.dart';
 class DawnDriveLayout {
   final double horizon;
   final double sunRadius;
+
+  /// How high the sun climbs, when something above it must stay clear.
+  final double? sunTop;
   final double groundTop;
   final double roadTop;
   final double roadHeight;
@@ -21,6 +24,7 @@ class DawnDriveLayout {
   const DawnDriveLayout({
     required this.horizon,
     required this.sunRadius,
+    this.sunTop,
     required this.groundTop,
     required this.roadTop,
     required this.roadHeight,
@@ -90,6 +94,30 @@ class DawnDriveLayout {
     );
   }
 
+  /// Header strip of the sign-in page, its content column [columnWidth] wide.
+  factory DawnDriveLayout.header(Size size, double columnWidth) {
+    final col = math.min(size.width, columnWidth);
+    final left = (size.width - col) / 2;
+    const scale = 0.72;
+    const roadTop = 184.0;
+    const roadHeight = 34.0;
+    return DawnDriveLayout(
+      horizon: 134,
+      sunRadius: 22,
+      sunTop: 84,
+      groundTop: roadTop,
+      roadTop: roadTop,
+      roadHeight: roadHeight,
+      busScale: scale,
+      busRestX: left + (col - 200 * scale) / 2,
+      busY: roadTop + roadHeight * 0.48 - 98 * scale,
+      acaciaLeftFoot: Offset(left + 34, roadTop),
+      acaciaLeftScale: 0.62,
+      acaciaRightFoot: Offset(left + col - 30, roadTop - 2),
+      acaciaRightScale: 0.5,
+    );
+  }
+
   /// Bounding box of the minibus (including roof luggage) at [progress] (`0..1`).
   Rect busRectAt(double progress) {
     final startX = -210.0 * busScale;
@@ -109,13 +137,18 @@ class DawnDrive extends StatefulWidget {
 
   /// Keeps the sun, moon and sky moving for as long as the page is open.
   final bool loopSky;
-  final String semanticLabel;
+  /// Null when the scene is only decoration.
+  final String? semanticLabel;
+
+  /// Places the scene for a page size; the full landing page by default.
+  final DawnDriveLayout Function(Size size) layout;
 
   const DawnDrive({
     super.key,
     this.animate = true,
     this.loopSky = false,
-    required this.semanticLabel,
+    this.semanticLabel,
+    this.layout = DawnDriveLayout.compute,
   });
 
   @override
@@ -134,6 +167,9 @@ class DawnDriveState extends State<DawnDrive>
   late final AnimationController _sky;
   bool _started = false;
 
+  /// Where the last page left the sky, so it goes on from page to page.
+  static double? _lastPhase;
+
   /// Normalized eased progress of the minibus (`0.0` at left edge, `1.0` at rest).
   @visibleForTesting
   double get busProgress => Curves.easeOutCubic.transform(_controller.value);
@@ -143,7 +179,7 @@ class DawnDriveState extends State<DawnDrive>
 
   /// Bounding rectangle of the minibus (including roof luggage) for [size] at rest.
   @visibleForTesting
-  Rect busRectAtRest(Size size) => DawnDriveLayout.compute(size).busRectAt(1.0);
+  Rect busRectAtRest(Size size) => widget.layout(size).busRectAt(1.0);
 
   @override
   void initState() {
@@ -177,7 +213,10 @@ class DawnDriveState extends State<DawnDrive>
   void _syncAnimation() {
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     if (widget.loopSky && widget.animate && !disableAnimations) {
-      if (!_sky.isAnimating) _sky.repeat();
+      if (!_sky.isAnimating) {
+        _sky.value = _lastPhase ?? startPhase;
+        _sky.repeat();
+      }
     } else {
       _sky
         ..stop()
@@ -196,6 +235,7 @@ class DawnDriveState extends State<DawnDrive>
 
   @override
   void dispose() {
+    if (_sky.isAnimating) _lastPhase = _sky.value;
     _controller.dispose();
     _sky.dispose();
     super.dispose();
@@ -203,32 +243,47 @@ class DawnDriveState extends State<DawnDrive>
 
   @override
   Widget build(BuildContext context) {
+    final scene = RepaintBoundary(
+      child: CustomPaint(
+        size: Size.infinite,
+        painter: _DawnDrivePainter(_controller, _sky, widget.layout),
+      ),
+    );
+    if (widget.semanticLabel == null) return ExcludeSemantics(child: scene);
     return Semantics(
       container: true,
       image: true,
       label: widget.semanticLabel,
       excludeSemantics: true,
-      child: RepaintBoundary(
-        child: CustomPaint(
-          size: Size.infinite,
-          painter: _DawnDrivePainter(_controller, _sky),
-        ),
-      ),
+      child: scene,
     );
   }
 }
 
+/// Distance the minibus drives in one day of the scene, in logical pixels.
+const double _dayDistance = 3600;
+
 class _DawnDrivePainter extends CustomPainter {
   final Animation<double> progress;
   final Animation<double> sky;
+  final DawnDriveLayout Function(Size size) layoutFor;
 
-  _DawnDrivePainter(this.progress, this.sky)
+  _DawnDrivePainter(this.progress, this.sky, this.layoutFor)
       : super(repaint: Listenable.merge([progress, sky]));
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    final layout = DawnDriveLayout.compute(size);
+    final layout = layoutFor(size);
+
+    // The minibus stays in view while road and trees pass by. One day holds a
+    // whole number of rounds, so nothing jumps when the day starts again.
+    const margin = 90.0;
+    final round = ((size.width + 2 * margin) / roadDashPeriod).ceil() *
+        roadDashPeriod;
+    final rounds = math.max(1, (_dayDistance / round).round());
+    final driven = (sky.value - DawnDriveState.startPhase) * rounds * round;
+    double passing(double x) => (x - driven + margin) % round - margin;
 
     canvas
       ..save()
@@ -241,16 +296,22 @@ class _DawnDrivePainter extends CustomPainter {
       horizon: layout.horizon,
       topShade: math.min(size.height * 0.30, layout.horizon * 0.7),
       sunRadius: layout.sunRadius,
+      highest: layout.sunTop,
       seed: 23,
     );
 
-    paintAcacia(canvas, layout.acaciaLeftFoot, layout.acaciaLeftScale);
-    paintAcacia(canvas, layout.acaciaRightFoot, layout.acaciaRightScale);
+    for (final (foot, scale) in [
+      (layout.acaciaRightFoot, layout.acaciaRightScale),
+      (layout.acaciaLeftFoot, layout.acaciaLeftScale),
+    ]) {
+      paintAcacia(canvas, Offset(passing(foot.dx), foot.dy), scale);
+    }
     paintHighlandRoad(
       canvas,
       size.width,
       layout.roadTop,
       height: layout.roadHeight,
+      travelled: driven,
     );
 
     final eased = Curves.easeOutCubic.transform(progress.value);
@@ -259,8 +320,15 @@ class _DawnDrivePainter extends CustomPainter {
 
     canvas
       ..save()
-      ..translate(busX, layout.busY);
-    paintMinibusSide(canvas, layout.busScale, luggage: true);
+      ..translate(
+        busX,
+        layout.busY + 0.7 * math.sin((sky.value - DawnDriveState.startPhase) * 2 * math.pi * 70),
+      );
+    paintMinibusSide(
+      canvas,
+      layout.busScale,
+      wheelTurn: driven / (13 * layout.busScale),
+    );
     canvas.restore();
 
     canvas.restore();
@@ -268,5 +336,7 @@ class _DawnDrivePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _DawnDrivePainter oldDelegate) =>
-      progress != oldDelegate.progress || sky != oldDelegate.sky;
+      progress != oldDelegate.progress ||
+      sky != oldDelegate.sky ||
+      layoutFor != oldDelegate.layoutFor;
 }

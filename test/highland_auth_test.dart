@@ -265,7 +265,7 @@ void main() {
             expect(logoFinder, findsOneWidget);
             expect(tester.getSize(logoFinder).width, greaterThan(0));
             expect(find.bySemanticsLabel(ctrl.tr('app_title')), findsOneWidget);
-            expect(find.byType(HighlandScene), findsOneWidget);
+            expect(find.byType(DawnDrive), findsOneWidget);
             expect(find.byKey(const Key('login_phone_field')), findsOneWidget);
 
             await tester.pumpWidget(const SizedBox());

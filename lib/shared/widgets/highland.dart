@@ -118,12 +118,16 @@ void _box(Canvas c, double x, double y, double w, double h, double r, Color f) =
       _fill(f),
     );
 
-/// Dashed copy of [source].
-Path highlandDashes(Path source, double dash, double gap) {
+/// Dashed copy of [source], its dashes moved back by [shift].
+Path highlandDashes(Path source, double dash, double gap, [double shift = 0]) {
   final out = Path();
   for (final m in source.computeMetrics()) {
-    for (var d = 0.0; d < m.length; d += dash + gap) {
-      out.addPath(m.extractPath(d, math.min(d + dash, m.length)), Offset.zero);
+    for (var d = -shift; d < m.length; d += dash + gap) {
+      if (d + dash <= 0) continue;
+      out.addPath(
+        m.extractPath(math.max(0, d), math.min(d + dash, m.length)),
+        Offset.zero,
+      );
     }
   }
   return out;
@@ -237,14 +241,16 @@ const double _dayShare = 0.72;
 /// Position of the sun (`moon: false`) or moon at [phase] (0..1) of one day,
 /// or null while it is below the horizon. It rises on the left, is highest
 /// in the middle of the sky and sets on the right.
+///
+/// [highest] is how high the sun climbs; by default a share of the horizon.
 Offset? skyLightAt(Size size, double horizon, double phase,
-    {bool moon = false}) {
+    {bool moon = false, double? highest}) {
   final u = moon
       ? (phase - _dayShare - 0.02) / (1 - _dayShare - 0.04)
       : phase / _dayShare;
   if (u < 0 || u > 1) return null;
   final low = horizon + size.height * 0.05;
-  final top = horizon * (moon ? 0.36 : 0.42);
+  final top = highest ?? horizon * (moon ? 0.36 : 0.42);
   return Offset(
     size.width * (0.06 + 0.88 * u),
     low - (low - top) * math.sin(math.pi * u),
@@ -291,6 +297,7 @@ void paintHighlandsDay(
   required double horizon,
   required double sunRadius,
   double topShade = 0,
+  double? highest,
   int seed = 11,
 }) {
   final night = phase < 0.85
@@ -320,7 +327,7 @@ void paintHighlandsDay(
             ).createShader(shade),
         );
       }
-      final sun = skyLightAt(size, horizon, phase);
+      final sun = skyLightAt(size, horizon, phase, highest: highest);
       if (sun != null) {
         // Low sun: larger, orange, wide glow. High sun: small and nearly white.
         final high = math.sin(math.pi * phase / _dayShare);
@@ -346,7 +353,7 @@ void paintHighlandsDay(
           )
           ..drawCircle(sun, r, _fill(core));
       }
-      final moon = skyLightAt(size, horizon, phase, moon: true);
+      final moon = skyLightAt(size, horizon, phase, moon: true, highest: highest);
       if (moon != null) {
         final r = sunRadius * 0.5;
         const c = Color(0xFFF3EAD0);
@@ -362,9 +369,14 @@ void paintHighlandsDay(
   );
 }
 
+/// Length of one dash and gap on the road.
+const double roadDashPeriod = 29;
+
 /// Paints a gently curved road across [width], its top edge near [top].
 void paintHighlandRoad(Canvas canvas, double width, double top,
-    {double height = 46, Color color = const Color(0xFF0A2F2A)}) {
+    {double height = 46,
+    Color color = const Color(0xFF0A2F2A),
+    double travelled = 0}) {
   final road = Path()
     ..moveTo(0, top + 4)
     ..quadraticBezierTo(width / 2, top - 6, width, top + 4)
@@ -377,7 +389,7 @@ void paintHighlandRoad(Canvas canvas, double width, double top,
         width / 2, top + height / 2 - 6, width, top + height / 2 + 4);
   canvas
     ..drawPath(road, _fill(color))
-    ..drawPath(highlandDashes(middle, 16, 13),
+    ..drawPath(highlandDashes(middle, 16, 13, travelled % roadDashPeriod),
         _stroke(const Color(0xCCFFFFFF), 2.5, StrokeCap.butt));
 }
 
@@ -450,7 +462,8 @@ const Size minibusSideSize = Size(200, 98);
 
 /// Paints the side-view minibus facing right with its top left at `(0, 0)`.
 /// With [luggage] the roof rack reaches up to y = -9.
-void paintMinibusSide(Canvas canvas, double scale, {bool luggage = true}) {
+void paintMinibusSide(Canvas canvas, double scale,
+    {bool luggage = true, double wheelTurn = 0}) {
   const teal = AppTheme.brandTeal;
   const dark = AppTheme.heroDarkTeal;
   canvas
@@ -495,6 +508,16 @@ void paintMinibusSide(Canvas canvas, double scale, {bool luggage = true}) {
       ..drawCircle(Offset(x, 85), 13, _fill(const Color(0xFF0A2320)))
       ..drawCircle(Offset(x, 85), 6, _fill(const Color(0xFFD9E6E1)))
       ..drawCircle(Offset(x, 85), 2.2, _fill(const Color(0xFF0A2320)));
+    if (wheelTurn != 0) {
+      for (var k = 0; k < 5; k++) {
+        final a = wheelTurn + k * 2 * math.pi / 5;
+        canvas.drawCircle(
+          Offset(x + 9.4 * math.cos(a), 85 + 9.4 * math.sin(a)),
+          1.3,
+          _fill(const Color(0xFF9DB8B0)),
+        );
+      }
+    }
   }
   canvas.restore();
 }
