@@ -37,7 +37,13 @@ class AppTheme {
   static const Color dangerBorder = Color(0xFF7F1D1D);
   static const Color warningBorder = Color(0xFF78350F);
 
+  /// Bundled fonts, so that Amharic and symbols show without internet access.
+  static const String fontFamily = 'Roboto';
+  static const List<String> fontFamilyFallback = <String>['NotoSansEthiopic', 'SafarSymbols'];
+
   static ThemeData get light => ThemeData(
+        fontFamily: fontFamily,
+        fontFamilyFallback: fontFamilyFallback,
         useMaterial3: true,
         brightness: Brightness.dark,
         colorScheme: const ColorScheme.dark(
@@ -60,6 +66,8 @@ class AppTheme {
           scrolledUnderElevation: 0,
           centerTitle: false,
           titleTextStyle: TextStyle(
+            fontFamily: fontFamily,
+            fontFamilyFallback: fontFamilyFallback,
             color: textPrimary,
             fontSize: 17,
             fontWeight: FontWeight.w800,
@@ -80,11 +88,15 @@ class AppTheme {
           backgroundColor: surfaceWhite,
           surfaceTintColor: Colors.transparent,
           titleTextStyle: const TextStyle(
+            fontFamily: fontFamily,
+            fontFamilyFallback: fontFamilyFallback,
             color: textPrimary,
             fontSize: 18,
             fontWeight: FontWeight.w800,
           ),
           contentTextStyle: const TextStyle(
+            fontFamily: fontFamily,
+            fontFamilyFallback: fontFamilyFallback,
             color: textSecondary,
             fontSize: 14,
             height: 1.45,
@@ -105,6 +117,8 @@ class AppTheme {
         snackBarTheme: SnackBarThemeData(
           backgroundColor: elevatedSurface,
           contentTextStyle: const TextStyle(
+            fontFamily: fontFamily,
+            fontFamilyFallback: fontFamilyFallback,
             color: textPrimary,
             fontWeight: FontWeight.w600,
           ),
@@ -122,11 +136,15 @@ class AppTheme {
           side: const BorderSide(color: borderSlate),
           checkmarkColor: onAccent,
           labelStyle: const TextStyle(
+            fontFamily: fontFamily,
+            fontFamilyFallback: fontFamilyFallback,
             color: textPrimary,
             fontWeight: FontWeight.w700,
             fontSize: 12,
           ),
           secondaryLabelStyle: const TextStyle(
+            fontFamily: fontFamily,
+            fontFamilyFallback: fontFamilyFallback,
             color: onAccent,
             fontWeight: FontWeight.w800,
             fontSize: 12,
@@ -137,8 +155,10 @@ class AppTheme {
           filled: true,
           fillColor: elevatedSurface,
           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          hintStyle: const TextStyle(color: textSubtle, fontSize: 14),
+          hintStyle: const TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFamilyFallback, color: textSubtle, fontSize: 14),
           labelStyle: const TextStyle(
+            fontFamily: fontFamily,
+            fontFamilyFallback: fontFamilyFallback,
             color: textMuted,
             fontSize: 13,
             fontWeight: FontWeight.w600,
@@ -166,7 +186,7 @@ class AppTheme {
             backgroundColor: accentLime,
             foregroundColor: onAccent,
             elevation: 0,
-            textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            textStyle: const TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFamilyFallback, fontSize: 15, fontWeight: FontWeight.w800),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           ),
         ),
@@ -176,14 +196,14 @@ class AppTheme {
             foregroundColor: textPrimary,
             backgroundColor: surfaceWhite,
             side: const BorderSide(color: borderSlate),
-            textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+            textStyle: const TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFamilyFallback, fontSize: 14, fontWeight: FontWeight.w700),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           ),
         ),
         textButtonTheme: TextButtonThemeData(
           style: TextButton.styleFrom(
             foregroundColor: accentLime,
-            textStyle: const TextStyle(fontWeight: FontWeight.w700),
+            textStyle: const TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFamilyFallback, fontWeight: FontWeight.w700),
           ),
         ),
         progressIndicatorTheme: const ProgressIndicatorThemeData(
@@ -197,6 +217,8 @@ class AppTheme {
           labelTextStyle: WidgetStateProperty.resolveWith((states) {
             final selected = states.contains(WidgetState.selected);
             return TextStyle(
+            fontFamily: fontFamily,
+            fontFamilyFallback: fontFamilyFallback,
               fontSize: 12,
               fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
               color: selected ? accentLime : textMuted,
