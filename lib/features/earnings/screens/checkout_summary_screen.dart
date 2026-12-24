@@ -739,7 +739,7 @@ class _LedgerRow extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        Flexible(
+        Expanded(
           child: Text(
             value,
             textAlign: TextAlign.end,
