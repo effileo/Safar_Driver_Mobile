@@ -3,310 +3,127 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 
-/// Builds a dashed version of [source] using [PathMetrics].
-Path _buildDashedPath(Path source, double dashLength, double gapLength) {
-  final dashed = Path();
-  for (final metric in source.computeMetrics()) {
-    var distance = 0.0;
-    while (distance < metric.length) {
-      final end = math.min(distance + dashLength, metric.length);
-      dashed.addPath(metric.extractPath(distance, end), Offset.zero);
-      distance += dashLength + gapLength;
-    }
-  }
-  return dashed;
-}
+/// Paints the front of the Safar minibus with roof luggage in a 64-unit square.
+void _paintMinibusFront(
+  Canvas canvas, {
+  required Color body,
+  required Color glass,
+  required Color detail,
+}) {
+  Paint fill(Color c) => Paint()..color = c;
+  RRect box(double l, double t, double w, double h, double r) =>
+      RRect.fromRectAndRadius(Rect.fromLTWH(l, t, w, h), Radius.circular(r));
 
-/// Paints the Safar S-road mark with station endpoints in SVG 122-unit space.
-void _paintRoad(Canvas canvas, Color roadColor, Color dashColor) {
-  final roadPath = Path()
-    ..moveTo(64, 22)
-    ..lineTo(38, 22)
-    ..arcToPoint(
-      const Offset(38, 61),
-      radius: const Radius.circular(19.5),
-      clockwise: false,
-    )
-    ..lineTo(46, 61)
-    ..arcToPoint(
-      const Offset(46, 100),
-      radius: const Radius.circular(19.5),
-      clockwise: true,
-    )
-    ..lineTo(18, 100);
+  canvas
+    ..drawRRect(box(17, 2, 13, 13, 3), fill(AppTheme.coral))
+    ..drawRRect(box(32, 0, 15, 15, 3), fill(AppTheme.accentAmber))
+    ..drawRRect(box(8, 48, 10, 16, 2), fill(const Color(0xFF06231F)))
+    ..drawRRect(box(46, 48, 10, 16, 2), fill(const Color(0xFF06231F)));
 
   canvas.drawPath(
-    roadPath,
-    Paint()
-      ..color = roadColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 14
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round,
+    Path()
+      ..moveTo(14, 12)
+      ..lineTo(50, 12)
+      ..quadraticBezierTo(55, 12, 56, 17)
+      ..lineTo(60, 36)
+      ..lineTo(60, 52)
+      ..quadraticBezierTo(60, 57, 55, 57)
+      ..lineTo(9, 57)
+      ..quadraticBezierTo(4, 57, 4, 52)
+      ..lineTo(4, 36)
+      ..lineTo(8, 17)
+      ..quadraticBezierTo(9, 12, 14, 12)
+      ..close(),
+    fill(body),
   );
 
-  final dashSource = Path()
-    ..moveTo(55, 22)
-    ..lineTo(38, 22)
-    ..arcToPoint(
-      const Offset(38, 61),
-      radius: const Radius.circular(19.5),
-      clockwise: false,
+  canvas
+    ..drawPath(
+      Path()
+        ..moveTo(16, 18)
+        ..lineTo(48, 18)
+        ..quadraticBezierTo(50, 18, 50.5, 20)
+        ..lineTo(53, 34)
+        ..lineTo(11, 34)
+        ..lineTo(13.5, 20)
+        ..quadraticBezierTo(14, 18, 16, 18)
+        ..close(),
+      fill(glass),
     )
-    ..lineTo(46, 61)
-    ..arcToPoint(
-      const Offset(46, 100),
-      radius: const Radius.circular(19.5),
-      clockwise: true,
+    ..drawPath(
+      Path()
+        ..moveTo(16, 18)
+        ..lineTo(26, 18)
+        ..lineTo(20, 34)
+        ..lineTo(11, 34)
+        ..lineTo(13.5, 20)
+        ..quadraticBezierTo(14, 18, 16, 18)
+        ..close(),
+      fill(const Color(0x2EFFFFFF)),
     )
-    ..lineTo(28, 100);
+    ..drawCircle(const Offset(14, 45), 4.5, fill(AppTheme.accentAmber))
+    ..drawCircle(const Offset(50, 45), 4.5, fill(AppTheme.accentAmber));
 
-  canvas.drawPath(
-    _buildDashedPath(dashSource, 6, 5),
-    Paint()
-      ..color = dashColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.butt,
-  );
-
-  final amberPaint = Paint()..color = AppTheme.accentAmber;
-  final corePaint = Paint()..color = roadColor;
-  const stations = <Offset>[Offset(64, 22), Offset(18, 100)];
-  for (final center in stations) {
-    canvas.drawCircle(center, 10.5, amberPaint);
-    canvas.drawCircle(center, 4, corePaint);
-  }
-}
-
-/// Paints a top-down minibus centred on `(0, 0)` facing right (`+x`).
-void paintMinibus(Canvas canvas, double scale) {
-  canvas.save();
-  canvas.scale(scale);
-
-  canvas.drawRRect(
-    RRect.fromRectAndRadius(
-      const Rect.fromLTWH(-23, -8, 50, 24),
-      const Radius.circular(8),
-    ),
-    Paint()..color = const Color(0x330B3D37),
-  );
-
-  canvas.drawRRect(
-    RRect.fromRectAndRadius(
-      const Rect.fromLTWH(-25, -12, 50, 24),
-      const Radius.circular(8),
-    ),
-    Paint()..color = Colors.white,
-  );
-
-  final windshield = Path()
-    ..moveTo(12, -10)
-    ..quadraticBezierTo(20, -10, 20, 0)
-    ..quadraticBezierTo(20, 10, 12, 10)
-    ..quadraticBezierTo(15, 0, 12, -10)
-    ..close();
-  canvas.drawPath(windshield, Paint()..color = AppTheme.heroDarkTeal);
-
-  canvas.drawRRect(
-    RRect.fromRectAndRadius(
-      const Rect.fromLTWH(-20, -8, 26, 16),
-      const Radius.circular(4),
-    ),
-    Paint()..color = AppTheme.accentAmber,
-  );
-
-  final stripePaint = Paint()
-    ..color = Colors.white
+  final grille = Paint()
+    ..color = detail
     ..style = PaintingStyle.stroke
-    ..strokeWidth = 1.5;
-  canvas.drawLine(const Offset(-11, -8), const Offset(-11, 8), stripePaint);
-  canvas.drawLine(const Offset(-3, -8), const Offset(-3, 8), stripePaint);
-
-  canvas.restore();
+    ..strokeWidth = 3
+    ..strokeCap = StrokeCap.round;
+  canvas
+    ..drawLine(const Offset(25, 43), const Offset(39, 43), grille)
+    ..drawLine(const Offset(25, 48), const Offset(39, 48), grille);
 }
 
-/// The Safar S-road mark alone.
+/// The Safar minibus mark. White for dark backgrounds, teal for light ones.
 class SafarMark extends StatelessWidget {
   final double size;
-  final Color road;
-  final Color dash;
+  final Color color;
 
   const SafarMark({
     super.key,
     this.size = 32,
-    this.road = AppTheme.brandTeal,
-    this.dash = Colors.white,
+    this.color = AppTheme.brandTeal,
   });
 
   @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      size: Size.square(size),
-      painter: _SafarMarkPainter(road: road, dash: dash),
-    );
-  }
+  Widget build(BuildContext context) => CustomPaint(
+        size: Size.square(size),
+        painter: _SafarMarkPainter(color),
+      );
 }
 
 class _SafarMarkPainter extends CustomPainter {
-  final Color road;
-  final Color dash;
+  final Color color;
 
-  const _SafarMarkPainter({
-    required this.road,
-    required this.dash,
-  });
+  const _SafarMarkPainter(this.color);
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.translate(size.width / 2, size.height / 2);
-    canvas.scale(math.min(size.width, size.height) / 108.0);
-    canvas.translate(-41, -61);
-    _paintRoad(canvas, road, dash);
+    final onDark = color.computeLuminance() > 0.5;
+    canvas
+      ..save()
+      ..scale(math.min(size.width, size.height) / 64);
+    _paintMinibusFront(
+      canvas,
+      body: color,
+      glass: onDark ? AppTheme.brandTeal : AppTheme.pale,
+      detail: onDark ? AppTheme.brandTeal : Colors.white,
+    );
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(covariant _SafarMarkPainter oldDelegate) =>
-      road != oldDelegate.road || dash != oldDelegate.dash;
+      color != oldDelegate.color;
 }
 
-/// Rounded square Safar app icon with white road mark on brand teal.
-class SafarAppIcon extends StatelessWidget {
-  final double size;
-
-  const SafarAppIcon({
-    super.key,
-    this.size = 32,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      size: Size.square(size),
-      painter: const _SafarAppIconPainter(),
-    );
-  }
-}
-
-class _SafarAppIconPainter extends CustomPainter {
-  const _SafarAppIconPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final s = math.min(size.width, size.height);
-    canvas.save();
-    canvas.scale(s / 122.0);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(0, 0, 122, 122),
-        const Radius.circular(32),
-      ),
-      Paint()..color = AppTheme.brandTeal,
-    );
-    canvas.translate(23, 4);
-    canvas.scale(0.94);
-    _paintRoad(canvas, Colors.white, AppTheme.brandTeal);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _SafarAppIconPainter oldDelegate) => false;
-}
-
-/// Safar wordmark: S-road followed by stroked letters `a f a r`.
-class SafarWordmark extends StatelessWidget {
-  final double height;
-  final Color color;
-  final Color dash;
-
-  const SafarWordmark({
-    super.key,
-    this.height = 34,
-    this.color = AppTheme.brandTeal,
-    this.dash = AppTheme.mist,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      size: Size(height * 304 / 104, height),
-      painter: _SafarWordmarkPainter(color: color, dash: dash),
-    );
-  }
-}
-
-class _SafarWordmarkPainter extends CustomPainter {
-  final Color color;
-  final Color dash;
-
-  const _SafarWordmarkPainter({
-    required this.color,
-    required this.dash,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.scale(size.height / 104.0);
-    canvas.translate(-4, -8);
-
-    _paintRoad(canvas, color, dash);
-
-    final letterPaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 11.5
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    // a
-    canvas.drawCircle(const Offset(112, 77.5), 24, letterPaint);
-    canvas.drawLine(const Offset(136, 53.5), const Offset(136, 101.5), letterPaint);
-
-    // f
-    final fPath = Path()
-      ..moveTo(189, 21)
-      ..lineTo(186, 21)
-      ..arcToPoint(
-        const Offset(169, 38),
-        radius: const Radius.circular(17),
-        clockwise: false,
-      )
-      ..lineTo(169, 101.5);
-    canvas.drawPath(fPath, letterPaint);
-    canvas.drawLine(const Offset(156, 56), const Offset(184, 56), letterPaint);
-
-    // a
-    canvas.drawCircle(const Offset(225, 77.5), 24, letterPaint);
-    canvas.drawLine(const Offset(249, 53.5), const Offset(249, 101.5), letterPaint);
-
-    // r
-    canvas.drawLine(const Offset(276, 53.5), const Offset(276, 101.5), letterPaint);
-    final rShoulder = Path()
-      ..moveTo(276, 78)
-      ..arcToPoint(
-        const Offset(298, 53.5),
-        radius: const Radius.circular(24),
-        clockwise: true,
-      );
-    canvas.drawPath(rShoulder, letterPaint);
-
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _SafarWordmarkPainter oldDelegate) =>
-      color != oldDelegate.color || dash != oldDelegate.dash;
-}
-
-/// Locale-aware Safar brand logo with accessible semantics label.
+/// Safar brand logo: the minibus mark and the name in the chosen language.
 class SafarLogo extends StatelessWidget {
   final String lang;
   final String semanticLabel;
+
+  /// Height of the mark; the name follows it.
   final double height;
-  final Color dash;
   final Color color;
 
   const SafarLogo({
@@ -314,39 +131,36 @@ class SafarLogo extends StatelessWidget {
     required this.lang,
     required this.semanticLabel,
     this.height = 34,
-    this.dash = AppTheme.mist,
     this.color = AppTheme.brandTeal,
   });
 
   @override
   Widget build(BuildContext context) {
-    final Widget logo = lang == 'AM'
-        ? Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SafarAppIcon(size: height),
-              SizedBox(width: height * 0.24),
-              Flexible(
-                child: Text(
-                  'ሳፋር',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: color,
-                    fontSize: height * 0.62,
-                    fontWeight: FontWeight.w600,
-                    height: 1.0,
-                  ),
-                ),
-              ),
-            ],
-          )
-        : SafarWordmark(height: height, color: color, dash: dash);
-
     return Semantics(
       label: semanticLabel,
       excludeSemantics: true,
-      child: logo,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SafarMark(size: height, color: color),
+          SizedBox(width: height * 0.26),
+          Flexible(
+            child: Text(
+              lang == 'AM' ? 'ሳፋር' : 'Safar',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              // Part of the logo, so it keeps its size next to the mark.
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                color: color,
+                fontSize: height * (lang == 'AM' ? 0.62 : 0.70),
+                fontWeight: FontWeight.w500,
+                height: 1.1,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

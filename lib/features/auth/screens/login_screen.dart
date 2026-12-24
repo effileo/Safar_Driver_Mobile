@@ -324,7 +324,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       semanticLabel: tr('app_title'),
                       height: 34,
                       color: Colors.white,
-                      dash: AppTheme.brandTeal,
                     ),
                   ),
                 ),

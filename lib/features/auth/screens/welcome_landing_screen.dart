@@ -348,25 +348,11 @@ class _WelcomeLandingScreenState extends State<WelcomeLandingScreen> {
   }
 
   Widget _buildWordmark(double columnWidth, String Function(String) tr) {
-    final wordmarkWidth = math.min(columnWidth * 0.70, 360.0);
-    final wordmarkHeight = wordmarkWidth * 104.0 / 304.0;
-
-    return SizedBox(
-      width: wordmarkWidth,
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: AlignmentDirectional.centerStart,
-          child: SafarLogo(
-            lang: widget.languageController.lang,
-            semanticLabel: tr('app_title'),
-            height: wordmarkHeight,
-            color: Colors.white,
-            dash: AppTheme.brandTeal,
-          ),
-        ),
-      ),
+    return SafarLogo(
+      lang: widget.languageController.lang,
+      semanticLabel: tr('app_title'),
+      height: columnWidth >= 440 ? 56 : 46,
+      color: Colors.white,
     );
   }
 

@@ -728,9 +728,8 @@ class _DriverShellState extends State<DriverShell> {
             child: SafarLogo(
               lang: widget.languageController.lang,
               semanticLabel: tr('app_title'),
-              height: 28,
+              height: 30,
               color: Colors.white,
-              dash: tabTime.topColor,
             ),
           ),
         ),
