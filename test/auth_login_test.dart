@@ -154,28 +154,43 @@ void main() {
     await tester.pumpWidget(
       const SafarDriverApp(skipAutoRestore: true),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('From Terminal To Destination — Coordinate Live'), findsOneWidget);
-    expect(find.byKey(const Key('landing_hero_slide_0')), findsOneWidget);
+    expect(find.text('Know who is waiting before you drive'), findsOneWidget);
+    expect(find.byKey(const Key('landing_hero_map')), findsOneWidget);
     expect(find.byKey(const Key('landing_get_started_btn')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('landing_dot_1')));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('APR-Verified Trips & Clean Manifests'), findsOneWidget);
-    expect(find.byKey(const Key('landing_hero_slide_1')), findsOneWidget);
+    expect(
+      find.text(
+        'Keep vehicle compliance ready, verify passenger lists clearly, and track cash handovers.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('landing_hero_map')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('landing_dot_2')));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Stay Connected Offline Via *842# USSD'), findsOneWidget);
-    expect(find.byKey(const Key('landing_hero_slide_2')), findsOneWidget);
+    expect(
+      find.text(
+        'Access cached manifests anytime and dial the built-in *842# USSD simulator without mobile data.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('landing_hero_map')), findsOneWidget);
 
     await tester.tap(find.text('AM'));
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(find.text('ጀምር'), findsOneWidget);
 
     await tester.tap(find.text('EN'));
-    await tester.pumpAndSettle();
+    await tester.pump();
 
     await tester.tap(find.byKey(const Key('landing_get_started_btn')));
     await tester.pumpAndSettle();
@@ -184,7 +199,8 @@ void main() {
     expect(find.byKey(const Key('login_back_to_landing_btn')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('login_back_to_landing_btn')));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const Key('landing_get_started_btn')), findsOneWidget);
   });
 
@@ -198,7 +214,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
 
     expect(find.byKey(const Key('landing_ussd_btn')), findsNothing);
     expect(find.textContaining('Dial Simulator'), findsNothing);
@@ -242,19 +258,23 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.byKey(const Key('landing_hero_slide_0')), findsOneWidget);
+    expect(find.byKey(const Key('landing_hero_map')), findsOneWidget);
+    expect(find.text('Know who is waiting before you drive'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 4));
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.byKey(const Key('landing_hero_slide_1')), findsOneWidget);
+    expect(find.byKey(const Key('landing_hero_map')), findsOneWidget);
+    expect(find.text('APR-Verified Trips & Clean Manifests'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 4));
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.byKey(const Key('landing_hero_slide_2')), findsOneWidget);
+    expect(find.byKey(const Key('landing_hero_map')), findsOneWidget);
+    expect(find.text('Stay Connected Offline Via *842# USSD'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 4));
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.byKey(const Key('landing_hero_slide_0')), findsOneWidget);
+    expect(find.byKey(const Key('landing_hero_map')), findsOneWidget);
+    expect(find.text('Know who is waiting before you drive'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -277,7 +297,7 @@ void main() {
     await tester.tap(find.byKey(const Key('landing_dot_2')));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('landing_hero_slide_2')), findsOneWidget);
+    expect(find.byKey(const Key('landing_hero_map')), findsOneWidget);
     expect(find.text('Stay Connected Offline Via *842# USSD'), findsOneWidget);
   });
 

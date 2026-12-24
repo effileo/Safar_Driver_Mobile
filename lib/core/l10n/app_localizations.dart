@@ -158,9 +158,10 @@ class AppLocalizations {
       'nid_notice_title': 'Operator NID Onboarding Only',
       'nid_notice_body':
           'No self-registration. Accounts are issued by a Station Operator using FAN/NID & vehicle plate.',
-      'landing_slide_1_title': 'From Terminal To Destination — Coordinate Live',
+      'landing_slide_1_title': 'Know who is waiting before you drive',
       'landing_slide_1_body':
-          'View real-time Outbound & Return corridor demand and announce departures on your schedule.',
+          'See demand, announce your trip and follow your money.',
+      'landing_map_label': 'A minibus on the road from Addis Ababa to Hawassa',
       'landing_slide_2_title': 'APR-Verified Trips & Clean Manifests',
       'landing_slide_2_body':
           'Keep vehicle compliance ready, verify passenger lists clearly, and track cash handovers.',
@@ -506,9 +507,9 @@ class AppLocalizations {
       'nid_notice_title': 'ምዝገባ በጣቢያ ኦፕሬተር ብቻ',
       'nid_notice_body':
           'በራስ መመዝገብ አይቻልም። መለያዎች በጣቢያ ኦፕሬተር በመታወቂያ እና በሰሌዳ ቁጥር ይሰጣሉ።',
-      'landing_slide_1_title': 'ከመነሻ እስከ መድረሻ — ጉዞዎን በቀጥታ ይምሩ',
-      'landing_slide_1_body':
-          'የመውጫ እና የመመለሻ መንገደኞች ፍላጎትን በቀጥታ ይመልከቱ፣ የታቀዱ ጉዞዎችን በቀላሉ ያሳውቁ።',
+      'landing_slide_1_title': 'ከመነሳትዎ በፊት ማን እየጠበቀ እንደሆነ ይወቁ',
+      'landing_slide_1_body': 'ፍላጎትን ይመልከቱ፣ ጉዞዎን ያሳውቁ፣ ክፍያዎን ይከታተሉ።',
+      'landing_map_label': 'ከአዲስ አበባ ወደ ሀዋሳ በመንገድ ላይ ያለ ሚኒባስ',
       'landing_slide_2_title': 'በAPR የተረጋገጠ ጉዞ እና ንጹህ ዝርዝር',
       'landing_slide_2_body':
           'የተሽከርካሪ ፈቃድን ይከታተሉ፣ የተሳፋሪዎችን ዝርዝር ያረጋግጡ እና የገንዘብ ርክክብን ይቆጣጠሩ።',
@@ -843,9 +844,11 @@ class AppLocalizations {
       'nid_notice_title': 'Galmeen Opareetaraan Qofa',
       'nid_notice_body':
           'Ofiin galmaa\'uun hin danda\'amu. Herregni Waraqaa Eenyummaatiin buufatatti kennama.',
-      'landing_slide_1_title': 'Buufataa Hanga Gahuutti — Kallattiin Qindeessi',
+      'landing_slide_1_title': "Osoo hin ka'in dura eenyu akka eegaa jiru beeki",
       'landing_slide_1_body':
-          'Fedhii imaltootaa ba\'umsaa fi deebii yeroo qabatamaatti ilaaluun imala keessan beeksisaa.',
+          'Fedhii ilaali, imala kee beeksisi, kaffaltii kee hordofi.',
+      'landing_map_label':
+          'Minibaasii karaa Finfinnee irraa gara Hawaasaa irra jiru',
       'landing_slide_2_title': 'Imala APR Mirkanaa\'ee fi Tarree Qulqulluu',
       'landing_slide_2_body':
           'Hayyama konkolaataa hordofaa, tarree imaltootaa sakatta\'aa, herrega maallaqaas to\'adhaa.',

@@ -39,7 +39,7 @@ class PrimaryButton extends StatelessWidget {
           foregroundColor: fg,
           backgroundColor: AppTheme.surfaceWhite,
           side: BorderSide(color: backgroundColor ?? AppTheme.borderSlate),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: const StadiumBorder(),
         ),
         child: _buildChild(fg),
       );
@@ -54,13 +54,13 @@ class PrimaryButton extends StatelessWidget {
       switch (variant) {
         case PrimaryButtonVariant.amber:
           bg = AppTheme.accentAmber;
-          defaultFg = Colors.black;
+          defaultFg = const Color(0xFF2A1A00);
         case PrimaryButtonVariant.danger:
           bg = AppTheme.dangerSolid;
           defaultFg = Colors.white;
         case PrimaryButtonVariant.primary:
         case PrimaryButtonVariant.outlined:
-          bg = AppTheme.accentLime;
+          bg = AppTheme.brandTeal;
           defaultFg = AppTheme.onAccent;
       }
     }
@@ -74,7 +74,7 @@ class PrimaryButton extends StatelessWidget {
         disabledBackgroundColor: AppTheme.elevatedSurface,
         disabledForegroundColor: AppTheme.textSubtle,
         foregroundColor: fg,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: const StadiumBorder(),
       ),
       child: _buildChild(effectiveOnPressed == null ? AppTheme.textSubtle : fg),
     );

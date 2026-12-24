@@ -190,11 +190,11 @@ class _UssdSimulatorScreenState extends State<UssdSimulatorScreen> {
                             label: Text(tr('ussd_main_chip')),
                             selected: _dialedCode == AppConfig.ussdMainCode,
                             showCheckmark: false,
-                            selectedColor: AppTheme.accentLime,
+                            selectedColor: AppTheme.brandTeal,
                             backgroundColor: AppTheme.surfaceWhite,
                             side: BorderSide(
                               color: _dialedCode == AppConfig.ussdMainCode
-                                  ? AppTheme.accentLime
+                                  ? AppTheme.brandTeal
                                   : AppTheme.borderSlate,
                             ),
                             labelStyle: TextStyle(
@@ -210,11 +210,11 @@ class _UssdSimulatorScreenState extends State<UssdSimulatorScreen> {
                             label: Text(tr('ussd_driver_chip')),
                             selected: _dialedCode == AppConfig.ussdDriverCode,
                             showCheckmark: false,
-                            selectedColor: AppTheme.accentLime,
+                            selectedColor: AppTheme.brandTeal,
                             backgroundColor: AppTheme.surfaceWhite,
                             side: BorderSide(
                               color: _dialedCode == AppConfig.ussdDriverCode
-                                  ? AppTheme.accentLime
+                                  ? AppTheme.brandTeal
                                   : AppTheme.borderSlate,
                             ),
                             labelStyle: TextStyle(
@@ -292,7 +292,7 @@ class _UssdSimulatorScreenState extends State<UssdSimulatorScreen> {
                               child: FloatingActionButton(
                                 key: const Key('ussd_dial_btn'),
                                 tooltip: tr('ussd_call_btn_label'),
-                                backgroundColor: AppTheme.accentLime,
+                                backgroundColor: AppTheme.brandTeal,
                                 foregroundColor: AppTheme.onAccent,
                                 onPressed: _isDialing ? null : _startSession,
                                 child: _isDialing

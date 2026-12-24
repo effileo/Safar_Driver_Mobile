@@ -65,7 +65,7 @@ class SavedDataNotice extends StatelessWidget {
               key: const Key('saved_data_refresh_btn'),
               onPressed: isLoading ? null : onRefresh,
               style: TextButton.styleFrom(
-                foregroundColor: AppTheme.accentLime,
+                foregroundColor: AppTheme.brandTeal,
                 disabledForegroundColor: AppTheme.textSubtle,
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 minimumSize: Size.zero,

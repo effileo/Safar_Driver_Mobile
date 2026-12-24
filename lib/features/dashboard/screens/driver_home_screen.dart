@@ -526,7 +526,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                               icon: const Icon(
                                 Icons.calendar_today_outlined,
                                 size: 16,
-                                color: AppTheme.accentLime,
+                                color: AppTheme.brandTeal,
                               ),
                               label: FittedBox(
                                 fit: BoxFit.scaleDown,
@@ -561,7 +561,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                               icon: const Icon(
                                 Icons.schedule_rounded,
                                 size: 16,
-                                color: AppTheme.accentLime,
+                                color: AppTheme.brandTeal,
                               ),
                               label: FittedBox(
                                 fit: BoxFit.scaleDown,
@@ -1073,9 +1073,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             label: Text(_tr('today_word')),
             selected: isToday,
             showCheckmark: false,
-            selectedColor: AppTheme.accentLime,
+            selectedColor: AppTheme.brandTeal,
             backgroundColor: AppTheme.surfaceWhite,
-            side: BorderSide(color: isToday ? AppTheme.accentLime : AppTheme.borderSlate),
+            side: BorderSide(color: isToday ? AppTheme.brandTeal : AppTheme.borderSlate),
             labelStyle: TextStyle(
               color: isToday ? AppTheme.onAccent : AppTheme.textPrimary,
               fontWeight: FontWeight.w800,
@@ -1089,9 +1089,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             label: Text(_tr('tomorrow_word')),
             selected: isTomorrow,
             showCheckmark: false,
-            selectedColor: AppTheme.accentLime,
+            selectedColor: AppTheme.brandTeal,
             backgroundColor: AppTheme.surfaceWhite,
-            side: BorderSide(color: isTomorrow ? AppTheme.accentLime : AppTheme.borderSlate),
+            side: BorderSide(color: isTomorrow ? AppTheme.brandTeal : AppTheme.borderSlate),
             labelStyle: TextStyle(
               color: isTomorrow ? AppTheme.onAccent : AppTheme.textPrimary,
               fontWeight: FontWeight.w800,
@@ -1105,10 +1105,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             avatar: Icon(
               Icons.calendar_today_outlined,
               size: 14,
-              color: isCustom ? AppTheme.onAccent : AppTheme.accentLime,
+              color: isCustom ? AppTheme.onAccent : AppTheme.brandTeal,
             ),
-            backgroundColor: isCustom ? AppTheme.accentLime : AppTheme.surfaceWhite,
-            side: BorderSide(color: isCustom ? AppTheme.accentLime : AppTheme.borderSlate),
+            backgroundColor: isCustom ? AppTheme.brandTeal : AppTheme.surfaceWhite,
+            side: BorderSide(color: isCustom ? AppTheme.brandTeal : AppTheme.borderSlate),
             label: Text(
               isCustom ? _formatApiDate(_selectedDate) : _tr('pick_date_label'),
               style: TextStyle(
@@ -1382,7 +1382,7 @@ class _DirectionDemandCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accentColor = isOutbound ? AppTheme.accentLime : AppTheme.warningFg;
+    final accentColor = isOutbound ? AppTheme.brandTeal : AppTheme.warningFg;
     final badgeBg = isOutbound ? AppTheme.mintSurface : AppTheme.warningBg;
 
     return Card(
@@ -1487,7 +1487,7 @@ class _DirectionTab extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 9),
         decoration: BoxDecoration(
-          color: selected ? AppTheme.accentLime : Colors.transparent,
+          color: selected ? AppTheme.brandTeal : Colors.transparent,
           borderRadius: BorderRadius.circular(9),
         ),
         child: Text(
@@ -1524,11 +1524,11 @@ class _CorridorChip extends StatelessWidget {
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? AppTheme.accentLime : AppTheme.surfaceWhite,
+        color: selected ? AppTheme.brandTeal : AppTheme.surfaceWhite,
         shape: RoundedRectangleBorder(
           borderRadius: borderRadius,
           side: BorderSide(
-            color: selected ? AppTheme.accentLime : AppTheme.borderSlate,
+            color: selected ? AppTheme.brandTeal : AppTheme.borderSlate,
           ),
         ),
         clipBehavior: Clip.antiAlias,

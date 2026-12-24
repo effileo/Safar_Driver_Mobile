@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/config/app_config.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
+import '../../core/theme/app_theme.dart';
 import '../../features/auth/services/auth_service.dart';
 
 /// Persists [lang] via [authService] and shows a snackbar if saving fails.
@@ -59,10 +60,10 @@ class LanguageSwitcher extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
-        color: trackColor ?? const Color(0xFF141416),
+        color: trackColor ?? AppTheme.elevatedSurface,
         borderRadius: BorderRadius.circular(999),
         border: Border.all(
-          color: borderColor ?? const Color(0xFF2C2C32),
+          color: borderColor ?? AppTheme.borderSlate,
         ),
       ),
       child: Row(
@@ -70,24 +71,29 @@ class LanguageSwitcher extends StatelessWidget {
         children: AppConfig.supportedLanguages.map((lang) {
           final isSelected = lang == currentLang;
           return GestureDetector(
+            behavior: HitTestBehavior.opaque,
             onTap: () => onSelected(lang),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? (selectedBgColor ?? const Color(0xFFA8F002))
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                lang,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
+            child: SizedBox(
+              height: 32,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
                   color: isSelected
-                      ? (selectedTextColor ?? Colors.black)
-                      : (unselectedTextColor ?? Colors.white),
+                      ? (selectedBgColor ?? AppTheme.brandTeal)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  lang,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: isSelected
+                        ? (selectedTextColor ?? Colors.white)
+                        : (unselectedTextColor ?? AppTheme.textSecondary),
+                  ),
                 ),
               ),
             ),

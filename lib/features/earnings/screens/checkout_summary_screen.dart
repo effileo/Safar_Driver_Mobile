@@ -319,10 +319,10 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
                       label: Text(_tripChipLabel(entry.value)),
                       selected: isSelected,
                       showCheckmark: false,
-                      selectedColor: AppTheme.accentLime,
+                      selectedColor: AppTheme.brandTeal,
                       backgroundColor: AppTheme.surfaceWhite,
                       side: BorderSide(
-                        color: isSelected ? AppTheme.accentLime : AppTheme.borderSlate,
+                        color: isSelected ? AppTheme.brandTeal : AppTheme.borderSlate,
                       ),
                       labelStyle: TextStyle(
                         color: isSelected ? AppTheme.onAccent : AppTheme.textPrimary,
@@ -442,7 +442,7 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
                       style: const TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w900,
-                        color: AppTheme.accentLime,
+                        color: AppTheme.brandTeal,
                       ),
                     ),
                   ],
@@ -540,7 +540,7 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
                         ),
                         child: const Icon(
                           Icons.account_balance_wallet_outlined,
-                          color: AppTheme.accentLime,
+                          color: AppTheme.brandTeal,
                           size: 15,
                         ),
                       ),

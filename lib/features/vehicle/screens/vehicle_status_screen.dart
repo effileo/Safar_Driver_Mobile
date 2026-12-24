@@ -261,10 +261,10 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
                         label: Text(entry.value.plateNo),
                         selected: selected,
                         showCheckmark: false,
-                        selectedColor: AppTheme.accentLime,
+                        selectedColor: AppTheme.brandTeal,
                         backgroundColor: AppTheme.surfaceWhite,
                         side: BorderSide(
-                          color: selected ? AppTheme.accentLime : AppTheme.borderSlate,
+                          color: selected ? AppTheme.brandTeal : AppTheme.borderSlate,
                         ),
                         labelStyle: TextStyle(
                           color: selected ? AppTheme.onAccent : AppTheme.textPrimary,
@@ -530,7 +530,7 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
     final (Color iconBg, Color iconBorder, Color iconFg) = isBlocked || isRejected
         ? (AppTheme.dangerBg, AppTheme.dangerBorder, AppTheme.dangerFg)
         : (isApproved
-            ? (AppTheme.mintSurface, AppTheme.mintBorder, AppTheme.accentLime)
+            ? (AppTheme.mintSurface, AppTheme.mintBorder, AppTheme.brandTeal)
             : (AppTheme.elevatedSurface, AppTheme.borderSlate, AppTheme.textSecondary));
 
     return Card(

@@ -244,10 +244,10 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
                     label: Text(_filterLabel(filter)),
                     selected: selected,
                     showCheckmark: false,
-                    selectedColor: AppTheme.accentLime,
+                    selectedColor: AppTheme.brandTeal,
                     backgroundColor: AppTheme.surfaceWhite,
                     side: BorderSide(
-                      color: selected ? AppTheme.accentLime : AppTheme.borderSlate,
+                      color: selected ? AppTheme.brandTeal : AppTheme.borderSlate,
                     ),
                     labelStyle: TextStyle(
                       color: selected ? AppTheme.onAccent : AppTheme.textPrimary,
@@ -373,7 +373,7 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
                     ),
                     child: const Icon(
                       Icons.airport_shuttle_rounded,
-                      color: AppTheme.accentLime,
+                      color: AppTheme.brandTeal,
                       size: 18,
                     ),
                   ),
@@ -401,7 +401,7 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
                         '${t.officialFareEtb.toStringAsFixed(0)} ETB',
                         style: const TextStyle(
                           fontWeight: FontWeight.w800,
-                          color: AppTheme.accentLime,
+                          color: AppTheme.brandTeal,
                           fontSize: 13,
                         ),
                       ),
@@ -431,7 +431,7 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
                     value: occupancy,
                     minHeight: 6,
                     backgroundColor: AppTheme.elevatedSurface,
-                    valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.accentLime),
+                    valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.brandTeal),
                   ),
                 ),
               ],
@@ -509,7 +509,7 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
                       style: const TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w800,
-                        color: AppTheme.accentLime,
+                        color: AppTheme.brandTeal,
                       ),
                     ),
                   ],

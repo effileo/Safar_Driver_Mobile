@@ -67,7 +67,7 @@ class OfflineBanner extends StatelessWidget {
             key: const Key('offline_banner_ussd_btn'),
             onPressed: onOpenUssd,
             style: TextButton.styleFrom(
-              foregroundColor: AppTheme.accentLime,
+              foregroundColor: AppTheme.brandTeal,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               minimumSize: Size.zero,
             ),

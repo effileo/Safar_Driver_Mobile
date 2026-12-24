@@ -9,6 +9,6 @@ void main() {
 
   testWidgets('Driver app smoke test renders SAFAR DRIVER sign-in', (WidgetTester tester) async {
     await tester.pumpWidget(const SafarDriverApp(skipAutoRestore: true));
-    expect(find.text('SAFAR DRIVER'), findsOneWidget);
+    expect(find.bySemanticsLabel('SAFAR DRIVER'), findsOneWidget);
   });
 }

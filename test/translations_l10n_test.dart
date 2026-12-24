@@ -70,6 +70,7 @@ DriverTripModel _sampleTrip({
 /// Loads the app's own letters. The default test font is far wider.
 Future<void> loadAppFonts() async {
   const families = {
+    'Outfit': ['Outfit-Light', 'Outfit-Regular', 'Outfit-Medium', 'Outfit-SemiBold'],
     'Roboto': ['Roboto-Regular', 'Roboto-Medium', 'Roboto-Bold'],
     'NotoSansEthiopic': ['NotoSansEthiopic-Regular', 'NotoSansEthiopic-Bold'],
     'SafarSymbols': ['SafarSymbols'],

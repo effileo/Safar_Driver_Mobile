@@ -1,0 +1,231 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:safar_driver_mobile/core/config/app_config.dart';
+import 'package:safar_driver_mobile/core/l10n/app_localizations.dart';
+import 'package:safar_driver_mobile/core/l10n/oromo_material_localizations.dart';
+import 'package:safar_driver_mobile/core/network/api_client.dart';
+import 'package:safar_driver_mobile/core/storage/local_cache.dart';
+import 'package:safar_driver_mobile/core/theme/app_theme.dart';
+import 'package:safar_driver_mobile/features/auth/screens/login_screen.dart';
+import 'package:safar_driver_mobile/features/auth/services/auth_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+const List<Size> _testSizes = <Size>[
+  Size(360, 640),
+  Size(420, 900),
+  Size(1280, 800),
+];
+
+/// Loads the app's bundled fonts including Outfit so layout tests use real metrics.
+Future<void> _loadAppFonts() async {
+  const families = <String, List<String>>{
+    'Outfit': <String>[
+      'Outfit-Light',
+      'Outfit-Regular',
+      'Outfit-Medium',
+      'Outfit-SemiBold',
+    ],
+    'Roboto': <String>['Roboto-Regular', 'Roboto-Medium', 'Roboto-Bold'],
+    'NotoSansEthiopic': <String>[
+      'NotoSansEthiopic-Regular',
+      'NotoSansEthiopic-Bold',
+    ],
+    'SafarSymbols': <String>['SafarSymbols'],
+  };
+  for (final entry in families.entries) {
+    final loader = FontLoader(entry.key);
+    for (final file in entry.value) {
+      final bytes = File('assets/fonts/$file.ttf').readAsBytesSync();
+      loader.addFont(Future.value(ByteData.sublistView(bytes)));
+    }
+    await loader.load();
+  }
+}
+
+Widget _buildTestHarness({
+  required AuthService authService,
+  required LanguageController languageController,
+  String? noticeMessage,
+  Key? screenKey,
+}) {
+  return MaterialApp(
+    theme: AppTheme.light,
+    locale: AppLocalizations.localeFor(languageController.lang),
+    supportedLocales: const <Locale>[
+      Locale('en'),
+      Locale('am'),
+      Locale('om'),
+    ],
+    localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+      OromoMaterialLocalizationsDelegate(),
+      OromoWidgetsLocalizationsDelegate(),
+      OromoCupertinoLocalizationsDelegate(),
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+    ],
+    home: LoginScreen(
+      key: screenKey,
+      authService: authService,
+      languageController: languageController,
+      noticeMessage: noticeMessage,
+      onAuthenticated: (_) {},
+      onBackToLanding: () {},
+    ),
+  );
+}
+
+void main() {
+  setUpAll(_loadAppFonts);
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+
+  testWidgets('LoginScreen normal layout fits without exception across sizes and languages',
+      (tester) async {
+    addTearDown(tester.view.reset);
+    final authService = AuthService(
+      apiClient: ApiClient(
+        client: MockClient((_) async => http.Response('{"success":true,"data":{}}', 200)),
+      ),
+      localCache: LocalCache(),
+    );
+
+    for (final size in _testSizes) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+
+      for (final lang in AppConfig.supportedLanguages) {
+        final langCtrl = LanguageController(lang);
+        await tester.pumpWidget(
+          _buildTestHarness(
+            screenKey: ValueKey<String>('normal-$size-$lang'),
+            authService: authService,
+            languageController: langCtrl,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'normal $lang at ${size.width}x${size.height}',
+        );
+      }
+    }
+  });
+
+  testWidgets('LoginScreen with notice fits without exception across sizes and languages',
+      (tester) async {
+    addTearDown(tester.view.reset);
+    final authService = AuthService(
+      apiClient: ApiClient(
+        client: MockClient((_) async => http.Response('{"success":true,"data":{}}', 200)),
+      ),
+      localCache: LocalCache(),
+    );
+
+    for (final size in _testSizes) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+
+      for (final lang in AppConfig.supportedLanguages) {
+        final langCtrl = LanguageController(lang);
+        await tester.pumpWidget(
+          _buildTestHarness(
+            screenKey: ValueKey<String>('notice-$size-$lang'),
+            authService: authService,
+            languageController: langCtrl,
+            noticeMessage: langCtrl.tr('session_expired_message'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('login_notice_banner')),
+          findsOneWidget,
+          reason: 'notice banner $lang at ${size.width}x${size.height}',
+        );
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'notice $lang at ${size.width}x${size.height}',
+        );
+      }
+    }
+  });
+
+  testWidgets('LoginScreen locked (HTTP 423) fits without exception across sizes and languages',
+      (tester) async {
+    addTearDown(tester.view.reset);
+    final authService = AuthService(
+      apiClient: ApiClient(
+        client: MockClient((_) async {
+          return http.Response(
+            jsonEncode(<String, dynamic>{
+              'success': false,
+              'error': <String, dynamic>{
+                'code': 'ACCOUNT_LOCKED',
+                'message': 'Account temporarily locked due to too many failed attempts',
+                'details': <String, dynamic>{
+                  'remainingSeconds': 882,
+                },
+              },
+            }),
+            423,
+          );
+        }),
+      ),
+      localCache: LocalCache(),
+    );
+
+    for (final size in _testSizes) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+
+      for (final lang in AppConfig.supportedLanguages) {
+        final langCtrl = LanguageController(lang);
+        await tester.pumpWidget(
+          _buildTestHarness(
+            screenKey: ValueKey<String>('locked-$size-$lang'),
+            authService: authService,
+            languageController: langCtrl,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const Key('login_phone_field')),
+          '+251911482910',
+        );
+        await tester.enterText(
+          find.byKey(const Key('login_pin_field')),
+          '000000',
+        );
+        await tester.ensureVisible(find.byKey(const Key('login_submit_button')));
+        await tester.tap(find.byKey(const Key('login_submit_button')));
+        await tester.pump();
+
+        expect(
+          find.byKey(const Key('login_lockout_card')),
+          findsOneWidget,
+          reason: 'lockout card $lang at ${size.width}x${size.height}',
+        );
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'locked $lang at ${size.width}x${size.height}',
+        );
+      }
+    }
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+}

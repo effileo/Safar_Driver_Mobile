@@ -28,6 +28,7 @@ import 'features/vehicle/screens/vehicle_status_screen.dart';
 import 'features/vehicle/services/vehicle_service.dart';
 import 'shared/widgets/language_switcher.dart';
 import 'shared/widgets/offline_banner.dart';
+import 'shared/widgets/safar_brand.dart';
 
 void main() {
   runApp(const SafarDriverApp());
@@ -682,33 +683,21 @@ class _DriverShellState extends State<DriverShell> {
           preferredSize: Size.fromHeight(1),
           child: Divider(height: 1, color: AppTheme.borderSlate),
         ),
-        title: Row(
-          children: [
-            Container(
-              width: 28,
+        title: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: SafarLogo(
+              lang: widget.languageController.lang,
+              semanticLabel: tr('app_title'),
               height: 28,
-              decoration: const BoxDecoration(
-                color: AppTheme.accentLime,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.airport_shuttle_rounded,
-                color: Colors.black,
-                size: 16,
-              ),
+              dash: AppTheme.canvasBg,
             ),
-            const SizedBox(width: 9),
-            Flexible(
-              child: Text(
-                tr('app_title'),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
+          ),
         ),
         actions: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 11),
+          Center(
             child: LanguageSwitcher(
               currentLang: widget.languageController.lang,
               onSelected: (lang) {
@@ -728,12 +717,12 @@ class _DriverShellState extends State<DriverShell> {
               decoration: BoxDecoration(
                 color: AppTheme.surfaceWhite,
                 shape: BoxShape.circle,
-                border: Border.all(color: AppTheme.accentLime.withValues(alpha: 0.7)),
+                border: Border.all(color: AppTheme.brandTeal.withValues(alpha: 0.7)),
               ),
               child: Text(
                 widget.session.driver.initials,
                 style: const TextStyle(
-                  color: AppTheme.accentLime,
+                  color: AppTheme.brandTeal,
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
                 ),
