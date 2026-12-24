@@ -816,6 +816,8 @@ void main() {
       'LICENSE_EXPIRES_BEFORE_DEPARTURE',
       'PERMIT_EXPIRES_BEFORE_DEPARTURE',
       'TRIP_OVERLAP',
+      'RETURN_TOO_EARLY',
+      'RETURN_ROUTE_NOT_FOUND',
     ];
 
     test('formatApiError never shows error.message for known or unknown codes', () {
@@ -909,7 +911,8 @@ void main() {
     testWidgets('Trip published dialog and operator/passenger fallbacks are translated', (tester) async {
       useTallWindow(tester);
       final mockHttp = MockClient((req) async {
-        if (req.method == 'POST' && req.url.path.endsWith('/api/trips')) {
+        if (req.method == 'POST' && req.url.path.endsWith('/api/trips/round-trip')) {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
           return http.Response(
             jsonEncode({
               'data': {
@@ -917,7 +920,17 @@ void main() {
                   'id': 'trip-9876543210',
                   'origin': 'Addis Ababa',
                   'destination': 'Adama',
-                  'plannedDeparture': DateTime.utc(2028, 1, 1, 8, 0).toIso8601String(),
+                  'plannedDeparture': body['plannedDeparture'],
+                  'bookedSeats': 0,
+                  'capacity': 45,
+                  'officialFareEtb': 250,
+                  'status': 'Announced',
+                },
+                'returnTrip': {
+                  'id': 'trip-9876543211',
+                  'origin': 'Adama',
+                  'destination': 'Addis Ababa',
+                  'plannedDeparture': body['returnDeparture'],
                   'bookedSeats': 0,
                   'capacity': 45,
                   'officialFareEtb': 250,
@@ -1009,10 +1022,15 @@ void main() {
       await tester.tap(find.byKey(const Key('publish_trip_confirm_btn')));
       await tester.pumpAndSettle();
 
-      expect(
-        find.text(ctrl.tr('trip_published_live_body').replaceAll('{id}', 'trip-98765')),
-        findsOneWidget,
-      );
+      expect(find.text(ctrl.tr('both_trips_announced')), findsOneWidget);
+      expect(find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Addis Ababa → Adama'),
+        ), findsOneWidget);
+      expect(find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Adama → Addis Ababa'),
+        ), findsOneWidget);
       expect(find.text(ctrl.tr('channel_web_badge')), findsOneWidget);
       expect(find.text(ctrl.tr('channel_mobile_badge')), findsOneWidget);
 

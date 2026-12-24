@@ -38,6 +38,121 @@ List<int> seatRows(int capacity) {
   return rows;
 }
 
+/// One front-to-back row in a vehicle's portrait seat layout.
+class SeatRowPlan {
+  /// Whether the driver seat sits on the left of this row.
+  final bool hasDriver;
+
+  /// Seats on the left side before the aisle, or total seats when [hasAisle]
+  /// is false.
+  final int leftCount;
+
+  /// Seats on the right side after the aisle (0 when [hasAisle] is false).
+  final int rightCount;
+
+  /// Whether an aisle separates left and right sides in this row.
+  final bool hasAisle;
+
+  /// 1-based passenger seat numbers in this row from left to right.
+  final List<int> seatNumbers;
+
+  const SeatRowPlan({
+    required this.hasDriver,
+    required this.leftCount,
+    required this.rightCount,
+    required this.hasAisle,
+    required this.seatNumbers,
+  });
+}
+
+/// Builds portrait front-to-back seat rows from [seatRows] with seats numbered
+/// `1..capacity` left to right.
+List<SeatRowPlan> seatRowPlans(int capacity) {
+  final rows = seatRows(capacity);
+  if (rows.isEmpty) return const <SeatRowPlan>[];
+
+  final isMinibus = capacity <= 18;
+  final plans = <SeatRowPlan>[];
+  var nextSeat = 1;
+
+  if (isMinibus) {
+    final frontCount = rows.first;
+    plans.add(
+      SeatRowPlan(
+        hasDriver: true,
+        leftCount: 0,
+        rightCount: frontCount,
+        hasAisle: true,
+        seatNumbers: List<int>.generate(frontCount, (_) => nextSeat++),
+      ),
+    );
+    for (var r = 1; r < rows.length; r++) {
+      final count = rows[r];
+      final isLast = r == rows.length - 1;
+      final seats = List<int>.generate(count, (_) => nextSeat++);
+      if (!isLast && count == 3) {
+        plans.add(
+          SeatRowPlan(
+            hasDriver: false,
+            leftCount: 2,
+            rightCount: 1,
+            hasAisle: true,
+            seatNumbers: seats,
+          ),
+        );
+      } else {
+        plans.add(
+          SeatRowPlan(
+            hasDriver: false,
+            leftCount: count,
+            rightCount: 0,
+            hasAisle: false,
+            seatNumbers: seats,
+          ),
+        );
+      }
+    }
+    return plans;
+  }
+
+  plans.add(
+    const SeatRowPlan(
+      hasDriver: true,
+      leftCount: 0,
+      rightCount: 0,
+      hasAisle: true,
+      seatNumbers: <int>[],
+    ),
+  );
+  for (var r = 0; r < rows.length; r++) {
+    final count = rows[r];
+    final isLast = r == rows.length - 1;
+    final seats = List<int>.generate(count, (_) => nextSeat++);
+    if (!isLast && count == 4) {
+      plans.add(
+        SeatRowPlan(
+          hasDriver: false,
+          leftCount: 2,
+          rightCount: 2,
+          hasAisle: true,
+          seatNumbers: seats,
+        ),
+      );
+    } else {
+      plans.add(
+        SeatRowPlan(
+          hasDriver: false,
+          leftCount: count,
+          rightCount: 0,
+          hasAisle: false,
+          seatNumbers: seats,
+        ),
+      );
+    }
+  }
+  return plans;
+}
+
 /// Horizontal top-down diagram of the vehicle's driver seat and passenger rows,
 /// facing right.
 class SeatPlan extends StatelessWidget {

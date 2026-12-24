@@ -56,10 +56,17 @@ class DriverHomeScreen extends StatefulWidget {
 class _DriverHomeScreenState extends State<DriverHomeScreen> {
   DriverComplianceProfile? _profile;
   DemandResponse? _demand;
+  DemandResponse? _returnDemand;
   int _selectedCorridorIndex = 0;
-  DateTime _selectedDate = DateTime.now();
+  late DateTime _selectedDate;
+  late DateTime _returnDate;
+
+  /// Return day being loaded; the page keeps the old day until it arrives.
+  DateTime? _pendingReturnDate;
   bool _isLoading = false;
   String? _errorMessage;
+
+  String get _lang => widget.languageController?.lang ?? 'EN';
 
   String _tr(String key) =>
       widget.languageController?.tr(key) ?? AppLocalizations.translate('EN', key);
@@ -69,10 +76,13 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   bool get _isOffline => widget.isOfflineListenable?.value ?? widget.isOffline;
 
   bool get _isShowingSavedData =>
-      (_demand?.isFromCache ?? false) || (_profile?.isFromCache ?? false);
+      (_demand?.isFromCache ?? false) ||
+      (_returnDemand?.isFromCache ?? false) ||
+      (_profile?.isFromCache ?? false);
 
   DateTime? get _savedCachedAt {
     if (_demand?.isFromCache ?? false) return _demand?.cachedAt;
+    if (_returnDemand?.isFromCache ?? false) return _returnDemand?.cachedAt;
     if (_profile?.isFromCache ?? false) return _profile?.cachedAt;
     return null;
   }
@@ -84,6 +94,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedDate = _now();
+    _returnDate = _selectedDate;
     _lastRefreshSignal = widget.refreshSignal;
     _profile = widget.initialProfile;
     _demand = widget.initialDemand;
@@ -104,10 +116,17 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
 
   Future<void> _selectDemandDate(DateTime target) async {
     if (_isSameCalendarDay(target, _selectedDate)) return;
+    final targetDay = DateTime(target.year, target.month, target.day);
+    final returnDay =
+        DateTime(_returnDate.year, _returnDate.month, _returnDate.day);
     setState(() {
       _selectedDate = target;
+      if (returnDay.isBefore(targetDay)) {
+        _returnDate = target;
+      }
       // Never leave the previous day's numbers visible while loading a new day.
       _demand = null;
+      _returnDemand = null;
       _selectedCorridorIndex = 0;
       _errorMessage = null;
     });
@@ -115,7 +134,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   }
 
   Future<void> _pickDemandDate() async {
-    final now = DateTime.now();
+    final now = _now();
     final picked = await showDatePicker(
       context: context,
       initialDate: _selectedDate,
@@ -124,6 +143,57 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     );
     if (picked != null && mounted) {
       await _selectDemandDate(picked);
+    }
+  }
+
+  Future<void> _selectReturnDemandDate(DateTime target) async {
+    final selectedDay =
+        DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day);
+    final targetDay = DateTime(target.year, target.month, target.day);
+    final clamped = targetDay.isBefore(selectedDay) ? _selectedDate : target;
+    if (_isSameCalendarDay(clamped, _pendingReturnDate ?? _returnDate)) return;
+
+    if (_isSameCalendarDay(clamped, _selectedDate)) {
+      _loadToken++;
+      setState(() {
+        _returnDate = clamped;
+        _pendingReturnDate = null;
+        _returnDemand = null;
+        _isLoading = false;
+        _errorMessage = null;
+      });
+      if (_demand == null && widget.dashboardService != null) {
+        await _loadDashboard();
+      }
+      return;
+    }
+
+    await _loadReturnDemand(clamped);
+  }
+
+  Future<void> _pickReturnDemandDate() async {
+    final firstDate = DateTime(
+      _selectedDate.year,
+      _selectedDate.month,
+      _selectedDate.day,
+    );
+    final lastDate = firstDate.add(const Duration(days: 60));
+    var initialDate = DateTime(
+      _returnDate.year,
+      _returnDate.month,
+      _returnDate.day,
+    );
+    if (initialDate.isBefore(firstDate)) initialDate = firstDate;
+    if (initialDate.isAfter(lastDate)) initialDate = lastDate;
+
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: firstDate,
+      lastDate: lastDate,
+    );
+    if (picked != null && mounted) {
+      await _selectReturnDemandDate(picked);
     }
   }
 
@@ -178,7 +248,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     if (service == null || !mounted) return;
     final token = ++_loadToken;
     final requestedDate = _formatApiDate(_selectedDate);
+    final sameReturnDay = _isSameCalendarDay(_selectedDate, _returnDate);
+    final requestedReturnDate = _formatApiDate(_returnDate);
     setState(() {
+      _pendingReturnDate = null;
       _isLoading = true;
       _errorMessage = null;
     });
@@ -188,9 +261,15 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
       if (!mounted || token != _loadToken) return;
       final demand = await service.fetchDemand(date: requestedDate);
       if (!mounted || token != _loadToken) return;
+      DemandResponse? returnDemand;
+      if (!sameReturnDay) {
+        returnDemand = await service.fetchDemand(date: requestedReturnDate);
+        if (!mounted || token != _loadToken) return;
+      }
       setState(() {
         _profile = profile;
         _demand = demand;
+        _returnDemand = sameReturnDay ? null : returnDemand;
         if (_selectedCorridorIndex >= demand.corridors.length) {
           _selectedCorridorIndex = 0;
         }
@@ -203,12 +282,99 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
           _demand = null;
           _selectedCorridorIndex = 0;
         }
+        if (sameReturnDay ||
+            (_returnDemand != null && _returnDemand!.date != requestedReturnDate)) {
+          _returnDemand = null;
+        }
+        // Without its numbers the other day would read as nobody waiting.
+        if (_returnDemand == null) _returnDate = _selectedDate;
       });
     } finally {
       if (mounted && token == _loadToken) {
         setState(() => _isLoading = false);
       }
     }
+  }
+
+  Future<void> _loadReturnDemand(DateTime day) async {
+    final service = widget.dashboardService;
+    if (service == null || !mounted) return;
+    if (_profile == null || _demand == null) {
+      setState(() {
+        _returnDate = day;
+        _returnDemand = null;
+      });
+      return _loadDashboard();
+    }
+    final token = ++_loadToken;
+    final requestedReturnDate = _formatApiDate(day);
+    setState(() {
+      _pendingReturnDate = day;
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final returnDemand = await service.fetchDemand(date: requestedReturnDate);
+      if (!mounted || token != _loadToken) return;
+      setState(() {
+        _returnDate = day;
+        _returnDemand = returnDemand;
+      });
+    } on ApiException catch (e) {
+      if (!mounted || token != _loadToken) return;
+      setState(() {
+        _errorMessage = AppLocalizations.formatApiError(e, _tr);
+      });
+    } finally {
+      if (mounted && token == _loadToken) {
+        setState(() {
+          _isLoading = false;
+          _pendingReturnDate = null;
+        });
+      }
+    }
+  }
+
+  String _formatClock(TimeOfDay t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  DirectionDemand _resolveReturnDirection(CorridorDemand corridor) {
+    if (_isSameCalendarDay(_selectedDate, _returnDate)) {
+      return corridor.returnDirection;
+    }
+    final returnCorridors = _returnDemand?.corridors;
+    if (returnCorridors != null) {
+      for (final c in returnCorridors) {
+        if (c.corridorKey == corridor.corridorKey) {
+          return c.returnDirection;
+        }
+      }
+    }
+    return DirectionDemand(
+      routeId: corridor.returnDirection.routeId,
+      origin: corridor.returnDirection.origin,
+      originStationName: corridor.returnDirection.originStationName,
+      destination: corridor.returnDirection.destination,
+      destinationStationName: corridor.returnDirection.destinationStationName,
+      officialFareEtb: corridor.returnDirection.officialFareEtb,
+      reservedSeats: 0,
+      requestedSeats: 0,
+      totalWaiting: 0,
+      timeWindows: const <DemandTimeSlot>[],
+    );
+  }
+
+  String _formatDemandDayChip(DateTime date) {
+    final now = _now();
+    final tomorrow = now.add(const Duration(days: 1));
+    if (_isSameCalendarDay(date, now)) return _tr('today_word');
+    if (_isSameCalendarDay(date, tomorrow)) return _tr('tomorrow_word');
+    return EthiopianTime.formatShortDate(
+      EthiopianTime.fromEthiopianWall(date.year, date.month, date.day, 12, 0),
+      now: now,
+      lang: _lang,
+    );
   }
 
   Future<void> _openAnnounceSheet(CorridorDemand corridor) async {
@@ -278,6 +444,23 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
         DateTime.utc(defaultWall.year, defaultWall.month, defaultWall.day);
     var selectedEthTime =
         TimeOfDay(hour: defaultWall.hour, minute: defaultWall.minute);
+
+    final initialReturnUtc = _defaultReturnDepartureUtc(
+      defaultDepUtc,
+      corridor.estimatedDurationMinutes,
+    );
+    final initialReturnWall = EthiopianTime.toEthiopianWall(initialReturnUtc);
+    var selectedReturnEthDate = DateTime.utc(
+      initialReturnWall.year,
+      initialReturnWall.month,
+      initialReturnWall.day,
+    );
+    var selectedReturnEthTime = TimeOfDay(
+      hour: initialReturnWall.hour,
+      minute: initialReturnWall.minute,
+    );
+    var returnEditedByDriver = false;
+
     var isPublishing = false;
     String? sheetError;
 
@@ -289,15 +472,57 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
           selectedEthTime.minute,
         );
 
+    DateTime chosenReturnDepartureUtc() => EthiopianTime.fromEthiopianWall(
+          selectedReturnEthDate.year,
+          selectedReturnEthDate.month,
+          selectedReturnEthDate.day,
+          selectedReturnEthTime.hour,
+          selectedReturnEthTime.minute,
+        );
+
+    void applyDefaultReturnFromGoing() {
+      if (returnEditedByDriver) return;
+      final defaultRetUtc = _defaultReturnDepartureUtc(
+        chosenDepartureUtc(),
+        corridor.estimatedDurationMinutes,
+      );
+      final retWall = EthiopianTime.toEthiopianWall(defaultRetUtc);
+      selectedReturnEthDate =
+          DateTime.utc(retWall.year, retWall.month, retWall.day);
+      selectedReturnEthTime =
+          TimeOfDay(hour: retWall.hour, minute: retWall.minute);
+    }
+
     String? validateSelection() {
-      final depUtc = chosenDepartureUtc();
-      if (!depUtc.isAfter(_now().toUtc())) {
+      final goingUtc = chosenDepartureUtc();
+      final returnUtc = chosenReturnDepartureUtc();
+      if (!goingUtc.isAfter(_now().toUtc())) {
         return _tr('announce_past_time_error');
       }
-      if (profile.driver.licenseExpiry.toUtc().isBefore(depUtc)) {
+      final durationMinutes = corridor.estimatedDurationMinutes;
+      if (durationMinutes != null) {
+        final arrivalUtc = goingUtc.add(Duration(minutes: durationMinutes));
+        if (returnUtc.isBefore(arrivalUtc) || !returnUtc.isAfter(goingUtc)) {
+          final arrivalLabel = EthiopianTime.formatDeparture(
+            arrivalUtc,
+            now: _now(),
+            lang: _lang,
+          );
+          return _tr('return_after_arrival').replaceAll('{time}', arrivalLabel);
+        }
+      } else {
+        if (!returnUtc.isAfter(goingUtc)) {
+          return _tr('error_return_too_early');
+        }
+      }
+      final licenseExpiryUtc = profile.driver.licenseExpiry.toUtc();
+      if (licenseExpiryUtc.isBefore(goingUtc) ||
+          licenseExpiryUtc.isBefore(returnUtc)) {
         return _tr('error_license_expires_before_departure');
       }
-      if (selectedVehicle.permitExpiry.toUtc().isBefore(depUtc)) {
+      final permitExpiryUtc = selectedVehicle.permitExpiry.toUtc();
+      if (permitExpiryUtc.isBefore(goingUtc) ||
+          permitExpiryUtc.isBefore(returnUtc)) {
         return _tr('error_permit_expires_before_departure');
       }
       return null;
@@ -316,10 +541,17 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
         builder: (ctx) {
           return StatefulBuilder(
             builder: (ctx, setSheetState) {
-              final direction = isOutbound ? corridor.outbound : corridor.returnDirection;
+              final goingDirection =
+                  isOutbound ? corridor.outbound : corridor.returnDirection;
+              final returnDirection =
+                  isOutbound ? corridor.returnDirection : corridor.outbound;
               final maxCapacity = selectedVehicle.seatCapacity;
               final validationError = validateSelection();
               final displayError = validationError ?? sheetError;
+              final durationMinutes = corridor.estimatedDurationMinutes;
+              final estimatedArrivalUtc = durationMinutes != null
+                  ? chosenDepartureUtc().add(Duration(minutes: durationMinutes))
+                  : null;
 
               Future<void> pickDate() async {
                 final todayWall = EthiopianTime.todayEthiopianDate(now: _now());
@@ -344,6 +576,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                   setSheetState(() {
                     selectedEthDate =
                         DateTime.utc(picked.year, picked.month, picked.day);
+                    applyDefaultReturnFromGoing();
                     sheetError = null;
                   });
                 }
@@ -362,6 +595,57 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                 if (picked != null && ctx.mounted) {
                   setSheetState(() {
                     selectedEthTime = picked;
+                    applyDefaultReturnFromGoing();
+                    sheetError = null;
+                  });
+                }
+              }
+
+              Future<void> pickReturnDate() async {
+                final firstDate = DateTime(
+                  selectedEthDate.year,
+                  selectedEthDate.month,
+                  selectedEthDate.day,
+                );
+                final lastDate = firstDate.add(const Duration(days: 60));
+                var initialDate = DateTime(
+                  selectedReturnEthDate.year,
+                  selectedReturnEthDate.month,
+                  selectedReturnEthDate.day,
+                );
+                if (initialDate.isBefore(firstDate)) initialDate = firstDate;
+                if (initialDate.isAfter(lastDate)) initialDate = lastDate;
+
+                final picked = await showDatePicker(
+                  context: ctx,
+                  initialDate: initialDate,
+                  firstDate: firstDate,
+                  lastDate: lastDate,
+                );
+                if (picked != null && ctx.mounted) {
+                  setSheetState(() {
+                    returnEditedByDriver = true;
+                    selectedReturnEthDate =
+                        DateTime.utc(picked.year, picked.month, picked.day);
+                    sheetError = null;
+                  });
+                }
+              }
+
+              Future<void> pickReturnTime() async {
+                final picked = await showTimePicker(
+                  context: ctx,
+                  initialTime: selectedReturnEthTime,
+                  builder: (context, child) => MediaQuery(
+                    data: MediaQuery.of(context)
+                        .copyWith(alwaysUse24HourFormat: true),
+                    child: child!,
+                  ),
+                );
+                if (picked != null && ctx.mounted) {
+                  setSheetState(() {
+                    returnEditedByDriver = true;
+                    selectedReturnEthTime = picked;
                     sheetError = null;
                   });
                 }
@@ -421,7 +705,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                                 ],
                               ),
                               const SizedBox(height: 10),
-                              // Outbound / Return toggle
+                              // Starting direction toggle (return trip is always the reverse)
                               Container(
                                 padding: const EdgeInsets.all(4),
                                 decoration: BoxDecoration(
@@ -433,7 +717,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                                     Expanded(
                                       child: _DirectionTab(
                                         label:
-                                            '${_tr('outbound_label')} (${corridor.outbound.totalWaiting})',
+                                            _tr('starting_from').replaceAll('{city}', corridor.outbound.origin),
                                         selected: isOutbound,
                                         onTap: () => setSheetState(() {
                                           isOutbound = true;
@@ -444,46 +728,12 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                                     Expanded(
                                       child: _DirectionTab(
                                         label:
-                                            '${_tr('return_label')} (${corridor.returnDirection.totalWaiting})',
+                                            _tr('starting_from').replaceAll('{city}', corridor.returnDirection.origin),
                                         selected: !isOutbound,
                                         onTap: () => setSheetState(() {
                                           isOutbound = false;
                                           sheetError = null;
                                         }),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 12,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppTheme.surfaceWhite,
-                                  borderRadius: BorderRadius.circular(22),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      '${direction.origin} → ${direction.destination}',
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppTheme.textPrimary,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      eligibleVehicles.length == 1
-                                          ? '${_tr('station_label')}: ${direction.originStationName} • ${selectedVehicle.plateNo} (${selectedVehicle.seatCapacity} ${_tr('seats_word')})'
-                                          : '${_tr('station_label')}: ${direction.originStationName}',
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        color: AppTheme.textMuted,
                                       ),
                                     ),
                                   ],
@@ -526,104 +776,224 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                                 ),
                               ],
                               const SizedBox(height: 12),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      _tr('departure_time_label'),
+                              // Going trip group
+                              _TripGroupCard(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    Text(
+                                      _tr('going_trip_title'),
                                       style: const TextStyle(
                                         fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppTheme.textSecondary,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppTheme.brandTeal,
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    _tr('ethiopian_time_label'),
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppTheme.coralText,
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${goingDirection.origin} → ${goingDirection.destination}',
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppTheme.textPrimary,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      eligibleVehicles.length == 1
+                                          ? '${_tr('station_label')}: ${goingDirection.originStationName} • ${selectedVehicle.plateNo} (${selectedVehicle.seatCapacity} ${_tr('seats_word')})'
+                                          : '${_tr('station_label')}: ${goingDirection.originStationName}',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: AppTheme.textMuted,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            _tr('departure_time_label'),
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppTheme.textSecondary,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Flexible(
+                                          child: Text(
+                                            _tr('ethiopian_time_label'),
+                                            textAlign: TextAlign.end,
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppTheme.coralText,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          flex: 3,
+                                          child: _SheetDateTimeButton(
+                                            key: const Key(
+                                              'announce_date_picker_btn',
+                                            ),
+                                            icon: Icons.calendar_today_outlined,
+                                            label: EthiopianTime.formatWallDate(
+                                              selectedEthDate,
+                                            ),
+                                            onPressed:
+                                                isPublishing ? null : pickDate,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          flex: 2,
+                                          child: _SheetDateTimeButton(
+                                            key: const Key(
+                                              'announce_time_picker_btn',
+                                            ),
+                                            icon: Icons.schedule_rounded,
+                                            label: _formatClock(selectedEthTime),
+                                            onPressed:
+                                                isPublishing ? null : pickTime,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    if (estimatedArrivalUtc != null) ...[
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        _tr('arrives_about').replaceAll(
+                                          '{time}',
+                                          EthiopianTime.formatDeparture(
+                                            estimatedArrivalUtc,
+                                            now: _now(),
+                                            lang: _lang,
+                                          ),
+                                        ),
+                                        key: const Key('announce_arrives_about'),
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppTheme.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
                               ),
-                              const SizedBox(height: 8),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    flex: 3,
-                                    child: OutlinedButton.icon(
-                                      key: const Key('announce_date_picker_btn'),
-                                      style: OutlinedButton.styleFrom(
-                                        minimumSize: const Size(0, 48),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 12,
-                                        ),
-                                        backgroundColor: AppTheme.surfaceWhite,
-                                        foregroundColor: AppTheme.textPrimary,
-                                        side: const BorderSide(
-                                          color: AppTheme.sandLine,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(16),
-                                        ),
-                                      ),
-                                      onPressed: isPublishing ? null : pickDate,
-                                      icon: const Icon(
-                                        Icons.calendar_today_outlined,
-                                        size: 16,
-                                        color: AppTheme.brandTeal,
-                                      ),
-                                      label: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          EthiopianTime.formatWallDate(selectedEthDate),
-                                          maxLines: 1,
-                                        ),
+                              const SizedBox(height: 12),
+                              // Return trip group
+                              _TripGroupCard(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    Text(
+                                      _tr('return_trip_title'),
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppTheme.coralText,
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    flex: 2,
-                                    child: OutlinedButton.icon(
-                                      key: const Key('announce_time_picker_btn'),
-                                      style: OutlinedButton.styleFrom(
-                                        minimumSize: const Size(0, 48),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 12,
-                                        ),
-                                        backgroundColor: AppTheme.surfaceWhite,
-                                        foregroundColor: AppTheme.textPrimary,
-                                        side: const BorderSide(
-                                          color: AppTheme.sandLine,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(16),
-                                        ),
-                                      ),
-                                      onPressed: isPublishing ? null : pickTime,
-                                      icon: const Icon(
-                                        Icons.schedule_rounded,
-                                        size: 16,
-                                        color: AppTheme.brandTeal,
-                                      ),
-                                      label: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          '${selectedEthTime.hour.toString().padLeft(2, '0')}:'
-                                          '${selectedEthTime.minute.toString().padLeft(2, '0')}',
-                                          maxLines: 1,
-                                        ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${returnDirection.origin} → ${returnDirection.destination}',
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppTheme.textPrimary,
                                       ),
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      '${_tr('station_label')}: ${returnDirection.originStationName}',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: AppTheme.textMuted,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.end,
+                                      children: [
+                                        Expanded(
+                                          flex: 3,
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              Text(
+                                                _tr('return_date_label'),
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: AppTheme.textSecondary,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 6),
+                                              _SheetDateTimeButton(
+                                                key: const Key(
+                                                  'announce_return_date',
+                                                ),
+                                                icon: Icons
+                                                    .calendar_today_outlined,
+                                                label: EthiopianTime
+                                                    .formatWallDate(
+                                                  selectedReturnEthDate,
+                                                ),
+                                                onPressed: isPublishing
+                                                    ? null
+                                                    : pickReturnDate,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          flex: 2,
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              Text(
+                                                _tr('return_time_label'),
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: AppTheme.textSecondary,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 6),
+                                              _SheetDateTimeButton(
+                                                key: const Key(
+                                                  'announce_return_time',
+                                                ),
+                                                icon: Icons.schedule_rounded,
+                                                label: _formatClock(
+                                                  selectedReturnEthTime,
+                                                ),
+                                                onPressed: isPublishing
+                                                    ? null
+                                                    : pickReturnTime,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
                               ),
                               const SizedBox(height: 12),
                               KeyedSubtree(
@@ -679,7 +1049,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                                     ),
                                     const SizedBox(width: 8),
                                     Text(
-                                      '${direction.officialFareEtb.toStringAsFixed(2)} ETB',
+                                      '${goingDirection.officialFareEtb.toStringAsFixed(2)} ETB',
                                       style: const TextStyle(
                                         color: AppTheme.primaryTeal,
                                         fontWeight: FontWeight.w800,
@@ -739,9 +1109,12 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                                                   });
                                                   return;
                                                 }
-                                                final routeId = direction.routeId;
-                                                if (routeId == null ||
-                                                    routeId.trim().isEmpty) {
+                                                final goingRouteId = goingDirection.routeId;
+                                                final returnRouteId = returnDirection.routeId;
+                                                if (goingRouteId == null ||
+                                                    goingRouteId.trim().isEmpty ||
+                                                    returnRouteId == null ||
+                                                    returnRouteId.trim().isEmpty) {
                                                   setSheetState(() {
                                                     sheetError = _tr(
                                                       'direction_unavailable_error',
@@ -755,17 +1128,20 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                                                 });
                                                 try {
                                                   final depUtc = chosenDepartureUtc();
+                                                  final retUtc = chosenReturnDepartureUtc();
                                                   final created =
-                                                      await service.announceTrip(
-                                                    routeId: routeId,
+                                                      await service.announceRoundTrip(
+                                                    routeId: goingRouteId,
                                                     vehicleId: selectedVehicle.id,
                                                     plannedDeparture: depUtc,
+                                                    returnDeparture: retUtc,
                                                     offeredSeats: offeredSeats,
                                                   );
                                                   if (!ctx.mounted) return;
                                                   Navigator.of(ctx).pop();
-                                                  widget.onTripPublished?.call(created);
-                                                  await _showTripPublishedDialog(
+                                                  widget.onTripPublished?.call(created.trip);
+                                                  widget.onTripPublished?.call(created.returnTrip);
+                                                  await _showRoundTripPublishedDialog(
                                                     created,
                                                   );
                                                   if (!mounted) return;
@@ -806,76 +1182,122 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     }
   }
 
-  Future<void> _showTripPublishedDialog(DriverTripModel trip) async {
+  String _formatTripRoute(DriverTripModel trip) {
+    if (trip.origin.isNotEmpty && trip.destination.isNotEmpty) {
+      return '${trip.origin} → ${trip.destination}';
+    }
+    return trip.route;
+  }
+
+  String _formatTripDeparture(DriverTripModel trip) {
+    final departure = trip.plannedDeparture;
+    if (departure != null) {
+      final time =
+          EthiopianTime.formatDeparture(departure, now: _now(), lang: _lang);
+      final isToday = _isSameCalendarDay(
+        EthiopianTime.toEthiopianWall(departure.toUtc()),
+        EthiopianTime.toEthiopianWall(_now().toUtc()),
+      );
+      return isToday ? '${_tr('today_word')}, $time' : time;
+    }
+    return trip.departureTime;
+  }
+
+  Future<void> _showRoundTripPublishedDialog(RoundTripResult result) async {
     if (!mounted) return;
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: const BoxDecoration(
-                color: AppTheme.successBg,
-                shape: BoxShape.circle,
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: const BoxDecoration(
+                  color: AppTheme.successBg,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.check, color: AppTheme.successFg, size: 28),
               ),
-              child: const Icon(Icons.check, color: AppTheme.successFg, size: 28),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              _tr('trip_announced_title'),
-              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: AppTheme.brandTeal),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              _tr('trip_published_live_body').replaceAll(
-                '{id}',
-                trip.id.length > 10 ? trip.id.substring(0, 10) : trip.id,
+              const SizedBox(height: 12),
+              Text(
+                _tr('both_trips_announced'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.brandTeal,
+                ),
               ),
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 6,
-              children: [
-                StatusBadge(
-                  label: _tr('channel_web_badge'),
-                  tone: StatusTone.success,
-                  showDot: false,
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: AppTheme.mintSurface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppTheme.mintBorder),
                 ),
-                StatusBadge(
-                  label: _tr('channel_mobile_badge'),
-                  tone: StatusTone.success,
-                  showDot: false,
+                child: Column(
+                  children: [
+                    _PublishedTripLine(
+                      route: _formatTripRoute(result.trip),
+                      departure: _formatTripDeparture(result.trip),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: Divider(height: 1, color: AppTheme.mintBorder),
+                    ),
+                    _PublishedTripLine(
+                      route: _formatTripRoute(result.returnTrip),
+                      departure: _formatTripDeparture(result.returnTrip),
+                    ),
+                  ],
                 ),
-                const StatusBadge(
-                  label: '✓ *842# USSD',
-                  tone: StatusTone.success,
-                  showDot: false,
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                alignment: WrapAlignment.center,
+                children: [
+                  StatusBadge(
+                    label: _tr('channel_web_badge'),
+                    tone: StatusTone.success,
+                    showDot: false,
+                  ),
+                  StatusBadge(
+                    label: _tr('channel_mobile_badge'),
+                    tone: StatusTone.success,
+                    showDot: false,
+                  ),
+                  const StatusBadge(
+                    label: '✓ *842# USSD',
+                    tone: StatusTone.success,
+                    showDot: false,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              if (widget.onOpenManifest != null) ...[
+                PrimaryButton(
+                  label: _tr('open_manifest_btn'),
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    widget.onOpenManifest!(result.trip);
+                  },
                 ),
+                const SizedBox(height: 8),
               ],
-            ),
-            const SizedBox(height: 16),
-            if (widget.onOpenManifest != null) ...[
               PrimaryButton(
-                label: _tr('open_manifest_btn'),
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                  widget.onOpenManifest!(trip);
-                },
+                label: _tr('back_to_demand_btn'),
+                variant: PrimaryButtonVariant.outlined,
+                onPressed: () => Navigator.of(ctx).pop(),
               ),
-              const SizedBox(height: 8),
             ],
-            PrimaryButton(
-              label: _tr('back_to_demand_btn'),
-              variant: PrimaryButtonVariant.outlined,
-              onPressed: () => Navigator.of(ctx).pop(),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -907,17 +1329,23 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             ? _tr('action_disabled_offline')
             : (isSavedData ? _tr('action_disabled_saved_data') : null);
 
-        final hasDemand =
-            selectedCorridor != null && selectedCorridor.totalWaiting > 0;
+        final isDifferentReturnDay = !_isSameCalendarDay(_selectedDate, _returnDate);
+        final effectiveReturnDir = selectedCorridor != null
+            ? _resolveReturnDirection(selectedCorridor)
+            : null;
+        final effectiveTotalWaiting = selectedCorridor != null
+            ? selectedCorridor.outbound.totalWaiting +
+                effectiveReturnDir!.totalWaiting
+            : 0;
+        final hasDemand = selectedCorridor != null &&
+            (effectiveTotalWaiting > 0 ||
+                (isDifferentReturnDay && selectedCorridor.totalWaiting > 0));
         final roadLabel = hasDemand
             ? _tr('demand_road_label')
                 .replaceAll('{a}', '${selectedCorridor.outbound.totalWaiting}')
                 .replaceAll('{from}', selectedCorridor.outbound.origin)
-                .replaceAll(
-                  '{b}',
-                  '${selectedCorridor.returnDirection.totalWaiting}',
-                )
-                .replaceAll('{to}', selectedCorridor.returnDirection.origin)
+                .replaceAll('{b}', '${effectiveReturnDir!.totalWaiting}')
+                .replaceAll('{to}', effectiveReturnDir.origin)
             : null;
 
         return HighlandPage(
@@ -926,11 +1354,12 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
           scene: DemandScene(
             outboundWaiting:
                 hasDemand ? selectedCorridor.outbound.totalWaiting : 0,
-            returnWaiting:
-                hasDemand ? selectedCorridor.returnDirection.totalWaiting : 0,
+            returnWaiting: hasDemand ? effectiveReturnDir!.totalWaiting : 0,
             semanticLabel: roadLabel,
           ),
-          overlay: hasDemand ? _buildSceneOverlay(selectedCorridor) : null,
+          overlay: hasDemand
+              ? _buildSceneOverlay(selectedCorridor, effectiveReturnDir!)
+              : null,
           children: [
             if (_isLoading) ...[
               const LinearProgressIndicator(minHeight: 2),
@@ -1046,7 +1475,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             else if (!hasDemand)
               _buildEmptyDemandCard(corridors)
             else
-              _buildDemandSummary(selectedCorridor),
+              _buildDemandSummary(selectedCorridor, effectiveReturnDir!),
             const SizedBox(height: 16),
             PrimaryButton(
               key: const Key('open_announce_trip_btn'),
@@ -1085,7 +1514,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             ],
             if (hasDemand) ...[
               const SizedBox(height: 16),
-              _buildPeakWindowCard(selectedCorridor),
+              _buildPeakWindowCard(selectedCorridor, effectiveTotalWaiting),
             ],
             const SizedBox(height: 14),
             Text(
@@ -1099,9 +1528,11 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     );
   }
 
-  Widget _buildSceneOverlay(CorridorDemand corridor) {
+  Widget _buildSceneOverlay(
+    CorridorDemand corridor,
+    DirectionDemand returnDir,
+  ) {
     final outbound = corridor.outbound;
-    final returnDir = corridor.returnDirection;
     final waitingLabel = _tr('waiting');
     return Align(
       alignment: Alignment.topCenter,
@@ -1150,7 +1581,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   }
 
   Widget _buildDateSelectorRow() {
-    final now = DateTime.now();
+    final now = _now();
     final tomorrow = now.add(const Duration(days: 1));
     final isToday = _isSameCalendarDay(_selectedDate, now);
     final isTomorrow = _isSameCalendarDay(_selectedDate, tomorrow);
@@ -1292,11 +1723,13 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     );
   }
 
-  Widget _buildDemandSummary(CorridorDemand corridor) {
+  Widget _buildDemandSummary(
+    CorridorDemand corridor,
+    DirectionDemand returnDir,
+  ) {
     final outbound = corridor.outbound;
-    final returnDir = corridor.returnDirection;
     final seatCapacity = _profile?.primaryVehicle?.seatCapacity ?? 0;
-    final headingText = _isSameCalendarDay(_selectedDate, DateTime.now())
+    final headingText = _isSameCalendarDay(_selectedDate, _now())
         ? _tr('corridor_demand_today')
         : '${_tr('corridor_demand_today').split('·').first.trim()} · ${_formatApiDate(_selectedDate)}';
     final fareText =
@@ -1329,6 +1762,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                   openLabel: _tr('open_word'),
                   direction: returnDir,
                   seatCapacity: seatCapacity,
+                  returnDayLabel: _formatDemandDayChip(_returnDate),
+                  onReturnDayTap: _pickReturnDemandDate,
                 ),
               ),
             ],
@@ -1428,7 +1863,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     );
   }
 
-  Widget _buildPeakWindowCard(CorridorDemand corridor) {
+  Widget _buildPeakWindowCard(CorridorDemand corridor, int effectiveTotalWaiting) {
     final windows = corridor.outbound.timeWindows;
     final capacity = _profile?.primaryVehicle?.seatCapacity;
 
@@ -1464,10 +1899,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                   ),
                 ),
                 StatusBadge(
-                  label: corridor.totalWaiting >= 20
+                  label: effectiveTotalWaiting >= 20
                       ? _tr('high_demand')
                       : _tr('moderate_demand'),
-                  tone: corridor.totalWaiting >= 20
+                  tone: effectiveTotalWaiting >= 20
                       ? StatusTone.info
                       : StatusTone.neutral,
                 ),
@@ -1645,6 +2080,8 @@ class _DemandDirectionTile extends StatelessWidget {
   final String openLabel;
   final DirectionDemand direction;
   final int seatCapacity;
+  final String? returnDayLabel;
+  final VoidCallback? onReturnDayTap;
 
   const _DemandDirectionTile({
     required this.badgeLabel,
@@ -1653,6 +2090,8 @@ class _DemandDirectionTile extends StatelessWidget {
     required this.openLabel,
     required this.direction,
     required this.seatCapacity,
+    this.returnDayLabel,
+    this.onReturnDayTap,
   });
 
   @override
@@ -1665,6 +2104,22 @@ class _DemandDirectionTile extends StatelessWidget {
     final barBg = isOutbound
         ? Colors.white.withValues(alpha: 0.22)
         : AppTheme.onAmber.withValues(alpha: 0.18);
+
+    final badgeWidget = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: badgeBg,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        badgeLabel,
+        style: TextStyle(
+          color: fg,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1679,22 +2134,58 @@ class _DemandDirectionTile extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: badgeBg,
-                  borderRadius: BorderRadius.circular(999),
+              if (returnDayLabel == null)
+                badgeWidget
+              else
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    badgeWidget,
+                    Semantics(
+                      button: true,
+                      child: Material(
+                        color: AppTheme.onAmber.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(999),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          key: const Key('demand_return_day'),
+                          onTap: onReturnDayTap,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.calendar_today_outlined,
+                                  size: 11,
+                                  color: fg,
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    returnDayLabel!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: fg,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                child: Text(
-                  badgeLabel,
-                  style: TextStyle(
-                    color: fg,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
               const SizedBox(height: 10),
               Text(
                 '${direction.origin} → ${direction.destination}',
@@ -1729,6 +2220,150 @@ class _DemandDirectionTile extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// Computes the default UTC return departure for a given going UTC departure.
+DateTime _defaultReturnDepartureUtc(
+  DateTime goingDepUtc,
+  int? estimatedDurationMinutes,
+) {
+  if (estimatedDurationMinutes == null) {
+    final goingWall = EthiopianTime.toEthiopianWall(goingDepUtc);
+    return EthiopianTime.fromEthiopianWall(
+      goingWall.year,
+      goingWall.month,
+      goingWall.day + 1,
+      7,
+      0,
+    );
+  }
+  final arrivalUtc = goingDepUtc.add(Duration(minutes: estimatedDurationMinutes));
+  final arrivalWall = EthiopianTime.toEthiopianWall(arrivalUtc);
+  final minReturnWall = EthiopianTime.toEthiopianWall(
+    arrivalUtc.add(const Duration(hours: 2)),
+  );
+  var roundedWall = DateTime.utc(
+    minReturnWall.year,
+    minReturnWall.month,
+    minReturnWall.day,
+    minReturnWall.hour,
+    minReturnWall.minute < 30 ? 0 : 30,
+  );
+  if (roundedWall.isBefore(minReturnWall)) {
+    roundedWall = roundedWall.add(const Duration(minutes: 30));
+  }
+  final isNight = roundedWall.hour > 18 ||
+      (roundedWall.hour == 18 && roundedWall.minute > 0) ||
+      roundedWall.hour < 5;
+  if (isNight) {
+    final nextMorningDay =
+        arrivalWall.hour < 5 ? arrivalWall.day : arrivalWall.day + 1;
+    return EthiopianTime.fromEthiopianWall(
+      arrivalWall.year,
+      arrivalWall.month,
+      nextMorningDay,
+      7,
+      0,
+    );
+  }
+  return roundedWall.subtract(EthiopianTime.offset);
+}
+
+class _TripGroupCard extends StatelessWidget {
+  final Widget child;
+
+  const _TripGroupCard({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceWhite,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppTheme.borderSlate),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _SheetDateTimeButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+
+  const _SheetDateTimeButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        backgroundColor: AppTheme.surfaceWhite,
+        foregroundColor: AppTheme.textPrimary,
+        side: const BorderSide(color: AppTheme.sandLine),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+      ),
+      onPressed: onPressed,
+      icon: Icon(icon, size: 16, color: AppTheme.brandTeal),
+      label: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(label, maxLines: 1),
+      ),
+    );
+  }
+}
+
+class _PublishedTripLine extends StatelessWidget {
+  final String route;
+  final String departure;
+
+  const _PublishedTripLine({
+    required this.route,
+    required this.departure,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          flex: 3,
+          child: Text(
+            route,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.textPrimary,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Flexible(
+          flex: 2,
+          child: Text(
+            departure,
+            textAlign: TextAlign.end,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.brandTeal,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -146,6 +146,7 @@ class AppLocalizations {
 
   static const Map<String, Map<String, String>> _strings = {
     'EN': {
+      'starting_from': 'From {city}',
       'going_trip_title':
           'Going',
       'return_trip_title':
@@ -539,6 +540,7 @@ class AppLocalizations {
       'passenger_word': 'Passenger',
     },
     'AM': {
+      'starting_from': 'ከ {city}',
       'going_trip_title':
           'የመሄጃ ጉዞ',
       'return_trip_title':
@@ -920,6 +922,7 @@ class AppLocalizations {
       'passenger_word': 'መንገደኛ',
     },
     'AO': {
+      'starting_from': '{city} irraa',
       'going_trip_title':
           'Imala deemsaa',
       'return_trip_title':

@@ -180,6 +180,7 @@ class CorridorDemand {
   final String label;
   final double officialFareEtb;
   final int? distanceKm;
+  final int? estimatedDurationMinutes;
   final DirectionDemand outbound;
   final DirectionDemand returnDirection;
   final int totalWaiting;
@@ -189,6 +190,7 @@ class CorridorDemand {
     required this.label,
     required this.officialFareEtb,
     required this.distanceKm,
+    this.estimatedDurationMinutes,
     required this.outbound,
     required this.returnDirection,
     required this.totalWaiting,
@@ -200,6 +202,8 @@ class CorridorDemand {
       label: (json['label'] as String?) ?? '',
       officialFareEtb: (json['officialFareEtb'] as num?)?.toDouble() ?? 0,
       distanceKm: (json['distanceKm'] as num?)?.toInt(),
+      estimatedDurationMinutes:
+          (json['estimatedDurationMinutes'] as num?)?.toInt(),
       outbound: DirectionDemand.fromJson(
         (json['outbound'] as Map<String, dynamic>?) ?? const <String, dynamic>{},
       ),

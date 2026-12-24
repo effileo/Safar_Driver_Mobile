@@ -12,6 +12,7 @@ import '../../../shared/widgets/status_badge.dart';
 import '../models/trip_model.dart';
 import '../services/trip_service.dart';
 import '../widgets/trip_scene.dart';
+import 'trip_seats_screen.dart';
 
 /// Trip Manifest & Delay/Cancel Alert screen matching Figma Driver / 06 & 07.
 class TripManifestScreen extends StatefulWidget {
@@ -330,6 +331,35 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
                   isSavedData: isSavedData,
                 ),
                 const SizedBox(height: 16),
+                if (trip.capacity > 0) ...[
+                  OutlinedButton.icon(
+                    key: const Key('manifest_view_seats_btn'),
+                    onPressed: () {
+                      final currentData = data!;
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => TripSeatsScreen(
+                            trip: trip,
+                            manifest: currentData.manifest,
+                            isFromCache: isSavedData,
+                            cachedAt: currentData.cachedAt,
+                            languageController: widget.languageController,
+                            clock: widget.clock,
+                            onRefresh: widget.tripService == null
+                                ? null
+                                : () async {
+                                    await _loadManifest();
+                                    return _manifestData;
+                                  },
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.event_seat),
+                    label: Text(tr('view_seats')),
+                  ),
+                  const SizedBox(height: 14),
+                ],
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [

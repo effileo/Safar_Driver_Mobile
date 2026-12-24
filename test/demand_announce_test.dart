@@ -158,9 +158,10 @@ void main() {
     expect(find.text('No recorded demand for this period'), findsOneWidget);
   });
 
-  testWidgets('DriverHomeScreen announces intended trip via sheet and shows confirmation', (tester) async {
+  testWidgets('DriverHomeScreen announces round trip via sheet and shows confirmation', (tester) async {
     useTallWindow(tester);
     const utf8JsonHeaders = {'content-type': 'application/json; charset=utf-8'};
+    Map<String, dynamic>? sentBody;
     final apiClient = ApiClient(
       client: MockClient((req) async {
         if (req.url.path.endsWith('/api/drivers/me')) {
@@ -177,7 +178,8 @@ void main() {
             headers: utf8JsonHeaders,
           );
         }
-        if (req.url.path.endsWith('/api/trips') && req.method == 'POST') {
+        if (req.url.path.endsWith('/api/trips/round-trip') && req.method == 'POST') {
+          sentBody = jsonDecode(req.body) as Map<String, dynamic>;
           return http.Response(
             jsonEncode(<String, dynamic>{
               'success': true,
@@ -187,7 +189,20 @@ void main() {
                   'routeId': 'rt-out-1',
                   'origin': 'Mercato',
                   'destination': 'Hawassa',
-                  'plannedDeparture': DateTime.now().add(const Duration(hours: 2)).toUtc().toIso8601String(),
+                  'plannedDeparture': sentBody!['plannedDeparture'],
+                  'plateNo': 'ET-3-B4821',
+                  'bookedSeats': 0,
+                  'lockedSeats': 0,
+                  'capacity': 44,
+                  'officialFareEtb': 650,
+                  'status': 'Announced',
+                },
+                'returnTrip': <String, dynamic>{
+                  'id': 'TRP-2026-0843',
+                  'routeId': 'rt-ret-1',
+                  'origin': 'Hawassa',
+                  'destination': 'Mercato',
+                  'plannedDeparture': sentBody!['returnDeparture'],
                   'plateNo': 'ET-3-B4821',
                   'bookedSeats': 0,
                   'lockedSeats': 0,
@@ -206,7 +221,7 @@ void main() {
     );
 
     final service = DashboardService(apiClient: apiClient, localCache: LocalCache());
-    DriverTripModel? published;
+    final publishedTrips = <DriverTripModel>[];
 
     await tester.pumpWidget(
       MaterialApp(
@@ -214,7 +229,7 @@ void main() {
           body: DriverHomeScreen(
             dashboardService: service,
             languageController: LanguageController(),
-            onTripPublished: (trip) => published = trip,
+            onTripPublished: publishedTrips.add,
           ),
         ),
       ),
@@ -232,9 +247,26 @@ void main() {
     await tester.tap(find.byKey(const Key('publish_trip_confirm_btn')));
     await tester.pumpAndSettle();
 
-    expect(published, isNotNull);
-    expect(published!.status, 'Announced');
-    expect(find.text('Trip Announced!'), findsOneWidget);
+    expect(sentBody, isNotNull);
+    expect(sentBody!['returnDeparture'], isNotNull);
+    final goingDep = DateTime.parse(sentBody!['plannedDeparture'] as String);
+    final returnDep = DateTime.parse(sentBody!['returnDeparture'] as String);
+    expect(returnDep.isAfter(goingDep), isTrue);
+
+    expect(publishedTrips, hasLength(2));
+    expect(publishedTrips[0].origin, 'Mercato');
+    expect(publishedTrips[1].origin, 'Hawassa');
+    expect(publishedTrips[0].status, 'Announced');
+    expect(publishedTrips[1].status, 'Announced');
+    expect(find.text('Both trips are announced'), findsOneWidget);
+    expect(find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Mercato → Hawassa'),
+        ), findsOneWidget);
+    expect(find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Hawassa → Mercato'),
+        ), findsOneWidget);
   });
 
   test('DashboardService caches compliance profile and returns snapshot offline', () async {
@@ -356,7 +388,7 @@ void main() {
             headers: utf8JsonHeaders,
           );
         }
-        if (req.url.path.endsWith('/api/trips') && req.method == 'POST') {
+        if (req.url.path.endsWith('/api/trips/round-trip') && req.method == 'POST') {
           tripPostCount++;
           return http.Response('{"success":false}', 500, headers: utf8JsonHeaders);
         }
@@ -383,7 +415,7 @@ void main() {
     await tester.tap(find.byKey(const Key('open_announce_trip_btn')));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.textContaining('Return (21)'));
+    await tester.tap(find.text('From Hawassa'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('publish_trip_confirm_btn')));

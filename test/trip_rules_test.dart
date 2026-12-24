@@ -245,7 +245,7 @@ void main() {
       final service = DashboardService(
         apiClient: ApiClient(
           client: MockClient((req) async {
-            if (req.url.path.endsWith('/api/trips') && req.method == 'POST') {
+            if (req.url.path.endsWith('/api/trips/round-trip') && req.method == 'POST') {
               sentBodies.add(jsonDecode(req.body) as Map<String, dynamic>);
               return http.Response(
                 jsonEncode(<String, dynamic>{
@@ -256,6 +256,17 @@ void main() {
                       'origin': 'Mercato',
                       'destination': 'Hawassa',
                       'plannedDeparture': sentBodies.last['plannedDeparture'],
+                      'plateNo': 'ET-3-B4821',
+                      'bookedSeats': 0,
+                      'capacity': 44,
+                      'officialFareEtb': 650,
+                      'status': 'Announced',
+                    },
+                    'returnTrip': <String, dynamic>{
+                      'id': 'TRP-NEW-1R',
+                      'origin': 'Hawassa',
+                      'destination': 'Mercato',
+                      'plannedDeparture': sentBodies.last['returnDeparture'],
                       'plateNo': 'ET-3-B4821',
                       'bookedSeats': 0,
                       'capacity': 44,
@@ -337,6 +348,7 @@ void main() {
 
       expect(sentBodies, hasLength(1));
       expect(sentBodies.first['plannedDeparture'], '2026-12-23T22:30:00.000Z');
+      expect(sentBodies.first['returnDeparture'], '2026-12-25T04:00:00.000Z');
     });
 
     testWidgets('offers only valid-permit vehicles and updates seat choices on selection',
@@ -348,7 +360,7 @@ void main() {
       final service = DashboardService(
         apiClient: ApiClient(
           client: MockClient((req) async {
-            if (req.url.path.endsWith('/api/trips') && req.method == 'POST') {
+            if (req.url.path.endsWith('/api/trips/round-trip') && req.method == 'POST') {
               sentBodies.add(jsonDecode(req.body) as Map<String, dynamic>);
               return http.Response(
                 jsonEncode(<String, dynamic>{
@@ -359,6 +371,17 @@ void main() {
                       'origin': 'Mercato',
                       'destination': 'Hawassa',
                       'plannedDeparture': sentBodies.last['plannedDeparture'],
+                      'plateNo': 'ET-22222',
+                      'bookedSeats': 0,
+                      'capacity': 22,
+                      'officialFareEtb': 650,
+                      'status': 'Announced',
+                    },
+                    'returnTrip': <String, dynamic>{
+                      'id': 'TRP-NEW-2R',
+                      'origin': 'Hawassa',
+                      'destination': 'Mercato',
+                      'plannedDeparture': sentBodies.last['returnDeparture'],
                       'plateNo': 'ET-22222',
                       'bookedSeats': 0,
                       'capacity': 22,
@@ -485,6 +508,7 @@ void main() {
       expect(sentBodies, hasLength(1));
       expect(sentBodies.first['vehicleId'], 'v-2');
       expect(sentBodies.first['offeredSeats'], 18);
+      expect(sentBodies.first['returnDeparture'], isNotNull);
     });
 
     testWidgets('blocks send in sheet when license or permit expires before chosen departure',
@@ -496,7 +520,7 @@ void main() {
       final service = DashboardService(
         apiClient: ApiClient(
           client: MockClient((req) async {
-            if (req.url.path.endsWith('/api/trips') && req.method == 'POST') {
+            if (req.url.path.endsWith('/api/trips/round-trip') && req.method == 'POST') {
               postCount++;
             }
             return http.Response('{"success":true,"data":{}}', 200, headers: _utf8Headers);
@@ -629,7 +653,7 @@ void main() {
           final service = DashboardService(
             apiClient: ApiClient(
               client: MockClient((req) async {
-                if (req.url.path.endsWith('/api/trips') && req.method == 'POST') {
+                if (req.url.path.endsWith('/api/trips/round-trip') && req.method == 'POST') {
                   return http.Response(
                     jsonEncode(<String, dynamic>{
                       'success': false,
