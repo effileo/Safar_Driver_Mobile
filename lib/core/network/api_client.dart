@@ -49,6 +49,7 @@ class ApiClient {
   final http.Client _client;
   final String baseUrl;
   void Function()? onUnauthorized;
+  void Function(bool isReachable)? onServerReachabilityChanged;
   String? _token;
   String? _lastNotifiedUnauthorizedToken;
 
@@ -57,6 +58,7 @@ class ApiClient {
     String? baseUrl,
     String? initialToken,
     this.onUnauthorized,
+    this.onServerReachabilityChanged,
   })  : _client = client ?? http.Client(),
         baseUrl = baseUrl ?? AppConfig.apiBaseUrl,
         _token = initialToken;
@@ -150,6 +152,7 @@ class ApiClient {
   }) async {
     try {
       final response = await execute().timeout(AppConfig.requestTimeout);
+      onServerReachabilityChanged?.call(true);
       final decoded = _decodeBody(response.body);
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
@@ -189,6 +192,7 @@ class ApiClient {
     } on ApiException {
       rethrow;
     } on TimeoutException {
+      onServerReachabilityChanged?.call(false);
       throw const ApiException(
         statusCode: 0,
         code: 'REQUEST_TIMEOUT',
@@ -196,6 +200,7 @@ class ApiClient {
         isNetworkError: true,
       );
     } on SocketException {
+      onServerReachabilityChanged?.call(false);
       throw const ApiException(
         statusCode: 0,
         code: 'NETWORK_OFFLINE',
@@ -203,6 +208,7 @@ class ApiClient {
         isNetworkError: true,
       );
     } on http.ClientException {
+      onServerReachabilityChanged?.call(false);
       throw const ApiException(
         statusCode: 0,
         code: 'NETWORK_ERROR',

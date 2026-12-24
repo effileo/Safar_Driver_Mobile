@@ -347,7 +347,8 @@ void main() {
     await tester.tap(find.byKey(const Key('ussd_send_btn')));
     await tester.pumpAndSettle();
 
-    expect(find.text('USSD session expired. Please dial again.'), findsOneWidget);
+    expect(find.text('The request could not be completed. Please try again.'), findsOneWidget);
+    expect(find.text('USSD session expired. Please dial again.'), findsNothing);
     expect(find.byKey(const Key('ussd_ok_btn')), findsOneWidget);
     expect(find.byKey(const Key('ussd_send_btn')), findsNothing);
     expect(find.byKey(const Key('ussd_reply_field')), findsNothing);

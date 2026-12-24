@@ -33,9 +33,77 @@ class LanguageController extends ChangeNotifier {
 class AppLocalizations {
   AppLocalizations._();
 
+  static Locale localeFor(String lang) => switch (lang) {
+        'AM' => const Locale('am'),
+        'AO' => const Locale('om'),
+        _ => const Locale('en'),
+      };
+
+  static Map<String, Map<String, String>> get catalog => _strings;
+
   static String translate(String lang, String key) {
     final map = _strings[lang] ?? _strings['EN']!;
     return map[key] ?? _strings['EN']![key] ?? key;
+  }
+
+  static String shortMonthName(int month, {String lang = 'EN'}) {
+    final clamped = month < 1 ? 1 : (month > 12 ? 12 : month);
+    return translate(lang, 'month_short_$clamped');
+  }
+
+  static final RegExp _delayedNotePattern = RegExp(
+    r'^Delayed\s+\+(\d+)m:\s*(.+)$',
+  );
+  static final RegExp _cancelledNotePattern = RegExp(
+    r'^Cancelled:\s*(.+)$',
+  );
+
+  static String translateDelayReason(
+    String reason,
+    String Function(String) tr,
+  ) {
+    switch (reason.trim()) {
+      case 'Traffic / Highway':
+        return tr('delay_reason_traffic');
+      case 'Mechanical Check':
+        return tr('delay_reason_mechanical');
+      case 'Road / Weather':
+        return tr('delay_reason_weather');
+      case 'Traffic / Highway delay reported via *842#':
+        return tr('ussd_delay_reason_traffic');
+      case 'Cancelled by driver via *842#':
+        return tr('ussd_cancel_reason_driver');
+      default:
+        return reason;
+    }
+  }
+
+  /// Translates server-formatted delay/cancellation notes (`Delayed +Xm: <reason>`
+  /// and `Cancelled: <reason>`) and known reasons while preserving driver-typed
+  /// reasons and unrecognized note formats unchanged.
+  static String formatDelayOrCancelNote(
+    String note,
+    String Function(String) tr,
+  ) {
+    final trimmed = note.trim();
+    if (trimmed.isEmpty) return note;
+
+    final delayedMatch = _delayedNotePattern.firstMatch(trimmed);
+    if (delayedMatch != null) {
+      final mins = delayedMatch.group(1)!;
+      final reason = delayedMatch.group(2)!.trim();
+      final translatedReason = translateDelayReason(reason, tr);
+      return '${tr('status_delayed')} +$mins ${tr('min_short')}: $translatedReason';
+    }
+
+    final cancelledMatch = _cancelledNotePattern.firstMatch(trimmed);
+    if (cancelledMatch != null) {
+      final reason = cancelledMatch.group(1)!.trim();
+      final translatedReason = translateDelayReason(reason, tr);
+      return '${tr('status_cancelled')}: $translatedReason';
+    }
+
+    return note;
   }
 
   static String formatApiError(
@@ -44,12 +112,33 @@ class AppLocalizations {
   ) {
     if (error.isNetworkError) return tr('network_error_message');
     return switch (error.code) {
+      'INVALID_CREDENTIALS' => tr('error_invalid_credentials'),
+      'ACCOUNT_LOCKED' => tr('error_account_locked'),
+      'ACCOUNT_DISABLED' => tr('error_account_disabled'),
+      'DRIVER_INACTIVE' => tr('error_driver_inactive'),
+      'RATE_LIMITED' => tr('error_rate_limited'),
+      'AUTH_REQUIRED' => tr('error_auth_required'),
+      'AUTH_TOKEN_INVALID' => tr('error_auth_token_invalid'),
+      'AUTH_TOKEN_MISSING' => tr('error_auth_token_missing'),
+      'ROLE_FORBIDDEN' => tr('error_role_forbidden'),
+      'TRIP_FORBIDDEN' => tr('error_trip_forbidden'),
+      'LICENSE_EXPIRED' => tr('error_license_expired'),
+      'PERMIT_EXPIRED' => tr('error_permit_expired'),
+      'TRIP_NOT_FOUND' => tr('error_trip_not_found'),
+      'VEHICLE_NOT_FOUND' => tr('error_vehicle_not_found'),
+      'NO_REGISTERED_VEHICLE' => tr('error_no_registered_vehicle'),
+      'ROUTE_NOT_FOUND' => tr('error_route_not_found'),
+      'INVALID_TRIP_STATE' => tr('error_invalid_trip_state'),
+      'INVALID_DEPARTURE_TIME' => tr('error_invalid_departure_time'),
+      'CAPACITY_EXCEEDED' => tr('error_capacity_exceeded'),
+      'STATION_ROUTE_MISMATCH' => tr('error_station_route_mismatch'),
+      'VALIDATION_ERROR' => tr('error_validation_error'),
       'LICENSE_EXPIRES_BEFORE_DEPARTURE' =>
         tr('error_license_expires_before_departure'),
       'PERMIT_EXPIRES_BEFORE_DEPARTURE' =>
         tr('error_permit_expires_before_departure'),
       'TRIP_OVERLAP' => tr('error_trip_overlap'),
-      _ => error.message,
+      _ => tr('error_generic'),
     };
   }
 
@@ -319,6 +408,88 @@ class AppLocalizations {
           'Visit your station desk to collect the remaining amount.',
       'partial_settlement_remaining_station':
           'Visit {station} desk to collect the remaining amount.',
+      'status_announced': 'Announced',
+      'status_boarding': 'Boarding',
+      'status_approved': 'Approved',
+      'status_departed': 'Departed',
+      'status_arrived': 'Arrived',
+      'status_delayed': 'Delayed',
+      'status_cancelled': 'Cancelled',
+      'status_rejected': 'Rejected',
+      'status_flagged': 'Flagged',
+      'status_confirmed': 'Confirmed',
+      'status_locked': 'Locked',
+      'status_boarded': 'Boarded',
+      'status_expired': 'Expired',
+      'status_released': 'Released',
+      'status_unknown': 'Unknown',
+      'channel_ussd': '*842# USSD',
+      'channel_walk_in': 'Walk-in Cash',
+      'channel_web_mobile_money': 'Web Mobile Money',
+      'channel_mobile_money': 'Mobile Money',
+      'delay_reason_traffic': 'Traffic / Highway',
+      'delay_reason_mechanical': 'Mechanical Check',
+      'delay_reason_weather': 'Road / Weather',
+      'ussd_delay_reason_traffic': 'Traffic / Highway delay reported via *842#',
+      'ussd_cancel_reason_driver': 'Cancelled by driver via *842#',
+      'month_short_1': 'Jan',
+      'month_short_2': 'Feb',
+      'month_short_3': 'Mar',
+      'month_short_4': 'Apr',
+      'month_short_5': 'May',
+      'month_short_6': 'Jun',
+      'month_short_7': 'Jul',
+      'month_short_8': 'Aug',
+      'month_short_9': 'Sep',
+      'month_short_10': 'Oct',
+      'month_short_11': 'Nov',
+      'month_short_12': 'Dec',
+      'error_invalid_credentials':
+          'Invalid phone number or PIN. Check your details and try again.',
+      'error_account_locked':
+          'Your account is temporarily locked due to failed sign-in attempts.',
+      'error_account_disabled':
+          'This account has been disabled. Contact your Station Operator.',
+      'error_driver_inactive':
+          'Your driver profile is inactive. Contact your Station Operator.',
+      'error_rate_limited': 'Too many requests. Wait a moment and try again.',
+      'error_auth_required': 'Please sign in to continue.',
+      'error_auth_token_invalid':
+          'Your session is no longer valid. Please sign in again.',
+      'error_auth_token_missing':
+          'Authentication is required. Please sign in again.',
+      'error_role_forbidden': 'This action is not permitted for your account.',
+      'error_trip_forbidden': 'You are not allowed to manage this trip.',
+      'error_license_expired':
+          'Your driving license has expired. Contact your Station Operator.',
+      'error_permit_expired':
+          'This vehicle\'s operating permit has expired. Contact your Station Operator.',
+      'error_trip_not_found': 'This trip could not be found.',
+      'error_vehicle_not_found': 'The selected vehicle could not be found.',
+      'error_no_registered_vehicle':
+          'No vehicle is registered to your account. Contact your Station Operator.',
+      'error_route_not_found': 'This route could not be found.',
+      'error_invalid_trip_state':
+          'This trip cannot be updated in its current state.',
+      'error_invalid_departure_time':
+          'Please choose a valid future departure time.',
+      'error_capacity_exceeded':
+          'Offered seats exceed the vehicle\'s seat capacity.',
+      'error_station_route_mismatch':
+          'This route does not match your assigned station.',
+      'error_validation_error':
+          'Some entered details are not valid. Check and try again.',
+      'error_generic': 'The request could not be completed. Please try again.',
+      'trip_published_live_body':
+          'Record {id} is live across all Safar channels.',
+      'channel_web_badge': '✓ Web',
+      'channel_mobile_badge': '✓ Mobile',
+      'ussd_invalid_code_hint':
+          'Dial *842# (Main) or *842*4# (Driver Menu).',
+      'ussd_subtitle': 'Safar Intercity USSD · EN / AM / AO',
+      'ussd_call_btn_label': 'Dial USSD code',
+      'ussd_delete_btn_label': 'Delete digit',
+      'passenger_word': 'Passenger',
     },
     'AM': {
       'app_title': 'ሳፋር አሽከርካሪ',
@@ -455,7 +626,7 @@ class AppLocalizations {
       'visit_station_checkout_generic': 'ሂሳብ ለመዝጋት የጣቢያዎን ዴስክ ይጎብኙ።',
       'receipt_summary_title': 'የሂሳብ ማጠቃለያ ደረሰኝ',
       'download_receipt_btn': 'የሂሳብ ደረሰኝ እይ',
-      'done_btn': 'ተጠናቋል',
+      'done_btn': 'ዝጋ',
       'total_net_payout_label': 'ጠቅላላ የተጣራ ክፍያ',
       'loading_settlements_msg': 'የሂሳብ ዝርዝር በመጫን ላይ...',
       'loading_vehicle_msg': 'የተሽከርካሪ እና APR ሁኔታ በመጫን ላይ...',
@@ -583,6 +754,79 @@ class AppLocalizations {
           'ቀሪውን ክፍያ ለመቀበል የጣቢያዎን ዴስክ ይጎብኙ።',
       'partial_settlement_remaining_station':
           'ቀሪውን ክፍያ ለመቀበል የ{station} ዴስክን ይጎብኙ።',
+      'status_announced': 'የታወቀ',
+      'status_boarding': 'በመሳፈር ላይ',
+      'status_approved': 'የጸደቀ',
+      'status_departed': 'ተነስቷል',
+      'status_arrived': 'ደርሷል',
+      'status_delayed': 'የዘገየ',
+      'status_cancelled': 'የተሰረዘ',
+      'status_rejected': 'ውድቅ የተደረገ',
+      'status_flagged': 'ምልክት የተደረገበት',
+      'status_confirmed': 'የተረጋገጠ',
+      'status_locked': 'የተቆለፈ',
+      'status_boarded': 'ተሳፍሯል',
+      'status_expired': 'ጊዜው ያለፈበት',
+      'status_released': 'የተለቀቀ',
+      'status_unknown': 'ያልታወቀ',
+      'channel_ussd': '*842# USSD',
+      'channel_walk_in': 'በጥሬ ገንዘብ',
+      'channel_web_mobile_money': 'የድረ-ገጽ ሞባይል ገንዘብ',
+      'channel_mobile_money': 'ሞባይል ገንዘብ',
+      'delay_reason_traffic': 'የትራፊክ መጨናነቅ / አውራ ጎዳና',
+      'delay_reason_mechanical': 'የሜካኒክ ምርመራ',
+      'delay_reason_weather': 'የመንገድ / የአየር ሁኔታ',
+      'ussd_delay_reason_traffic': 'የትራፊክ መጨናነቅ / አውራ ጎዳና መዘግየት (*842#)',
+      'ussd_cancel_reason_driver': 'በአሽከርካሪው ተሰርዟል (*842#)',
+      'month_short_1': 'ጃንዩ',
+      'month_short_2': 'ፌብሩ',
+      'month_short_3': 'ማርች',
+      'month_short_4': 'ኤፕሪ',
+      'month_short_5': 'ሜይ',
+      'month_short_6': 'ጁን',
+      'month_short_7': 'ጁላይ',
+      'month_short_8': 'ኦገስ',
+      'month_short_9': 'ሴፕቴ',
+      'month_short_10': 'ኦክቶ',
+      'month_short_11': 'ኖቬም',
+      'month_short_12': 'ዲሴም',
+      'error_invalid_credentials':
+          'የተሳሳተ ስልክ ቁጥር ወይም ፒን። መረጃዎን ያረጋግጡና ድጋሚ ይሞክሩ።',
+      'error_account_locked':
+          'በተደጋጋሚ የተሳሳተ የመግቢያ ሙከራ ምክንያት መለያዎ ለጊዜው ተቆልፏል።',
+      'error_account_disabled': 'ይህ መለያ ታግዷል። የጣቢያ ኦፕሬተርዎን ያግኙ።',
+      'error_driver_inactive': 'የአሽከርካሪ መለያዎ ንቁ አይደለም። የጣቢያ ኦፕሬተርዎን ያግኙ።',
+      'error_rate_limited': 'በጣም ብዙ ሙከራዎች ተደርገዋል። ትንሽ ቆይተው ድጋሚ ይሞክሩ።',
+      'error_auth_required': 'ለመቀጠል እባክዎ ይግቡ።',
+      'error_auth_token_invalid': 'የመግቢያ ፈቃድዎ ትክክለኛ አይደለም። እባክዎ ድጋሚ ይግቡ።',
+      'error_auth_token_missing': 'ማረጋገጫ ያስፈልጋል። እባክዎ ድጋሚ ይግቡ።',
+      'error_role_forbidden': 'ይህ ድርጊት ለመለያዎ አልተፈቀደም።',
+      'error_trip_forbidden': 'ይህን ጉዞ የማስተዳደር ፈቃድ የለዎትም።',
+      'error_license_expired':
+          'የመንጃ ፈቃድዎ ጊዜው አልፎበታል። የጣቢያ ኦፕሬተርዎን ያግኙ።',
+      'error_permit_expired':
+          'የዚህ ተሽከርካሪ የስራ ፈቃድ ጊዜው አልፎበታል። የጣቢያ ኦፕሬተርዎን ያግኙ።',
+      'error_trip_not_found': 'ይህ ጉዞ ሊገኝ አልቻለም።',
+      'error_vehicle_not_found': 'የተመረጠው ተሽከርካሪ ሊገኝ አልቻለም።',
+      'error_no_registered_vehicle':
+          'በመለያዎ የተመዘገበ ተሽከርካሪ የለም። የጣቢያ ኦፕሬተርዎን ያግኙ።',
+      'error_route_not_found': 'ይህ መስመር ሊገኝ አልቻለም።',
+      'error_invalid_trip_state': 'ይህ ጉዞ አሁን ባለበት ሁኔታ ሊሻሻል አይችልም።',
+      'error_invalid_departure_time': 'እባክዎ ትክክለኛ የወደፊት የመነሻ ሰዓት ይምረጡ።',
+      'error_capacity_exceeded': 'የቀረቡት መቀመጫዎች ከተሽከርካሪው የመቀመጫ አቅም በላይ ናቸው።',
+      'error_station_route_mismatch': 'ይህ መስመር ከተመደቡበት ጣቢያ ጋር አይጣጣምም።',
+      'error_validation_error': 'የገባው መረጃ ትክክለኛ አይደለም። ያረጋግጡና ድጋሚ ይሞክሩ።',
+      'error_generic': 'ጥያቄውን ማጠናቀቅ አልተቻለም። እባክዎ ድጋሚ ይሞክሩ።',
+      'trip_published_live_body':
+          'መዝገብ {id} በሁሉም የሳፋር መስመሮች ላይ በቀጥታ ተለቋል።',
+      'channel_web_badge': '✓ ድረ-ገጽ',
+      'channel_mobile_badge': '✓ ሞባይል',
+      'ussd_invalid_code_hint':
+          'እባክዎ *842# (ዋና) ወይም *842*4# (የአሽከርካሪ ምናሌ) ይደውሉ።',
+      'ussd_subtitle': 'የሳፋር የከተማ-ለከተማ USSD · EN / AM / AO',
+      'ussd_call_btn_label': 'USSD ቁጥር ደውል',
+      'ussd_delete_btn_label': 'አሃዝ ሰርዝ',
+      'passenger_word': 'መንገደኛ',
     },
     'AO': {
       'app_title': 'SAFAR KONKOLAACHISAA',
@@ -720,7 +964,7 @@ class AppLocalizations {
           'Herrega xumuruuf waajjira buufata keessanii deemaa.',
       'receipt_summary_title': 'Cuunfaa Nagahee Herregaa',
       'download_receipt_btn': 'Cuunfaa Nagahee Ilaali',
-      'done_btn': 'Xumurame',
+      'done_btn': 'Cufi',
       'total_net_payout_label': 'KAFFALTII WALIIGALAA QULQULLUU',
       'loading_settlements_msg': 'Tarree herregaa fe\'aa jira...',
       'loading_vehicle_msg': 'Haala konkolaataa & APR fe\'aa jira...',
@@ -849,6 +1093,90 @@ class AppLocalizations {
           'Maallaqa hafe fudhachuuf waajjira buufata keessanii deemaa.',
       'partial_settlement_remaining_station':
           'Maallaqa hafe fudhachuuf waajjira {station} deemaa.',
+      'status_announced': 'Beeksisame',
+      'status_boarding': 'Seenaa Jira',
+      'status_approved': 'Mirkanaa\'e',
+      'status_departed': 'Ka\'eera',
+      'status_arrived': 'Gaheera',
+      'status_delayed': 'Turfame',
+      'status_cancelled': 'Haqame',
+      'status_rejected': 'Didame',
+      'status_flagged': 'Mallattoo Qaba',
+      'status_confirmed': 'Mirkanaa\'e',
+      'status_locked': 'Cufame',
+      'status_boarded': 'Seeneera',
+      'status_expired': 'Yeroon Darbe',
+      'status_released': 'Gadhiifame',
+      'status_unknown': 'Hin beekamne',
+      'channel_ussd': '*842# USSD',
+      'channel_walk_in': 'Maallaqa Callaa',
+      'channel_web_mobile_money': 'Maallaqa Moobaayilaa Weebii',
+      'channel_mobile_money': 'Maallaqa Moobaayilaa',
+      'delay_reason_traffic': 'Tiraafika / Daandii Guddaa',
+      'delay_reason_mechanical': 'Sakatta\'iinsa Makaanikaa',
+      'delay_reason_weather': 'Haala Daandii / Qilleensaa',
+      'ussd_delay_reason_traffic': 'Turtii Tiraafika / Daandii Guddaa (*842#)',
+      'ussd_cancel_reason_driver': 'Konkolaachisaan haqame (*842#)',
+      'month_short_1': 'Ama',
+      'month_short_2': 'Gur',
+      'month_short_3': 'Bit',
+      'month_short_4': 'Elb',
+      'month_short_5': 'Caa',
+      'month_short_6': 'Wax',
+      'month_short_7': 'Ado',
+      'month_short_8': 'Hag',
+      'month_short_9': 'Fuu',
+      'month_short_10': 'Onk',
+      'month_short_11': 'Sad',
+      'month_short_12': 'Mud',
+      'error_invalid_credentials':
+          'Lakkoofsa bilbilaa ykn PIN dogoggoraa. Odeeffannoo keessan mirkaneeffadhaa irra deebi\'aa yaalaa.',
+      'error_account_locked':
+          'Sababa yaalii seensaa dogoggoraatiin herregni keessan yeroof cufameera.',
+      'error_account_disabled':
+          'Herregni kun dhorkameera. Opareetara Buufataa keessan quunnamaa.',
+      'error_driver_inactive':
+          'Herregni konkolaachisaa keessanii hojii irra hin jiru. Opareetara Buufataa keessan quunnamaa.',
+      'error_rate_limited':
+          'Yaalii baay\'ee ta\'eera. Xiqqoo eegaa irra deebi\'aa yaalaa.',
+      'error_auth_required': 'Itti fufuuf mee seenaa.',
+      'error_auth_token_invalid':
+          'Hayyamni seensa keessanii sirrii miti. Mee irra deebi\'aa seenaa.',
+      'error_auth_token_missing':
+          'Mirkaneessi barbaachisaadha. Mee irra deebi\'aa seenaa.',
+      'error_role_forbidden': 'Gochoon kun herrega keessaniif hin hayyamamne.',
+      'error_trip_forbidden': 'Imala kana to\'achuuf hayyama hin qabdan.',
+      'error_license_expired':
+          'Hayyamni konkolaachisummaa keessanii yeroon irra darbeera. Opareetara Buufataa keessan quunnamaa.',
+      'error_permit_expired':
+          'Hayyamni hojii konkolaataa kanaa yeroon irra darbeera. Opareetara Buufataa keessan quunnamaa.',
+      'error_trip_not_found': 'Imalli kun argamuu hin dandeenye.',
+      'error_vehicle_not_found': 'Konkolaataan filatame argamuu hin dandeenye.',
+      'error_no_registered_vehicle':
+          'Konkolaataan herrega keessaniin galmaa\'e hin jiru. Opareetara Buufataa keessan quunnamaa.',
+      'error_route_not_found': 'Daandiin kun argamuu hin dandeenye.',
+      'error_invalid_trip_state':
+          'Imalli kun haala amma irra jiruun fooyya\'uu hin danda\'u.',
+      'error_invalid_departure_time':
+          'Mee sa\'aatii ka\'umsaa gara fuulduraa sirrii ta\'e filadhaa.',
+      'error_capacity_exceeded':
+          'Teessoon dhiyaate humna teessoo konkolaataa caala.',
+      'error_station_route_mismatch':
+          'Daandiin kun buufata isiniif ramadame waliin hin walsimu.',
+      'error_validation_error':
+          'Odeeffannoon galche tokko tokko sirrii miti. Mirkaneeffadhaa irra deebi\'aa yaalaa.',
+      'error_generic':
+          'Gaaffichi xumuramuu hin dandeenye. Mee irra deebi\'aa yaalaa.',
+      'trip_published_live_body':
+          'Galmeen {id} sararaalee Safar hunda irratti kallattiin maxxanfameera.',
+      'channel_web_badge': '✓ Weebii',
+      'channel_mobile_badge': '✓ Moobaayilaa',
+      'ussd_invalid_code_hint':
+          'Mee *842# (Ijoo) ykn *842*4# (Baafata Konkolaachisaa) bilbilaa.',
+      'ussd_subtitle': 'USSD Magaalota Gidduu Safar · EN / AM / AO',
+      'ussd_call_btn_label': 'Koodii USSD bilbili',
+      'ussd_delete_btn_label': 'Dijiitii haqi',
+      'passenger_word': 'Imalaa',
     },
   };
 }

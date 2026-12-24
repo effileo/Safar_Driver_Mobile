@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'core/config/app_config.dart';
 import 'core/l10n/app_localizations.dart';
+import 'core/l10n/oromo_material_localizations.dart';
 import 'core/network/api_client.dart';
 import 'core/router/app_router.dart';
 import 'core/storage/local_cache.dart';
@@ -180,6 +182,20 @@ class _SafarDriverAppState extends State<SafarDriverApp> {
           title: 'Safar Driver',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light,
+          locale: AppLocalizations.localeFor(_languageController.lang),
+          supportedLocales: const <Locale>[
+            Locale('en'),
+            Locale('am'),
+            Locale('om'),
+          ],
+          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+            OromoMaterialLocalizationsDelegate(),
+            OromoWidgetsLocalizationsDelegate(),
+            OromoCupertinoLocalizationsDelegate(),
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
           home: _hasConfigError
               ? ConfigErrorScreen(languageController: _languageController)
               : _isRestoring
@@ -355,6 +371,9 @@ class _DriverShellState extends State<DriverShell> {
   int _tab = 0;
   bool _isOffline = false;
   late final ValueNotifier<bool> _isOfflineNotifier;
+  bool _isServerUnreachable = false;
+  late final ValueNotifier<bool> _isServerUnreachableNotifier;
+  void Function(bool isReachable)? _previousOnServerReachabilityChanged;
   final List<int> _tabRefreshSignals = <int>[0, 0, 0, 0];
   final Set<int> _dirtyTabs = <int>{};
   DateTime? _lastSyncedAt;
@@ -370,6 +389,11 @@ class _DriverShellState extends State<DriverShell> {
     super.initState();
     _isOffline = widget.forceOffline ?? widget.session.isOfflineFallback;
     _isOfflineNotifier = ValueNotifier<bool>(_isOffline);
+    _isServerUnreachableNotifier = ValueNotifier<bool>(false);
+    _previousOnServerReachabilityChanged =
+        widget.apiClient.onServerReachabilityChanged;
+    widget.apiClient.onServerReachabilityChanged =
+        _handleServerReachabilityChanged;
     _dashboardService = DashboardService(
       apiClient: widget.apiClient,
       localCache: widget.localCache,
@@ -423,6 +447,31 @@ class _DriverShellState extends State<DriverShell> {
     } catch (_) {
       // Ignore platform channel absence in widget test environments.
     }
+  }
+
+  /// Tracks whether the backend server is reachable independently of device
+  /// connectivity. When unreachable, pages showing earlier live data display
+  /// their saved-data notice; once reachable again, other tabs are marked to
+  /// refresh when opened.
+  void _handleServerReachabilityChanged(bool isReachable) {
+    _previousOnServerReachabilityChanged?.call(isReachable);
+    if (!mounted) return;
+    if (!isReachable) {
+      if (_isServerUnreachable) return;
+      _isServerUnreachable = true;
+      _isServerUnreachableNotifier.value = true;
+      return;
+    }
+    if (!_isServerUnreachable) return;
+    _isServerUnreachable = false;
+    _isServerUnreachableNotifier.value = false;
+    setState(() {
+      for (var i = 0; i < _tabRefreshSignals.length; i++) {
+        if (i != _tab) {
+          _dirtyTabs.add(i);
+        }
+      }
+    });
   }
 
   /// Applies a connectivity state change and, on an offline → online
@@ -536,8 +585,11 @@ class _DriverShellState extends State<DriverShell> {
 
   @override
   void dispose() {
+    widget.apiClient.onServerReachabilityChanged =
+        _previousOnServerReachabilityChanged;
     _connectivitySub?.cancel();
     _isOfflineNotifier.dispose();
+    _isServerUnreachableNotifier.dispose();
     super.dispose();
   }
 
@@ -603,6 +655,7 @@ class _DriverShellState extends State<DriverShell> {
         refreshSignal: _tabRefreshSignals[1],
         isOffline: _isOffline,
         isOfflineListenable: _isOfflineNotifier,
+        isServerUnreachableListenable: _isServerUnreachableNotifier,
       ),
       CheckoutSummaryScreen(
         earningsService: _earningsService,
@@ -610,6 +663,7 @@ class _DriverShellState extends State<DriverShell> {
         refreshSignal: _tabRefreshSignals[2],
         isOffline: _isOffline,
         isOfflineListenable: _isOfflineNotifier,
+        isServerUnreachableListenable: _isServerUnreachableNotifier,
       ),
       VehicleStatusScreen(
         vehicleService: _vehicleService,
@@ -618,6 +672,7 @@ class _DriverShellState extends State<DriverShell> {
         refreshSignal: _tabRefreshSignals[3],
         isOffline: _isOffline,
         isOfflineListenable: _isOfflineNotifier,
+        isServerUnreachableListenable: _isServerUnreachableNotifier,
       ),
     ];
 

@@ -89,7 +89,11 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
     final now = _now();
     final instant = overrideInstant ?? trip.plannedDeparture;
     if (instant != null) {
-      return EthiopianTime.formatDeparture(instant, now: now);
+      return EthiopianTime.formatDeparture(
+        instant,
+        now: now,
+        lang: widget.languageController.lang,
+      );
     }
     final tr = widget.languageController.tr;
     return trip.departureTime.isEmpty ? tr('scheduled_word') : trip.departureTime;
@@ -347,10 +351,10 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
                             : StatusTone.success,
                         showDot: false,
                       ),
-                    StatusBadge.fromStatus(trip.status),
+                    StatusBadge.fromStatus(trip.status, tr: tr),
                     if (trip.hasDelay && trip.status != 'Delayed')
                       StatusBadge(
-                        label: tr('filter_delayed'),
+                        label: tr('status_delayed'),
                         tone: StatusTone.warning,
                       ),
                   ],
@@ -469,7 +473,10 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
                   ),
                 ),
                 child: Text(
-                  trip.delayOrCancelNote!,
+                  AppLocalizations.formatDelayOrCancelNote(
+                    trip.delayOrCancelNote!,
+                    tr,
+                  ),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -545,6 +552,7 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
   }
 
   Widget _buildPassengerTile(ManifestPassengerItem item) {
+    final tr = widget.languageController.tr;
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       child: Padding(
@@ -574,18 +582,18 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    item.passengerName,
+                    item.displayPassengerName(tr),
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${item.bookingCode} • ${item.channelLabel}',
+                    '${item.bookingCode} • ${item.localizedChannelLabel(tr)}',
                     style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
                   ),
                 ],
               ),
             ),
-            StatusBadge.fromStatus(item.status),
+            StatusBadge.fromStatus(item.status, tr: tr),
           ],
         ),
       ),
@@ -639,6 +647,7 @@ class _DelayCancelSheetState extends State<_DelayCancelSheet> {
         ? EthiopianTime.formatDeparture(
             trip.plannedDeparture!,
             now: widget.clock?.call() ?? DateTime.now(),
+            lang: widget.languageController.lang,
           )
         : (trip.departureTime.isEmpty ? _tr('scheduled_word') : trip.departureTime);
     final body = _tr('cancel_confirm_body')
@@ -834,7 +843,9 @@ class _DelayCancelSheetState extends State<_DelayCancelSheet> {
                         .map((reason) {
                       final selected = _selectedReason == reason;
                       return ChoiceChip(
-                        label: Text(reason),
+                        label: Text(
+                          AppLocalizations.translateDelayReason(reason, _tr),
+                        ),
                         selected: selected,
                         showCheckmark: false,
                         selectedColor: AppTheme.warningBg,
@@ -917,7 +928,8 @@ class _DelayCancelSheetState extends State<_DelayCancelSheet> {
                   const SizedBox(height: 12),
                   PrimaryButton(
                     key: const Key('confirm_send_delay_btn'),
-                    label: '${_tr('send_delay_alert')} (+${_selectedDelayMinutes}m)',
+                    label:
+                        '${_tr('send_delay_alert')} (+$_selectedDelayMinutes ${_tr('min_short')})',
                     variant: PrimaryButtonVariant.amber,
                     isLoading: _isSubmitting,
                     onPressed: (offlineNow || busy) ? null : () => _submitUpdate('Delayed'),

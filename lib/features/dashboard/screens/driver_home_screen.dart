@@ -773,17 +773,32 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Record ${trip.id.length > 10 ? trip.id.substring(0, 10) : trip.id} is live across all Safar channels.',
+              _tr('trip_published_live_body').replaceAll(
+                '{id}',
+                trip.id.length > 10 ? trip.id.substring(0, 10) : trip.id,
+              ),
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
             ),
             const SizedBox(height: 12),
-            const Wrap(
+            Wrap(
               spacing: 6,
               children: [
-                StatusBadge(label: '✓ Web', tone: StatusTone.success, showDot: false),
-                StatusBadge(label: '✓ Mobile', tone: StatusTone.success, showDot: false),
-                StatusBadge(label: '✓ *842# USSD', tone: StatusTone.success, showDot: false),
+                StatusBadge(
+                  label: _tr('channel_web_badge'),
+                  tone: StatusTone.success,
+                  showDot: false,
+                ),
+                StatusBadge(
+                  label: _tr('channel_mobile_badge'),
+                  tone: StatusTone.success,
+                  showDot: false,
+                ),
+                const StatusBadge(
+                  label: '✓ *842# USSD',
+                  tone: StatusTone.success,
+                  showDot: false,
+                ),
               ],
             ),
             const SizedBox(height: 16),

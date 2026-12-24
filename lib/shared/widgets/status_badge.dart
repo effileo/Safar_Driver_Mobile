@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/l10n/app_localizations.dart';
 import '../../core/theme/app_theme.dart';
 
 enum StatusTone { success, info, warning, danger, neutral }
@@ -16,7 +17,47 @@ class StatusBadge extends StatelessWidget {
     this.showDot = true,
   });
 
-  factory StatusBadge.fromStatus(String status, {Key? key, bool showDot = true}) {
+  static String statusKey(String status) {
+    switch (status.trim().toLowerCase()) {
+      case 'announced':
+        return 'status_announced';
+      case 'boarding':
+        return 'status_boarding';
+      case 'approved':
+        return 'status_approved';
+      case 'departed':
+        return 'status_departed';
+      case 'arrived':
+        return 'status_arrived';
+      case 'delayed':
+        return 'status_delayed';
+      case 'cancelled':
+        return 'status_cancelled';
+      case 'rejected':
+        return 'status_rejected';
+      case 'flagged':
+        return 'status_flagged';
+      case 'confirmed':
+        return 'status_confirmed';
+      case 'locked':
+        return 'status_locked';
+      case 'boarded':
+        return 'status_boarded';
+      case 'expired':
+        return 'status_expired';
+      case 'released':
+        return 'status_released';
+      default:
+        return 'status_unknown';
+    }
+  }
+
+  factory StatusBadge.fromStatus(
+    String status, {
+    Key? key,
+    bool showDot = true,
+    String Function(String)? tr,
+  }) {
     final normalized = status.trim().toLowerCase();
     final StatusTone tone;
     if (normalized.contains('approv') ||
@@ -47,7 +88,13 @@ class StatusBadge extends StatelessWidget {
     } else {
       tone = StatusTone.neutral;
     }
-    return StatusBadge(key: key, label: status, tone: tone, showDot: showDot);
+    final translate = tr ?? (String k) => AppLocalizations.translate('EN', k);
+    return StatusBadge(
+      key: key,
+      label: translate(statusKey(status)),
+      tone: tone,
+      showDot: showDot,
+    );
   }
 
   @override

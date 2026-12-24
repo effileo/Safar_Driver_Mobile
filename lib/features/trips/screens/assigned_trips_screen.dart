@@ -23,6 +23,7 @@ class AssignedTripsScreen extends StatefulWidget {
   /// Current shell offline state and reactive updates.
   final bool isOffline;
   final ValueListenable<bool>? isOfflineListenable;
+  final ValueListenable<bool>? isServerUnreachableListenable;
 
   const AssignedTripsScreen({
     super.key,
@@ -34,6 +35,7 @@ class AssignedTripsScreen extends StatefulWidget {
     this.refreshSignal = 0,
     this.isOffline = false,
     this.isOfflineListenable,
+    this.isServerUnreachableListenable,
   });
 
   @override
@@ -57,8 +59,12 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
   String _selectedFilter = 'All';
   bool _isFromCache = false;
   DateTime? _cachedAt;
+  DateTime? _liveLoadedAt;
+  bool _staleDueToUnreachable = false;
   bool _isLoading = false;
   String? _errorMessage;
+
+  String get _lang => widget.languageController?.lang ?? 'EN';
 
   String _tr(String key) =>
       widget.languageController?.tr(key) ?? AppLocalizations.translate('EN', key);
@@ -83,6 +89,15 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
     super.initState();
     _lastRefreshSignal = widget.refreshSignal;
     _trips = List.of(widget.trips);
+    if (widget.tripService == null && _trips.isNotEmpty) {
+      _liveLoadedAt = DateTime.now();
+    }
+    widget.isServerUnreachableListenable?.addListener(_onServerReachabilityChanged);
+    if ((widget.isServerUnreachableListenable?.value ?? false) &&
+        _liveLoadedAt != null &&
+        !_isFromCache) {
+      _staleDueToUnreachable = true;
+    }
     if (widget.tripService != null) {
       _loadTrips();
     }
@@ -93,8 +108,23 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
   @override
   void didUpdateWidget(covariant AssignedTripsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.isServerUnreachableListenable !=
+        widget.isServerUnreachableListenable) {
+      oldWidget.isServerUnreachableListenable
+          ?.removeListener(_onServerReachabilityChanged);
+      widget.isServerUnreachableListenable
+          ?.addListener(_onServerReachabilityChanged);
+      if ((widget.isServerUnreachableListenable?.value ?? false) &&
+          _liveLoadedAt != null &&
+          !_isFromCache) {
+        _staleDueToUnreachable = true;
+      }
+    }
     if (widget.tripService == null && widget.trips != oldWidget.trips) {
       _trips = List.of(widget.trips);
+      if (_trips.isNotEmpty) {
+        _liveLoadedAt ??= DateTime.now();
+      }
     }
     if (widget.refreshSignal != _lastRefreshSignal) {
       _lastRefreshSignal = widget.refreshSignal;
@@ -102,6 +132,22 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
         _loadTrips();
       }
     }
+  }
+
+  void _onServerReachabilityChanged() {
+    if (!mounted) return;
+    if ((widget.isServerUnreachableListenable?.value ?? false) &&
+        _liveLoadedAt != null &&
+        !_isFromCache) {
+      setState(() => _staleDueToUnreachable = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.isServerUnreachableListenable
+        ?.removeListener(_onServerReachabilityChanged);
+    super.dispose();
   }
 
   Future<void> _loadTrips() async {
@@ -119,6 +165,10 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
         _trips = result.trips;
         _isFromCache = result.isFromCache;
         _cachedAt = result.cachedAt;
+        if (!result.isFromCache) {
+          _liveLoadedAt = DateTime.now();
+        }
+        _staleDueToUnreachable = false;
       });
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -151,10 +201,10 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           if (_isLoading) const LinearProgressIndicator(minHeight: 2),
-          if (_isFromCache) ...[
+          if (_isFromCache || _staleDueToUnreachable) ...[
             SavedDataNotice(
               key: const Key('trips_saved_data_notice'),
-              cachedAt: _cachedAt,
+              cachedAt: _isFromCache ? _cachedAt : _liveLoadedAt,
               languageController: widget.languageController,
               onRefresh: _loadTrips,
               isLoading: _isLoading,
@@ -242,11 +292,15 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
     final shortId = t.id.length > 13 ? t.id.substring(0, 13) : t.id;
     final now = _now();
     final originalDep = t.plannedDeparture != null
-        ? EthiopianTime.formatDeparture(t.plannedDeparture!, now: now)
+        ? EthiopianTime.formatDeparture(
+            t.plannedDeparture!,
+            now: now,
+            lang: _lang,
+          )
         : (t.departureTime.isEmpty ? _tr('scheduled_word') : t.departureTime);
     final newDepInstant = t.effectiveEstimatedDeparture;
     final newDep = newDepInstant != null
-        ? EthiopianTime.formatDeparture(newDepInstant, now: now)
+        ? EthiopianTime.formatDeparture(newDepInstant, now: now, lang: _lang)
         : null;
 
     return Card(
@@ -295,10 +349,10 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
                           label: _tr('flagged_status'),
                           tone: StatusTone.danger,
                         ),
-                      StatusBadge.fromStatus(t.status),
+                      StatusBadge.fromStatus(t.status, tr: _tr),
                       if (t.hasDelay && t.status != 'Delayed')
                         StatusBadge(
-                          label: _tr('filter_delayed'),
+                          label: _tr('status_delayed'),
                           tone: StatusTone.warning,
                         ),
                     ],
@@ -411,7 +465,10 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
                           t.delayOrCancelNote!.isNotEmpty) ...[
                         if (t.hasDelay) const SizedBox(height: 2),
                         Text(
-                          t.delayOrCancelNote!,
+                          AppLocalizations.formatDelayOrCancelNote(
+                            t.delayOrCancelNote!,
+                            _tr,
+                          ),
                           style: const TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,

@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_localizations.dart';
 import '../../../core/utils/ethiopian_time.dart';
 import '../../../shared/models/driver_model.dart';
 
@@ -312,6 +313,9 @@ class DriverComplianceProfile {
 
   DriverVehicleSummary? get primaryVehicle => vehicles.isNotEmpty ? vehicles.first : null;
 
+  String displayOperatorName(String Function(String) tr) =>
+      operatorName.isNotEmpty ? operatorName : tr('station_operator_suffix');
+
   factory DriverComplianceProfile.fromJson(
     Map<String, dynamic> json, {
     bool isFromCache = false,
@@ -327,7 +331,7 @@ class DriverComplianceProfile {
       driver: DriverModel.fromJson(
         (json['driver'] as Map<String, dynamic>?) ?? const <String, dynamic>{},
       ),
-      operatorName: (operatorJson?['name'] as String?) ?? 'Station Operator',
+      operatorName: (operatorJson?['name'] as String?)?.trim() ?? '',
       stationName: (stationJson?['name'] as String?) ?? '',
       vehicles: vehiclesRaw
           .whereType<Map<String, dynamic>>()
@@ -365,26 +369,33 @@ class ManifestPassengerItem {
     this.lockedUntil,
   });
 
-  String get channelLabel {
+  String get channelLabelKey {
     switch (channel) {
       case 'USSD':
-        return '*842# USSD';
+        return 'channel_ussd';
       case 'WalkIn':
-        return 'Walk-in Cash';
+        return 'channel_walk_in';
       case 'Web':
-        return 'Web Mobile Money';
+        return 'channel_web_mobile_money';
       case 'Mobile':
       default:
-        return 'Mobile Money';
+        return 'channel_mobile_money';
     }
   }
+
+  String get channelLabel => AppLocalizations.translate('EN', channelLabelKey);
+
+  String localizedChannelLabel(String Function(String) tr) => tr(channelLabelKey);
+
+  String displayPassengerName(String Function(String) tr) =>
+      passengerName.isNotEmpty ? passengerName : tr('passenger_word');
 
   factory ManifestPassengerItem.fromJson(Map<String, dynamic> json) {
     final lockedStr = json['lockedUntil'] as String?;
     return ManifestPassengerItem(
       reservationId: (json['reservationId'] as String?) ?? '',
       seatNo: (json['seatNo'] as num?)?.toInt() ?? 1,
-      passengerName: (json['passengerName'] as String?) ?? 'Passenger',
+      passengerName: (json['passengerName'] as String?)?.trim() ?? '',
       bookingCode: (json['bookingCode'] as String?) ?? '',
       channel: (json['channel'] as String?) ?? 'Mobile',
       status: (json['status'] as String?) ?? 'Confirmed',

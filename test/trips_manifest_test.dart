@@ -545,6 +545,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('manifest_delay_cancel_note')), findsOneWidget);
-    expect(find.text('Delayed +30m: Road / Weather'), findsOneWidget);
+    expect(find.text('Delayed +30 min: Road / Weather'), findsOneWidget);
   });
 }

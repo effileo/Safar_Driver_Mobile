@@ -298,42 +298,49 @@ class _WelcomeLandingScreenState extends State<WelcomeLandingScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: _surfaceDark.withValues(alpha: 0.84),
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: _borderDark),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 22,
-                height: 22,
-                decoration: const BoxDecoration(
-                  color: _lime,
-                  shape: BoxShape.circle,
+        Flexible(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: _surfaceDark.withValues(alpha: 0.84),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: _borderDark),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 22,
+                  height: 22,
+                  decoration: const BoxDecoration(
+                    color: _lime,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.airport_shuttle_rounded,
+                    color: Colors.black,
+                    size: 13,
+                  ),
                 ),
-                child: const Icon(
-                  Icons.airport_shuttle_rounded,
-                  color: Colors.black,
-                  size: 13,
+                const SizedBox(width: 7),
+                Flexible(
+                  child: Text(
+                    tr('app_title'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12.5,
+                      letterSpacing: 0.7,
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 7),
-              Text(
-                tr('app_title'),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 12.5,
-                  letterSpacing: 0.7,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
+        const SizedBox(width: 8),
         LanguageSwitcher(
           currentLang: widget.languageController.lang,
           trackColor: _surfaceDark.withValues(alpha: 0.85),

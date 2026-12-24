@@ -7,7 +7,9 @@ import '../../../shared/widgets/language_switcher.dart';
 import '../services/ussd_service.dart';
 
 String _formatUssdError(ApiException error, String Function(String) tr) {
-  return error.isNetworkError ? tr('ussd_connection_failed') : error.message;
+  return error.isNetworkError
+      ? tr('ussd_connection_failed')
+      : AppLocalizations.formatApiError(error, tr);
 }
 
 /// In-app *842# dialer and interactive USSD menu simulator matching Figma USSD / 01–05.
@@ -58,8 +60,8 @@ class _UssdSimulatorScreenState extends State<UssdSimulatorScreen> {
     final code = _dialedCode.trim();
     if (code != AppConfig.ussdMainCode && code != AppConfig.ussdDriverCode) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Dial *842# (Main) or *842*4# (Driver Menu).'),
+        SnackBar(
+          content: Text(widget.languageController.tr('ussd_invalid_code_hint')),
         ),
       );
       return;
@@ -174,9 +176,9 @@ class _UssdSimulatorScreenState extends State<UssdSimulatorScreen> {
                         ),
                       ),
                       const SizedBox(height: 2),
-                      const Text(
-                        'Safar Intercity USSD · EN / AM / AO',
-                        style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                      Text(
+                        tr('ussd_subtitle'),
+                        style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
                       ),
                       const SizedBox(height: 8),
                       Wrap(
@@ -285,26 +287,38 @@ class _UssdSimulatorScreenState extends State<UssdSimulatorScreen> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             const SizedBox(width: 48),
-                            FloatingActionButton(
-                              key: const Key('ussd_dial_btn'),
-                              backgroundColor: AppTheme.accentLime,
-                              foregroundColor: AppTheme.onAccent,
-                              onPressed: _isDialing ? null : _startSession,
-                              child: _isDialing
-                                  ? const SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: AppTheme.onAccent,
-                                      ),
-                                    )
-                                  : const Icon(Icons.call),
+                            Semantics(
+                              label: tr('ussd_call_btn_label'),
+                              child: FloatingActionButton(
+                                key: const Key('ussd_dial_btn'),
+                                tooltip: tr('ussd_call_btn_label'),
+                                backgroundColor: AppTheme.accentLime,
+                                foregroundColor: AppTheme.onAccent,
+                                onPressed: _isDialing ? null : _startSession,
+                                child: _isDialing
+                                    ? const SizedBox(
+                                        width: 22,
+                                        height: 22,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: AppTheme.onAccent,
+                                        ),
+                                      )
+                                    : const Icon(Icons.call),
+                              ),
                             ),
                             const SizedBox(width: 16),
-                            IconButton(
-                              onPressed: _backspace,
-                              icon: const Icon(Icons.backspace_outlined, color: AppTheme.textSecondary),
+                            Semantics(
+                              label: tr('ussd_delete_btn_label'),
+                              child: IconButton(
+                                key: const Key('ussd_delete_btn'),
+                                tooltip: tr('ussd_delete_btn_label'),
+                                onPressed: _backspace,
+                                icon: const Icon(
+                                  Icons.backspace_outlined,
+                                  color: AppTheme.textSecondary,
+                                ),
+                              ),
                             ),
                           ],
                         ),

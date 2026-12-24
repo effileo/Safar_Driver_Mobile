@@ -23,6 +23,7 @@ class VehicleStatusScreen extends StatefulWidget {
   /// Current shell offline state and reactive updates.
   final bool isOffline;
   final ValueListenable<bool>? isOfflineListenable;
+  final ValueListenable<bool>? isServerUnreachableListenable;
 
   const VehicleStatusScreen({
     super.key,
@@ -33,6 +34,7 @@ class VehicleStatusScreen extends StatefulWidget {
     this.refreshSignal = 0,
     this.isOffline = false,
     this.isOfflineListenable,
+    this.isServerUnreachableListenable,
   });
 
   @override
@@ -42,6 +44,8 @@ class VehicleStatusScreen extends StatefulWidget {
 class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
   VehicleComplianceState? _state;
   int _selectedVehicleIndex = 0;
+  DateTime? _liveLoadedAt;
+  bool _staleDueToUnreachable = false;
   bool _isLoading = false;
   String? _errorMessage;
 
@@ -52,6 +56,15 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
     super.initState();
     _lastRefreshSignal = widget.refreshSignal;
     _state = widget.initialState;
+    if (widget.initialState != null && !widget.initialState!.isFromCache) {
+      _liveLoadedAt = DateTime.now();
+    }
+    widget.isServerUnreachableListenable?.addListener(_onServerReachabilityChanged);
+    if ((widget.isServerUnreachableListenable?.value ?? false) &&
+        _liveLoadedAt != null &&
+        !(_state?.isFromCache ?? false)) {
+      _staleDueToUnreachable = true;
+    }
     if (widget.vehicleService != null && widget.initialState == null) {
       _loadCompliance();
     }
@@ -60,12 +73,40 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
   @override
   void didUpdateWidget(covariant VehicleStatusScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.isServerUnreachableListenable !=
+        widget.isServerUnreachableListenable) {
+      oldWidget.isServerUnreachableListenable
+          ?.removeListener(_onServerReachabilityChanged);
+      widget.isServerUnreachableListenable
+          ?.addListener(_onServerReachabilityChanged);
+      if ((widget.isServerUnreachableListenable?.value ?? false) &&
+          _liveLoadedAt != null &&
+          !(_state?.isFromCache ?? false)) {
+        _staleDueToUnreachable = true;
+      }
+    }
     if (widget.refreshSignal != _lastRefreshSignal) {
       _lastRefreshSignal = widget.refreshSignal;
       if (widget.vehicleService != null) {
         _loadCompliance();
       }
     }
+  }
+
+  void _onServerReachabilityChanged() {
+    if (!mounted) return;
+    if ((widget.isServerUnreachableListenable?.value ?? false) &&
+        _liveLoadedAt != null &&
+        !(_state?.isFromCache ?? false)) {
+      setState(() => _staleDueToUnreachable = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.isServerUnreachableListenable
+        ?.removeListener(_onServerReachabilityChanged);
+    super.dispose();
   }
 
   Future<void> _loadCompliance() async {
@@ -79,7 +120,13 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
     try {
       final result = await service.fetchVehicleCompliance();
       if (!mounted) return;
-      setState(() => _state = result);
+      setState(() {
+        _state = result;
+        if (!result.isFromCache) {
+          _liveLoadedAt = DateTime.now();
+        }
+        _staleDueToUnreachable = false;
+      });
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(
@@ -127,10 +174,10 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           if (_isLoading) const LinearProgressIndicator(minHeight: 2),
-          if (state != null && state.isFromCache) ...[
+          if (state != null && (state.isFromCache || _staleDueToUnreachable)) ...[
             SavedDataNotice(
               key: const Key('vehicle_saved_data_notice'),
-              cachedAt: state.cachedAt,
+              cachedAt: state.isFromCache ? state.cachedAt : _liveLoadedAt,
               languageController: widget.languageController,
               onRefresh: _loadCompliance,
               isLoading: _isLoading,
@@ -150,24 +197,31 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
             ),
             const SizedBox(height: 12),
           ],
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                tr('vehicle_apr_status'),
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.textPrimary,
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Text(
+                  tr('vehicle_apr_status'),
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.textPrimary,
+                  ),
                 ),
-              ),
-              if (widget.onOpenProfile != null)
-                TextButton.icon(
-                  onPressed: widget.onOpenProfile,
-                  icon: const Icon(Icons.person_outline, size: 18),
-                  label: Text(tr('profile_title')),
-                ),
-            ],
+                if (widget.onOpenProfile != null)
+                  TextButton.icon(
+                    key: const Key('vehicle_profile_btn'),
+                    onPressed: widget.onOpenProfile,
+                    icon: const Icon(Icons.person_outline, size: 18),
+                    label: Text(tr('profile_title')),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: 10),
           if (state == null)
@@ -337,19 +391,25 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  tr('apr_check_failed'),
-                  style: const TextStyle(
-                    color: AppTheme.dangerFg,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  Text(
+                    tr('apr_check_failed'),
+                    style: const TextStyle(
+                      color: AppTheme.dangerFg,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                    ),
                   ),
-                ),
-                StatusBadge(label: tr('flagged_status'), tone: StatusTone.danger),
-              ],
+                  StatusBadge(label: tr('flagged_status'), tone: StatusTone.danger),
+                ],
+              ),
             ),
             const SizedBox(height: 8),
             if (profile.complianceMessages.isEmpty)
@@ -387,19 +447,25 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    tr('blocked_rules_title'),
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.textMuted,
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    Text(
+                      tr('blocked_rules_title'),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.textMuted,
+                      ),
                     ),
-                  ),
-                  StatusBadge(label: tr('pending_renewal'), tone: StatusTone.warning),
-                ],
+                    StatusBadge(label: tr('pending_renewal'), tone: StatusTone.warning),
+                  ],
+                ),
               ),
               const SizedBox(height: 10),
               if (vehicle != null && vehicle.seatCapacity > 0) ...[
@@ -552,7 +618,7 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${profile.driver.name} • ${profile.operatorName}',
+                        '${profile.driver.name} • ${profile.displayOperatorName(tr)}',
                         style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                       ),
                       const SizedBox(height: 2),
@@ -700,13 +766,22 @@ class _RuleRow extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
-            color: isDanger ? AppTheme.dangerFg : AppTheme.textPrimary,
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: isDanger ? AppTheme.dangerFg : AppTheme.textPrimary,
+            ),
           ),
         ),
       ],

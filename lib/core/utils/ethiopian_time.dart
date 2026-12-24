@@ -1,3 +1,5 @@
+import '../l10n/app_localizations.dart';
+
 /// Time-zone independent helper for Ethiopian time (UTC+3, 24-hour clock).
 ///
 /// All wall-clock calculations operate on UTC-flagged [DateTime] values shifted
@@ -6,21 +8,6 @@ class EthiopianTime {
   EthiopianTime._();
 
   static const Duration offset = Duration(hours: 3);
-
-  static const List<String> _months = <String>[
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
 
   /// Converts an instant to a UTC-flagged [DateTime] whose date and time
   /// fields represent Ethiopian wall-clock time (UTC+3).
@@ -91,23 +78,35 @@ class EthiopianTime {
       '${wallDate.month.toString().padLeft(2, '0')}-'
       '${wallDate.day.toString().padLeft(2, '0')}';
 
+  /// Returns the localized short month name (1–12) via the shared catalog.
+  static String shortMonthName(int month, {String lang = 'EN'}) =>
+      AppLocalizations.shortMonthName(month, lang: lang);
+
   /// Formats [instant]'s Ethiopian date concisely (`MMM d`, or `MMM d, yyyy`
   /// when the Ethiopian year differs from [now]'s Ethiopian year).
-  static String formatShortDate(DateTime instant, {DateTime? now}) {
+  static String formatShortDate(
+    DateTime instant, {
+    DateTime? now,
+    String lang = 'EN',
+  }) {
     final wall = toEthiopianWall(instant);
     final refWall = toEthiopianWall(now ?? DateTime.now());
-    final base = '${_months[wall.month - 1]} ${wall.day}';
+    final base = '${shortMonthName(wall.month, lang: lang)} ${wall.day}';
     return wall.year == refWall.year ? base : '$base, ${wall.year}';
   }
 
   /// Formats [instant] in Ethiopian time (24-hour clock), including its date
   /// whenever it is not on today's Ethiopian date.
-  static String formatDeparture(DateTime instant, {DateTime? now}) {
+  static String formatDeparture(
+    DateTime instant, {
+    DateTime? now,
+    String lang = 'EN',
+  }) {
     final ref = now ?? DateTime.now();
     final time = formatTime(instant);
     if (isSameEthiopianDate(instant, ref)) {
       return time;
     }
-    return '${formatShortDate(instant, now: ref)}, $time';
+    return '${formatShortDate(instant, now: ref, lang: lang)}, $time';
   }
 }

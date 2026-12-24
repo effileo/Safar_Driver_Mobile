@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/ethiopian_time.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/saved_data_notice.dart';
 import '../../../shared/widgets/status_badge.dart';
@@ -21,6 +22,7 @@ class CheckoutSummaryScreen extends StatefulWidget {
   /// Current shell offline state and reactive updates.
   final bool isOffline;
   final ValueListenable<bool>? isOfflineListenable;
+  final ValueListenable<bool>? isServerUnreachableListenable;
 
   const CheckoutSummaryScreen({
     super.key,
@@ -30,6 +32,7 @@ class CheckoutSummaryScreen extends StatefulWidget {
     this.refreshSignal = 0,
     this.isOffline = false,
     this.isOfflineListenable,
+    this.isServerUnreachableListenable,
   });
 
   @override
@@ -44,8 +47,12 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
   int _selectedIndex = 0;
   bool _userPickedTrip = false;
   bool _hasLoadedLiveOnce = false;
+  DateTime? _liveLoadedAt;
+  bool _staleDueToUnreachable = false;
   bool _isLoading = false;
   String? _errorMessage;
+
+  String get _lang => widget.languageController?.lang ?? 'EN';
 
   String _tr(String key) =>
       widget.languageController?.tr(key) ?? AppLocalizations.translate('EN', key);
@@ -63,6 +70,7 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
   void initState() {
     super.initState();
     _lastRefreshSignal = widget.refreshSignal;
+    widget.isServerUnreachableListenable?.addListener(_onServerReachabilityChanged);
     if (widget.earningsService != null && widget.initialData == null) {
       _data = _emptySettlements;
       _isLoading = true;
@@ -71,6 +79,12 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
       _data = widget.initialData ?? _emptySettlements;
       _selectedIndex = _defaultIndexFor(_data.settlements);
       _hasLoadedLiveOnce = true;
+      if (widget.initialData != null && !widget.initialData!.isFromCache) {
+        _liveLoadedAt = DateTime.now();
+        if (widget.isServerUnreachableListenable?.value ?? false) {
+          _staleDueToUnreachable = true;
+        }
+      }
     }
   }
 
@@ -108,20 +122,48 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
 
   String _tripChipLabel(TripSettlementModel item) {
     final datePart = item.plannedDeparture != null
-        ? DateFormat('MMM d').format(item.plannedDeparture!.toLocal())
-        : item.tripStatus;
+        ? EthiopianTime.formatShortDate(item.plannedDeparture!, lang: _lang)
+        : _tr(StatusBadge.statusKey(item.tripStatus));
     return '${item.routeLabel} · $datePart · ${_etbCompactFormat.format(item.netDriverPayoutEtb)} ETB';
   }
 
   @override
   void didUpdateWidget(covariant CheckoutSummaryScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.isServerUnreachableListenable !=
+        widget.isServerUnreachableListenable) {
+      oldWidget.isServerUnreachableListenable
+          ?.removeListener(_onServerReachabilityChanged);
+      widget.isServerUnreachableListenable
+          ?.addListener(_onServerReachabilityChanged);
+      if ((widget.isServerUnreachableListenable?.value ?? false) &&
+          _liveLoadedAt != null &&
+          !_data.isFromCache) {
+        _staleDueToUnreachable = true;
+      }
+    }
     if (widget.refreshSignal != _lastRefreshSignal) {
       _lastRefreshSignal = widget.refreshSignal;
       if (widget.earningsService != null) {
         _loadSettlements();
       }
     }
+  }
+
+  void _onServerReachabilityChanged() {
+    if (!mounted) return;
+    if ((widget.isServerUnreachableListenable?.value ?? false) &&
+        _liveLoadedAt != null &&
+        !_data.isFromCache) {
+      setState(() => _staleDueToUnreachable = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.isServerUnreachableListenable
+        ?.removeListener(_onServerReachabilityChanged);
+    super.dispose();
   }
 
   Future<void> _loadSettlements() async {
@@ -138,6 +180,10 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
       setState(() {
         _data = result;
         _hasLoadedLiveOnce = true;
+        if (!result.isFromCache) {
+          _liveLoadedAt = DateTime.now();
+        }
+        _staleDueToUnreachable = false;
         if (!_userPickedTrip || _selectedIndex >= result.settlements.length) {
           _selectedIndex = _defaultIndexFor(result.settlements);
         }
@@ -227,10 +273,10 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           if (_isLoading) const LinearProgressIndicator(minHeight: 2),
-          if (_data.isFromCache) ...[
+          if (_data.isFromCache || _staleDueToUnreachable) ...[
             SavedDataNotice(
               key: const Key('settlements_saved_data_notice'),
-              cachedAt: _data.cachedAt,
+              cachedAt: _data.isFromCache ? _data.cachedAt : _liveLoadedAt,
               languageController: widget.languageController,
               onRefresh: _loadSettlements,
               isLoading: _isLoading,

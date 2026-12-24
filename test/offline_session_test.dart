@@ -1541,7 +1541,9 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('Language save failed'), findsOneWidget);
+      // The switch has already changed the page to Amharic.
+      expect(find.text('ጥያቄውን ማጠናቀቅ አልተቻለም። እባክዎ ድጋሚ ይሞክሩ።'), findsOneWidget);
+      expect(find.text('Language save failed'), findsNothing);
 
       // Login page switcher tap
       final loginSwitcherAuth = AuthService(
@@ -1572,7 +1574,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('Login lang failed'), findsOneWidget);
+      expect(find.text('ጥያቄውን ማጠናቀቅ አልተቻለም። እባክዎ ድጋሚ ይሞክሩ።'), findsOneWidget);
+      expect(find.text('Login lang failed'), findsNothing);
 
       // Login page post-login language sync
       AuthSessionResult? authenticated;
@@ -1626,7 +1629,12 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(authenticated, isNotNull);
-      expect(find.text('Language sync failed'), findsOneWidget);
+      expect(find.text('Language sync failed'), findsNothing);
+      final generic = [for (final m in AppLocalizations.catalog.values) m['error_generic']];
+      expect(
+        find.byWidgetPredicate((w) => w is Text && generic.contains(w.data)),
+        findsOneWidget,
+      );
     });
   });
 }
