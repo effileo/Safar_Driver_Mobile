@@ -138,12 +138,50 @@ class AppLocalizations {
       'PERMIT_EXPIRES_BEFORE_DEPARTURE' =>
         tr('error_permit_expires_before_departure'),
       'TRIP_OVERLAP' => tr('error_trip_overlap'),
+      'RETURN_TOO_EARLY' => tr('error_return_too_early'),
+      'RETURN_ROUTE_NOT_FOUND' => tr('error_return_route_not_found'),
       _ => tr('error_generic'),
     };
   }
 
   static const Map<String, Map<String, String>> _strings = {
     'EN': {
+      'going_trip_title':
+          'Going',
+      'return_trip_title':
+          'Return trip',
+      'return_date_label':
+          'Return date',
+      'return_time_label':
+          'Return time',
+      'arrives_about':
+          'Arrives about {time} (estimate)',
+      'return_after_arrival':
+          'The return must be after you arrive, about {time}.',
+      'both_trips_announced':
+          'Both trips are announced',
+      'error_return_too_early':
+          'The return must be after you arrive.',
+      'error_return_route_not_found':
+          'There is no return route for this road yet. Ask your station.',
+      'seats_page_title':
+          'Seats',
+      'view_seats':
+          'View seats',
+      'seat_booked':
+          'Booked',
+      'seat_held':
+          'Paying now',
+      'seat_free':
+          'Free',
+      'seat_number':
+          'Seat {n}',
+      'seat_driver':
+          'Driver',
+      'seat_tap_hint':
+          'Tap a seat to see who booked it',
+      'seat_not_on_vehicle':
+          'Bookings with a seat number this vehicle does not have: {list}',
       'next_trip_label': 'Next trip',
       'other_trips_label': 'Other trips',
       'demand_road_label': '{a} passengers wait in {from}, {b} wait in {to}',
@@ -501,6 +539,42 @@ class AppLocalizations {
       'passenger_word': 'Passenger',
     },
     'AM': {
+      'going_trip_title':
+          'የመሄጃ ጉዞ',
+      'return_trip_title':
+          'የመልስ ጉዞ',
+      'return_date_label':
+          'የመልስ ቀን',
+      'return_time_label':
+          'የመልስ ሰዓት',
+      'arrives_about':
+          'በግምት {time} ይደርሳል',
+      'return_after_arrival':
+          'የመልስ ጉዞው ከደረሱ በኋላ መሆን አለበት፣ በግምት {time}።',
+      'both_trips_announced':
+          'ሁለቱም ጉዞዎች ታውቀዋል',
+      'error_return_too_early':
+          'የመልስ ጉዞው ከደረሱ በኋላ መሆን አለበት።',
+      'error_return_route_not_found':
+          'ለዚህ መንገድ የመልስ መስመር እስካሁን የለም። ጣቢያዎን ይጠይቁ።',
+      'seats_page_title':
+          'መቀመጫዎች',
+      'view_seats':
+          'መቀመጫዎችን ይመልከቱ',
+      'seat_booked':
+          'የተያዘ',
+      'seat_held':
+          'በመክፈል ላይ',
+      'seat_free':
+          'ክፍት',
+      'seat_number':
+          'መቀመጫ {n}',
+      'seat_driver':
+          'አሽከርካሪ',
+      'seat_tap_hint':
+          'ማን እንደያዘው ለማየት መቀመጫ ይንኩ',
+      'seat_not_on_vehicle':
+          'ይህ ተሽከርካሪ በሌለው የመቀመጫ ቁጥር የተያዙ፦ {list}',
       'next_trip_label': 'ቀጣይ ጉዞ',
       'other_trips_label': 'ሌሎች ጉዞዎች',
       'demand_road_label': '{a} ተሳፋሪዎች በ{from}፣ {b} በ{to} እየጠበቁ ነው',
@@ -846,6 +920,42 @@ class AppLocalizations {
       'passenger_word': 'መንገደኛ',
     },
     'AO': {
+      'going_trip_title':
+          'Imala deemsaa',
+      'return_trip_title':
+          'Imala deebii',
+      'return_date_label':
+          'Guyyaa deebii',
+      'return_time_label':
+          'Sa\'aatii deebii',
+      'arrives_about':
+          'Tilmaamaan {time} ni ga\'a',
+      'return_after_arrival':
+          'Imalli deebii erga geessanii booda ta\'uu qaba, tilmaamaan {time}.',
+      'both_trips_announced':
+          'Imalli lamaanuu beeksifameera',
+      'error_return_too_early':
+          'Imalli deebii erga geessanii booda ta\'uu qaba.',
+      'error_return_route_not_found':
+          'Karaa kanaaf daandiin deebii ammaaf hin jiru. Buufata keessan gaafadhaa.',
+      'seats_page_title':
+          'Teessoo',
+      'view_seats':
+          'Teessoo ilaali',
+      'seat_booked':
+          'Qabame',
+      'seat_held':
+          'Kaffalaa jira',
+      'seat_free':
+          'Banaa',
+      'seat_number':
+          'Teessoo {n}',
+      'seat_driver':
+          'Konkolaachisaa',
+      'seat_tap_hint':
+          'Eenyu akka qabate ilaaluuf teessoo tuqi',
+      'seat_not_on_vehicle':
+          'Lakkoofsa teessoo konkolaataan kun hin qabneen kan qabaman: {list}',
       'next_trip_label': 'Imala Itti Aanu',
       'other_trips_label': 'Imala Biroo',
       'demand_road_label': 'Imaltoonni {a} {from} keessatti, {b} immoo {to} keessatti eegaa jiru',
