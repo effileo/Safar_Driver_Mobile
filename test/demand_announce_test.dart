@@ -12,6 +12,7 @@ import 'package:safar_driver_mobile/core/storage/local_cache.dart';
 import 'package:safar_driver_mobile/features/dashboard/screens/driver_home_screen.dart';
 import 'package:safar_driver_mobile/features/dashboard/services/dashboard_service.dart';
 import 'package:safar_driver_mobile/features/trips/models/trip_model.dart';
+import 'package:safar_driver_mobile/shared/widgets/highland.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'tall_window.dart';
@@ -226,6 +227,7 @@ void main() {
     await tester.tap(find.byKey(const Key('open_announce_trip_btn')));
     await tester.pumpAndSettle();
 
+    expect(find.byType(TibebBand), findsOneWidget);
     expect(find.text('650.00 ETB'), findsOneWidget);
     await tester.tap(find.byKey(const Key('publish_trip_confirm_btn')));
     await tester.pumpAndSettle();

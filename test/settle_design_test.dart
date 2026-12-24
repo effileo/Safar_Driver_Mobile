@@ -10,7 +10,8 @@ import 'package:safar_driver_mobile/core/l10n/oromo_material_localizations.dart'
 import 'package:safar_driver_mobile/core/theme/app_theme.dart';
 import 'package:safar_driver_mobile/features/earnings/screens/checkout_summary_screen.dart';
 import 'package:safar_driver_mobile/features/earnings/services/earnings_service.dart';
-import 'package:safar_driver_mobile/features/earnings/widgets/money_road.dart';
+import 'package:safar_driver_mobile/features/earnings/widgets/climb_scene.dart';
+import 'package:safar_driver_mobile/shared/widgets/highland.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const List<Size> _testSizes = <Size>[
@@ -165,31 +166,37 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
-  group('MoneyRoad pure positioning & widget', () {
-    test('busCenterX keeps the bus inside [0, width] at 0%, 38%, and 100%', () {
-      for (final width in <double>[200, 264, 328, 1000]) {
-        final x0 = busCenterX(width, 0.0);
-        final x38 = busCenterX(width, 0.38);
-        final x100 = busCenterX(width, 1.0);
+  group('ClimbScene pure positioning & widget', () {
+    test('climbPoint is monotonic in x and keeps bus inside [0, width] at 0, 0.38, and 1', () {
+      const double busHalfW = 100 * climbBusScale;
+      const double busMaxH = 107 * climbBusScale;
+      for (final width in <double>[320, 360, 420, 640, 1280]) {
+        final size = Size(width, 330);
+        final p0 = climbPoint(size, 0.0);
+        final p38 = climbPoint(size, 0.38);
+        final p100 = climbPoint(size, 1.0);
 
-        expect(x0 - moneyRoadBusLeftExtent, greaterThanOrEqualTo(0));
-        expect(x0 + moneyRoadBusRightExtent, lessThanOrEqualTo(width));
+        expect(p0.dx, lessThan(p38.dx));
+        expect(p38.dx, lessThan(p100.dx));
 
-        expect(x38 - moneyRoadBusLeftExtent, greaterThanOrEqualTo(0));
-        expect(x38 + moneyRoadBusRightExtent, lessThanOrEqualTo(width));
+        expect(p0.dx - busHalfW, greaterThanOrEqualTo(0));
+        expect(p0.dx + busHalfW, lessThanOrEqualTo(width));
+        expect(p38.dx - busHalfW, greaterThanOrEqualTo(0));
+        expect(p38.dx + busHalfW, lessThanOrEqualTo(width));
+        expect(p100.dx - busHalfW, greaterThanOrEqualTo(0));
+        expect(p100.dx + busHalfW, lessThanOrEqualTo(width));
 
-        expect(x100 - moneyRoadBusLeftExtent, greaterThanOrEqualTo(0));
-        expect(x100 + moneyRoadBusRightExtent, lessThanOrEqualTo(width));
+        for (final p in <Offset>[p0, p38, p100]) {
+          expect(p.dy - busMaxH, greaterThanOrEqualTo(0));
+          expect(p.dy, lessThanOrEqualTo(330));
+        }
 
-        expect(x0, lessThan(x38));
-        expect(x38, lessThan(x100));
-
-        expect(busCenterX(width, -0.5), equals(x0));
-        expect(busCenterX(width, 1.5), equals(x100));
+        expect(climbPoint(size, -0.5), equals(p0));
+        expect(climbPoint(size, 1.5), equals(p100));
       }
     });
 
-    testWidgets('MoneyRoad hides when total <= 0 and renders with Semantics when > 0',
+    testWidgets('ClimbScene hides label when showProgress is false and exposes Semantics when true',
         (tester) async {
       final semantics = tester.ensureSemantics();
 
@@ -198,27 +205,29 @@ void main() {
           home: Scaffold(
             body: Column(
               children: [
-                MoneyRoad(0, 0),
-                MoneyRoad(500, 1300),
+                SizedBox(
+                  height: 160,
+                  child: ClimbScene(0, showProgress: false),
+                ),
+                SizedBox(
+                  height: 160,
+                  child: ClimbScene(
+                    500 / 1300,
+                    semanticLabel: '500 of 1,300 ETB received',
+                  ),
+                ),
               ],
             ),
           ),
         ),
       );
 
-      final moneyRoadFinder = find.byType(MoneyRoad);
-      expect(moneyRoadFinder, findsNWidgets(2));
+      final climbFinder = find.byType(ClimbScene);
+      expect(climbFinder, findsNWidgets(2));
       expect(
         find.descendant(
-          of: moneyRoadFinder.at(0),
-          matching: find.byType(CustomPaint),
-        ),
-        findsNothing,
-      );
-      expect(
-        find.descendant(
-          of: moneyRoadFinder.at(1),
-          matching: find.byType(CustomPaint),
+          of: climbFinder.at(0),
+          matching: find.byType(HighlandScene),
         ),
         findsOneWidget,
       );
@@ -226,7 +235,7 @@ void main() {
         find.bySemanticsLabel('500 of 1,300 ETB received'),
         findsOneWidget,
       );
-      expect(tester.getSize(moneyRoadFinder.at(1)).height, 64);
+      expect(tester.getSize(climbFinder.at(1)).height, 160);
       semantics.dispose();
     });
   });

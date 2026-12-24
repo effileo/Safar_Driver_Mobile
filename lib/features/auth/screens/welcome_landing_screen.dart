@@ -7,10 +7,10 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/language_switcher.dart';
 import '../../../shared/widgets/safar_brand.dart';
 import '../services/auth_service.dart';
-import '../widgets/road_map_hero.dart';
+import '../widgets/dawn_drive.dart';
 
-/// Light-teal editorial Landing Screen featuring the animated Addis Ababa to
-/// Hawassa S-road map and synced value-proposition slides.
+/// Highlands dawn Landing Screen featuring the animated minibus drive and
+/// synced value-proposition messages.
 class WelcomeLandingScreen extends StatefulWidget {
   final AuthService? authService;
   final LanguageController languageController;
@@ -32,10 +32,26 @@ class WelcomeLandingScreen extends StatefulWidget {
 }
 
 class _WelcomeLandingScreenState extends State<WelcomeLandingScreen> {
-  static const double _wideBreakpoint = 840.0;
-  static const double _panelOverlap = 34.0;
-  static const double _minVisibleMapHeight = 220.0;
-  static const Color _mapTopHillColor = Color(0xFFC3E0D8);
+  static const double _wideBreakpoint = 900.0;
+  static const Color _groundColor = Color(0xFF0F4A42);
+
+  static const TextStyle _slideTitleStyle = TextStyle(
+    fontFamily: AppTheme.fontFamily,
+    fontFamilyFallback: AppTheme.fontFamilyFallback,
+    color: Colors.white,
+    fontSize: 30,
+    fontWeight: FontWeight.w500,
+    height: 1.12,
+  );
+
+  static const TextStyle _slideBodyStyle = TextStyle(
+    fontFamily: AppTheme.fontFamily,
+    fontFamilyFallback: AppTheme.fontFamilyFallback,
+    color: AppTheme.pale,
+    fontSize: 15,
+    fontWeight: FontWeight.w400,
+    height: 1.38,
+  );
 
   static const List<({String titleKey, String bodyKey})> _slides = [
     (
@@ -141,6 +157,36 @@ class _WelcomeLandingScreenState extends State<WelcomeLandingScreen> {
     }
   }
 
+  double _measureSlidesHeight(
+    BuildContext context,
+    double maxWidth,
+    String Function(String) tr,
+  ) {
+    final textScaler = MediaQuery.textScalerOf(context);
+    final textDirection = Directionality.of(context);
+    var maxHeight = 0.0;
+
+    for (final slide in _slides) {
+      final titlePainter = TextPainter(
+        text: TextSpan(text: tr(slide.titleKey), style: _slideTitleStyle),
+        textDirection: textDirection,
+        textScaler: textScaler,
+      )..layout(maxWidth: maxWidth);
+
+      final bodyPainter = TextPainter(
+        text: TextSpan(text: tr(slide.bodyKey), style: _slideBodyStyle),
+        textDirection: textDirection,
+        textScaler: textScaler,
+      )..layout(maxWidth: maxWidth);
+
+      final slideHeight = titlePainter.height + 10.0 + bodyPainter.height + 6.0;
+      if (slideHeight > maxHeight) {
+        maxHeight = slideHeight;
+      }
+    }
+    return math.max(96.0, maxHeight.ceilToDouble());
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -149,13 +195,24 @@ class _WelcomeLandingScreenState extends State<WelcomeLandingScreen> {
         final tr = widget.languageController.tr;
 
         return Scaffold(
-          backgroundColor: Colors.white,
+          backgroundColor: _groundColor,
           body: LayoutBuilder(
             builder: (context, constraints) {
-              if (constraints.maxWidth >= _wideBreakpoint) {
-                return _buildWideLayout(context, tr);
-              }
-              return _buildNarrowLayout(context, constraints, tr);
+              final isWide = constraints.maxWidth > _wideBreakpoint;
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  DawnDrive(
+                    key: const Key('landing_hero_map'),
+                    animate: widget.enableAutoPlay ?? true,
+                    semanticLabel: tr('landing_map_label'),
+                  ),
+                  if (isWide)
+                    _buildWideOverlay(context, constraints, tr)
+                  else
+                    _buildNarrowOverlay(context, constraints, tr),
+                ],
+              );
             },
           ),
         );
@@ -163,174 +220,126 @@ class _WelcomeLandingScreenState extends State<WelcomeLandingScreen> {
     );
   }
 
-  Widget _buildNarrowLayout(
+  Widget _buildNarrowOverlay(
     BuildContext context,
     BoxConstraints constraints,
     String Function(String) tr,
   ) {
-    final topSafe = MediaQuery.paddingOf(context).top;
-    // Top safe inset + 12 top margin + 38 switcher height + 12 bottom breathing room.
-    final topOverlayInset = topSafe + 62.0;
+    final colWidth = math.max(120.0, math.min(constraints.maxWidth, 640.0) - 40.0);
+    final slidesHeight = _measureSlidesHeight(context, colWidth, tr);
 
     return SingleChildScrollView(
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: constraints.maxHeight),
         child: IntrinsicHeight(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minHeight: _minVisibleMapHeight,
-                  ),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      const SizedBox(
-                        width: double.infinity,
-                        height: _minVisibleMapHeight,
-                      ),
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        bottom: -_panelOverlap,
-                        child: RoadMapHero(
-                          key: const Key('landing_hero_map'),
-                          animate: _shouldAutoPlay,
-                          semanticLabel: tr('landing_map_label'),
-                          roadPadding: EdgeInsets.only(
-                            top: topOverlayInset,
-                            bottom: _panelOverlap,
+          child: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 640),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: _buildLanguageSwitcher(),
                           ),
-                        ),
-                      ),
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        child: SafeArea(
-                          bottom: false,
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-                            child: _buildTopBar(tr),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              Container(
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.vertical(
-                    top: Radius.circular(_panelOverlap),
-                  ),
-                ),
-                child: SafeArea(
-                  top: false,
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 480),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 24, 24, 22),
-                        child: _buildPanelBody(tr),
+                          const SizedBox(height: 12),
+                          _buildWordmark(colWidth, tr),
+                        ],
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
+                Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: const [0.0, 0.22, 1.0],
+                      colors: [
+                        _groundColor.withValues(alpha: 0.0),
+                        _groundColor.withValues(alpha: 0.88),
+                        _groundColor,
+                      ],
+                    ),
+                  ),
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 640),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+                        child: _buildMessageBlock(tr, slidesHeight),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildWideLayout(
+  Widget _buildWideOverlay(
     BuildContext context,
+    BoxConstraints constraints,
     String Function(String) tr,
   ) {
-    final topSafe = MediaQuery.paddingOf(context).top;
+    const double columnWidth = 460.0;
+    final leftInset = constraints.maxWidth * 0.08;
+    final slidesHeight = _measureSlidesHeight(context, columnWidth, tr);
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Stack(
+      fit: StackFit.expand,
       children: [
-        Expanded(
-          flex: 6,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              RoadMapHero(
-                key: const Key('landing_hero_map'),
-                animate: _shouldAutoPlay,
-                semanticLabel: tr('landing_map_label'),
-                roadPadding: EdgeInsets.only(top: topSafe + 58.0),
-              ),
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: SafeArea(
-                  bottom: false,
-                  right: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 18, 24, 0),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: _buildLogo(),
+        SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: IntrinsicHeight(
+              child: SafeArea(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(leftInset, 28, 24, 28),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: SizedBox(
+                      width: columnWidth,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(top: 16),
+                            child: _buildWordmark(columnWidth, tr),
+                          ),
+                          const SizedBox(height: 24),
+                          _buildMessageBlock(tr, slidesHeight),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ],
+            ),
           ),
         ),
-        Expanded(
-          flex: 5,
-          child: Container(
-            color: Colors.white,
-            child: SafeArea(
-              left: false,
-              child: LayoutBuilder(
-                builder: (context, panelConstraints) {
-                  return SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 32,
-                      vertical: 20,
-                    ),
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: math.max(0.0, panelConstraints.maxHeight - 40),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: _buildLanguageSwitcher(),
-                          ),
-                          Center(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 440),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 24,
-                                ),
-                                child: _buildPanelBody(tr),
-                              ),
-                            ),
-                          ),
-                          const SizedBox.shrink(),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
+        Positioned(
+          top: 0,
+          right: 0,
+          child: SafeArea(
+            bottom: false,
+            left: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 18, 24, 0),
+              child: _buildLanguageSwitcher(),
             ),
           ),
         ),
@@ -338,12 +347,26 @@ class _WelcomeLandingScreenState extends State<WelcomeLandingScreen> {
     );
   }
 
-  Widget _buildLogo() {
-    return SafarLogo(
-      lang: widget.languageController.lang,
-      semanticLabel: widget.languageController.tr('app_title'),
-      height: 34,
-      dash: _mapTopHillColor,
+  Widget _buildWordmark(double columnWidth, String Function(String) tr) {
+    final wordmarkWidth = math.min(columnWidth * 0.70, 360.0);
+    final wordmarkHeight = wordmarkWidth * 104.0 / 304.0;
+
+    return SizedBox(
+      width: wordmarkWidth,
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: SafarLogo(
+            lang: widget.languageController.lang,
+            semanticLabel: tr('app_title'),
+            height: wordmarkHeight,
+            color: Colors.white,
+            dash: AppTheme.brandTeal,
+          ),
+        ),
+      ),
     );
   }
 
@@ -351,32 +374,15 @@ class _WelcomeLandingScreenState extends State<WelcomeLandingScreen> {
     return LanguageSwitcher(
       currentLang: widget.languageController.lang,
       onSelected: _handleLanguageSelected,
+      trackColor: Colors.white.withValues(alpha: 0.18),
+      borderColor: Colors.white.withValues(alpha: 0.28),
+      selectedBgColor: Colors.white,
+      selectedTextColor: AppTheme.brandTeal,
+      unselectedTextColor: Colors.white,
     );
   }
 
-  Widget _buildTopBar(String Function(String) tr) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Flexible(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: AlignmentDirectional.centerStart,
-            child: SafarLogo(
-              lang: widget.languageController.lang,
-              semanticLabel: tr('app_title'),
-              height: 34,
-              dash: _mapTopHillColor,
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        _buildLanguageSwitcher(),
-      ],
-    );
-  }
-
-  Widget _buildPanelBody(String Function(String) tr) {
+  Widget _buildMessageBlock(String Function(String) tr, double slidesHeight) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -390,12 +396,13 @@ class _WelcomeLandingScreenState extends State<WelcomeLandingScreen> {
               behavior: HitTestBehavior.opaque,
               child: Padding(
                 padding: const EdgeInsets.only(right: 8, top: 6, bottom: 10),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
+                child: Container(
                   width: selected ? 26 : 8,
                   height: 8,
                   decoration: BoxDecoration(
-                    color: selected ? AppTheme.brandTeal : AppTheme.pale,
+                    color: selected
+                        ? AppTheme.accentAmber
+                        : AppTheme.pale.withValues(alpha: 0.4),
                     borderRadius: BorderRadius.circular(999),
                   ),
                 ),
@@ -404,7 +411,7 @@ class _WelcomeLandingScreenState extends State<WelcomeLandingScreen> {
           }),
         ),
         SizedBox(
-          height: 200,
+          height: slidesHeight,
           child: NotificationListener<ScrollNotification>(
             onNotification: (notification) {
               if (notification is ScrollStartNotification &&
@@ -423,40 +430,22 @@ class _WelcomeLandingScreenState extends State<WelcomeLandingScreen> {
               itemCount: _slides.length,
               onPageChanged: (idx) {
                 if (_textAnimating) return;
-                unawaited(
-                  _selectSlide(
-                    idx,
-                    animateText: false,
-                  ),
-                );
+                unawaited(_selectSlide(idx, animateText: false));
               },
               itemBuilder: (context, idx) {
                 final slide = _slides[idx];
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     Text(
                       tr(slide.titleKey),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppTheme.textPrimary,
-                        fontSize: 30,
-                        fontWeight: FontWeight.w400,
-                        height: 1.12,
-                      ),
+                      style: _slideTitleStyle,
                     ),
                     const SizedBox(height: 10),
                     Text(
                       tr(slide.bodyKey),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppTheme.textMuted,
-                        fontSize: 16,
-                        height: 1.4,
-                      ),
+                      style: _slideBodyStyle,
                     ),
                   ],
                 );
@@ -464,7 +453,7 @@ class _WelcomeLandingScreenState extends State<WelcomeLandingScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
         _buildGetStartedButton(tr),
       ],
     );
@@ -473,13 +462,13 @@ class _WelcomeLandingScreenState extends State<WelcomeLandingScreen> {
   Widget _buildGetStartedButton(String Function(String) tr) {
     return SizedBox(
       width: double.infinity,
-      height: 56,
+      height: 52,
       child: ElevatedButton(
         key: const Key('landing_get_started_btn'),
         onPressed: widget.onGetStarted,
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppTheme.brandTeal,
-          foregroundColor: Colors.white,
+          backgroundColor: AppTheme.accentAmber,
+          foregroundColor: AppTheme.heroDarkTeal,
           elevation: 0,
           shape: const StadiumBorder(),
           padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -487,46 +476,16 @@ class _WelcomeLandingScreenState extends State<WelcomeLandingScreen> {
             fontFamily: AppTheme.fontFamily,
             fontFamilyFallback: AppTheme.fontFamilyFallback,
             fontSize: 16,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w600,
           ),
         ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: CustomPaint(
-                size: const Size(30, 15),
-                painter: const _ButtonMinibusPainter(),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 36),
-              child: Text(
-                tr('get_started_btn'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ],
+        child: Text(
+          tr('get_started_btn'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
         ),
       ),
     );
   }
-}
-
-class _ButtonMinibusPainter extends CustomPainter {
-  const _ButtonMinibusPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.translate(size.width / 2, size.height / 2);
-    paintMinibus(canvas, size.width / 50.0);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _ButtonMinibusPainter oldDelegate) => false;
 }

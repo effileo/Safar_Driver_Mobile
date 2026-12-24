@@ -26,6 +26,7 @@ import 'features/ussd/screens/ussd_simulator_screen.dart';
 import 'features/ussd/services/ussd_service.dart';
 import 'features/vehicle/screens/vehicle_status_screen.dart';
 import 'features/vehicle/services/vehicle_service.dart';
+import 'shared/widgets/highland.dart';
 import 'shared/widgets/language_switcher.dart';
 import 'shared/widgets/offline_banner.dart';
 import 'shared/widgets/safar_brand.dart';
@@ -377,6 +378,7 @@ class _DriverShellState extends State<DriverShell> {
   void Function(bool isReachable)? _previousOnServerReachabilityChanged;
   final List<int> _tabRefreshSignals = <int>[0, 0, 0, 0];
   final Set<int> _dirtyTabs = <int>{};
+  final ValueNotifier<int> _announceSignal = ValueNotifier<int>(0);
   DateTime? _lastSyncedAt;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
 
@@ -532,6 +534,11 @@ class _DriverShellState extends State<DriverShell> {
     });
   }
 
+  void _openAnnounceFromNav() {
+    _selectTab(0);
+    _announceSignal.value++;
+  }
+
   void _handleTripMutated({bool openTripsTab = false}) {
     setState(() {
       _tabRefreshSignals[0]++;
@@ -589,6 +596,7 @@ class _DriverShellState extends State<DriverShell> {
     widget.apiClient.onServerReachabilityChanged =
         _previousOnServerReachabilityChanged;
     _connectivitySub?.cancel();
+    _announceSignal.dispose();
     _isOfflineNotifier.dispose();
     _isServerUnreachableNotifier.dispose();
     super.dispose();
@@ -638,6 +646,13 @@ class _DriverShellState extends State<DriverShell> {
   @override
   Widget build(BuildContext context) {
     final tr = widget.languageController.tr;
+    final bottomSafe = MediaQuery.paddingOf(context).bottom;
+    final tabTime = switch (_tab) {
+      0 => DayTime.dawn,
+      1 => DayTime.night,
+      2 => DayTime.dusk,
+      _ => DayTime.noon,
+    };
 
     final pages = [
       DriverHomeScreen(
@@ -646,6 +661,7 @@ class _DriverShellState extends State<DriverShell> {
         onTripPublished: (_) => _handleTripMutated(),
         onOpenManifest: _openTripManifest,
         refreshSignal: _tabRefreshSignals[0],
+        announceSignal: _announceSignal,
         isOffline: _isOffline,
         isOfflineListenable: _isOfflineNotifier,
       ),
@@ -701,11 +717,9 @@ class _DriverShellState extends State<DriverShell> {
     ];
 
     return Scaffold(
-      appBar: AppBar(
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, color: AppTheme.borderSlate),
-        ),
+      extendBody: true,
+      appBar: HighlandAppBar(
+        time: tabTime,
         title: Align(
           alignment: AlignmentDirectional.centerStart,
           child: FittedBox(
@@ -715,7 +729,8 @@ class _DriverShellState extends State<DriverShell> {
               lang: widget.languageController.lang,
               semanticLabel: tr('app_title'),
               height: 28,
-              dash: AppTheme.canvasBg,
+              color: Colors.white,
+              dash: tabTime.topColor,
             ),
           ),
         ),
@@ -723,6 +738,11 @@ class _DriverShellState extends State<DriverShell> {
           Center(
             child: LanguageSwitcher(
               currentLang: widget.languageController.lang,
+              trackColor: Colors.white.withValues(alpha: 0.16),
+              borderColor: Colors.transparent,
+              selectedBgColor: Colors.white,
+              selectedTextColor: AppTheme.brandTeal,
+              unselectedTextColor: Colors.white,
               onSelected: (lang) {
                 widget.languageController.setLanguage(lang);
                 unawaited(_persistLanguage(lang));
@@ -734,20 +754,20 @@ class _DriverShellState extends State<DriverShell> {
             tooltip: tr('profile_title'),
             onPressed: _openProfile,
             icon: Container(
-              width: 30,
-              height: 30,
+              width: 32,
+              height: 32,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: AppTheme.surfaceWhite,
+                color: Colors.white.withValues(alpha: 0.16),
                 shape: BoxShape.circle,
-                border: Border.all(color: AppTheme.brandTeal.withValues(alpha: 0.7)),
+                border: Border.all(color: Colors.white, width: 1.5),
               ),
               child: Text(
                 widget.session.driver.initials,
                 style: const TextStyle(
-                  color: AppTheme.brandTeal,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
@@ -764,9 +784,11 @@ class _DriverShellState extends State<DriverShell> {
               languageController: widget.languageController,
             ),
           Expanded(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 640),
+            child: MediaQuery.removePadding(
+              context: context,
+              removeBottom: true,
+              child: Padding(
+                padding: EdgeInsets.only(bottom: 76 + bottomSafe),
                 child: IndexedStack(
                   index: _tab,
                   children: pages,
@@ -776,45 +798,247 @@ class _DriverShellState extends State<DriverShell> {
           ),
         ],
       ),
-      bottomNavigationBar: ColoredBox(
-        color: AppTheme.canvasBg,
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: Center(
-              heightFactor: 1.0,
+      bottomNavigationBar: _HighlandBottomNav(
+        bottomSafe: bottomSafe,
+        selectedTab: _tab,
+        items: navItems,
+        announceLabel: tr('announce_short'),
+        announceSemanticLabel: tr('announce_trip_btn'),
+        onSelectTab: _selectTab,
+        onAnnounceTap: _openAnnounceFromNav,
+      ),
+    );
+  }
+}
+
+class _HighlandBottomNav extends StatelessWidget {
+  static const double _overlap = 22;
+  static const double _barHeight = 76;
+
+  final double bottomSafe;
+  final int selectedTab;
+  final List<({IconData icon, IconData selectedIcon, String label})> items;
+  final String announceLabel;
+  final String announceSemanticLabel;
+  final ValueChanged<int> onSelectTab;
+  final VoidCallback onAnnounceTap;
+
+  const _HighlandBottomNav({
+    required this.bottomSafe,
+    required this.selectedTab,
+    required this.items,
+    required this.announceLabel,
+    required this.announceSemanticLabel,
+    required this.onSelectTab,
+    required this.onAnnounceTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: _overlap + _barHeight + bottomSafe,
+      width: double.infinity,
+      child: Stack(
+        children: [
+          const Positioned.fill(
+            child: CustomPaint(
+              painter: _NavBarPainter(overlap: _overlap),
+            ),
+          ),
+          Positioned.fill(
+            bottom: bottomSafe,
+            child: Align(
+              alignment: Alignment.topCenter,
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
+                constraints: const BoxConstraints(maxWidth: 640),
                 child: Material(
-                  color: AppTheme.heroDarkTeal,
-                  borderRadius: BorderRadius.circular(999),
-                  clipBehavior: Clip.antiAlias,
-                  child: Padding(
-                    padding: const EdgeInsets.all(6),
-                    child: Row(
-                      children: [
-                        for (var i = 0; i < navItems.length; i++)
-                          Expanded(
-                            child: _ShellNavItem(
-                              icon: navItems[i].icon,
-                              selectedIcon: navItems[i].selectedIcon,
-                              label: navItems[i].label,
-                              selected: _tab == i,
-                              onTap: () => _selectTab(i),
-                            ),
+                  type: MaterialType.transparency,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: _overlap),
+                          child: _ShellNavItem(
+                            icon: items[0].icon,
+                            selectedIcon: items[0].selectedIcon,
+                            label: items[0].label,
+                            selected: selectedTab == 0,
+                            onTap: () => onSelectTab(0),
                           ),
-                      ],
-                    ),
+                        ),
+                      ),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: _overlap),
+                          child: _ShellNavItem(
+                            icon: items[1].icon,
+                            selectedIcon: items[1].selectedIcon,
+                            label: items[1].label,
+                            selected: selectedTab == 1,
+                            onTap: () => onSelectTab(1),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: _NavAnnounceButton(
+                          key: const Key('nav_announce_btn'),
+                          label: announceLabel,
+                          semanticLabel: announceSemanticLabel,
+                          onTap: onAnnounceTap,
+                        ),
+                      ),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: _overlap),
+                          child: _ShellNavItem(
+                            icon: items[2].icon,
+                            selectedIcon: items[2].selectedIcon,
+                            label: items[2].label,
+                            selected: selectedTab == 2,
+                            onTap: () => onSelectTab(2),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: _overlap),
+                          child: _ShellNavItem(
+                            icon: items[3].icon,
+                            selectedIcon: items[3].selectedIcon,
+                            label: items[3].label,
+                            selected: selectedTab == 3,
+                            onTap: () => onSelectTab(3),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NavBarPainter extends CustomPainter {
+  final double overlap;
+
+  const _NavBarPainter({required this.overlap});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final cx = w / 2;
+    final top = overlap;
+    final dipY = top + 48;
+
+    final path = Path()
+      ..moveTo(0, top)
+      ..lineTo(cx - 54, top)
+      ..cubicTo(cx - 36, top, cx - 38, dipY, cx, dipY)
+      ..cubicTo(cx + 38, dipY, cx + 36, top, cx + 54, top)
+      ..lineTo(w, top)
+      ..lineTo(w, h)
+      ..lineTo(0, h)
+      ..close();
+
+    canvas.drawPath(path, Paint()..color = AppTheme.heroDarkTeal);
+  }
+
+  @override
+  bool shouldRepaint(covariant _NavBarPainter oldDelegate) =>
+      overlap != oldDelegate.overlap;
+}
+
+class _NavAnnounceButton extends StatelessWidget {
+  final String label;
+  final String semanticLabel;
+  final VoidCallback onTap;
+
+  const _NavAnnounceButton({
+    super.key,
+    required this.label,
+    required this.semanticLabel,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(24),
+        child: Column(
+          children: [
+            Container(
+              width: 62,
+              height: 62,
+              decoration: const BoxDecoration(
+                color: AppTheme.accentAmber,
+                shape: BoxShape.circle,
+              ),
+              child: const Center(
+                child: SizedBox(
+                  width: 26,
+                  height: 26,
+                  child: CustomPaint(painter: _PlusPainter()),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 10, left: 2, right: 2),
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: AppTheme.pale,
+                        height: 1.1,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
+}
+
+class _PlusPainter extends CustomPainter {
+  const _PlusPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = AppTheme.heroDarkTeal
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round;
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    canvas
+      ..drawLine(Offset(cx, 2), Offset(cx, size.height - 2), paint)
+      ..drawLine(Offset(2, cy), Offset(size.width - 2, cy), paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _PlusPainter oldDelegate) => false;
 }
 
 class _ShellNavItem extends StatelessWidget {
@@ -834,32 +1058,26 @@ class _ShellNavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? AppTheme.heroDarkTeal : AppTheme.pale;
+    final fg = selected ? AppTheme.accentAmber : AppTheme.pale;
     return Semantics(
       button: true,
       selected: selected,
-      child: Material(
-        color: selected ? Colors.white : Colors.transparent,
-        borderRadius: BorderRadius.circular(999),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(999),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 52),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    selected ? selectedIcon : icon,
-                    size: 22,
-                    color: fg,
-                  ),
-                  const SizedBox(height: 2),
-                  FittedBox(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(4, 14, 4, 10),
+          child: Column(
+            children: [
+              Icon(
+                selected ? selectedIcon : icon,
+                size: 22,
+                color: fg,
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: Center(
+                  child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
                       label,
@@ -872,9 +1090,9 @@ class _ShellNavItem extends StatelessWidget {
                       ),
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),

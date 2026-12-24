@@ -1,14 +1,18 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/highland.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/saved_data_notice.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../trips/models/trip_model.dart';
 import '../models/vehicle_model.dart';
 import '../services/vehicle_service.dart';
+import '../widgets/check_stamp.dart';
 import '../widgets/seat_plan.dart';
 
 /// Vehicle, Driver Identity & APR Compliance screen.
@@ -60,7 +64,8 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
     if (widget.initialState != null && !widget.initialState!.isFromCache) {
       _liveLoadedAt = DateTime.now();
     }
-    widget.isServerUnreachableListenable?.addListener(_onServerReachabilityChanged);
+    widget.isServerUnreachableListenable
+        ?.addListener(_onServerReachabilityChanged);
     if ((widget.isServerUnreachableListenable?.value ?? false) &&
         _liveLoadedAt != null &&
         !(_state?.isFromCache ?? false)) {
@@ -166,57 +171,76 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
 
   static BoxDecoration _softCardDecoration() => BoxDecoration(
         color: AppTheme.surfaceWhite,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.heroDarkTeal.withValues(alpha: 0.10),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(22),
       );
 
-  @override
-  Widget build(BuildContext context) {
-    final tr = widget.languageController.tr;
-    final state = _state;
-
-    return RefreshIndicator(
-      onRefresh: _loadCompliance,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (_isLoading) const LinearProgressIndicator(minHeight: 2),
-          if (state != null && (state.isFromCache || _staleDueToUnreachable)) ...[
-            SavedDataNotice(
-              key: const Key('vehicle_saved_data_notice'),
-              cachedAt: state.isFromCache ? state.cachedAt : _liveLoadedAt,
-              languageController: widget.languageController,
-              onRefresh: _loadCompliance,
-              isLoading: _isLoading,
-            ),
-            const SizedBox(height: 12),
-          ],
-          if (_errorMessage != null) ...[
-            Container(
-              padding: const EdgeInsets.all(14),
+  Widget _buildScene() {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        HighlandScene(
+          time: DayTime.noon,
+          horizon: 178,
+          sunRadius: 21,
+          seed: 40,
+          sun: (size) {
+            final contentW = math.min(size.width, 640.0);
+            final xOffset = (size.width - contentW) / 2.0;
+            return Offset(xOffset + contentW * 0.20, 108);
+          },
+          foreground: (canvas, size) {
+            final contentW = math.min(size.width, 640.0);
+            final xOffset = (size.width - contentW) / 2.0;
+            paintHighlandRoad(canvas, size.width, 248, height: 54);
+            paintAcacia(
+              canvas,
+              Offset(xOffset + 22, 254),
+              0.78,
+              color: const Color(0xFF0F4A42),
+            );
+            final busScale =
+                size.width < 340 ? 1.45 * (size.width / 340.0) : 1.45;
+            final busX = (size.width - minibusSideSize.width * busScale) / 2.0;
+            final busY = 282.0 - minibusSideSize.height * busScale;
+            canvas
+              ..save()
+              ..translate(busX, busY);
+            paintMinibusSide(canvas, busScale);
+            canvas.restore();
+          },
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 120,
+          child: IgnorePointer(
+            child: DecoratedBox(
               decoration: BoxDecoration(
-                color: AppTheme.dangerBg,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: AppTheme.dangerBorder),
-              ),
-              child: Text(
-                _errorMessage!,
-                style: const TextStyle(
-                  color: AppTheme.dangerFg,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w500,
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    AppTheme.heroDarkTeal.withValues(alpha: 0.45),
+                    AppTheme.heroDarkTeal.withValues(alpha: 0.0),
+                  ],
                 ),
               ),
             ),
-            const SizedBox(height: 12),
-          ],
-          SizedBox(
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildOverlay(String Function(String) tr) {
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
             width: double.infinity,
             child: Wrap(
               alignment: WrapAlignment.spaceBetween,
@@ -228,98 +252,150 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
                   tr('vehicle_apr_status'),
                   style: const TextStyle(
                     fontSize: 26,
-                    fontWeight: FontWeight.w400,
-                    color: AppTheme.textPrimary,
+                    fontWeight: FontWeight.w500,
+                    color: Colors.white,
                   ),
                 ),
                 if (widget.onOpenProfile != null)
                   TextButton.icon(
                     key: const Key('vehicle_profile_btn'),
                     onPressed: widget.onOpenProfile,
+                    style: TextButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      padding: EdgeInsets.zero,
+                    ),
                     icon: const Icon(Icons.person_outline, size: 18),
                     label: Text(tr('profile_title')),
                   ),
               ],
             ),
           ),
-          const SizedBox(height: 14),
-          if (state == null)
-            Container(
-              decoration: _softCardDecoration(),
-              padding: const EdgeInsets.all(24),
-              child: _isLoading
-                  ? Center(
-                      child: Text(
-                        tr('loading_vehicle_msg'),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = widget.languageController.tr;
+    final state = _state;
+    final vehicle = state == null ? null : _selectedVehicle(state.profile);
+
+    return HighlandPage(
+      scene: _buildScene(),
+      sceneHeight: 330,
+      overlay: _buildOverlay(tr),
+      onRefresh: _loadCompliance,
+      children: [
+        if (_isLoading) ...[
+          const LinearProgressIndicator(minHeight: 2),
+          const SizedBox(height: 10),
+        ],
+        if (state != null && (state.isFromCache || _staleDueToUnreachable)) ...[
+          SavedDataNotice(
+            key: const Key('vehicle_saved_data_notice'),
+            cachedAt: state.isFromCache ? state.cachedAt : _liveLoadedAt,
+            languageController: widget.languageController,
+            onRefresh: _loadCompliance,
+            isLoading: _isLoading,
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (_errorMessage != null) ...[
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppTheme.dangerBg,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: AppTheme.dangerBorder),
+            ),
+            child: Text(
+              _errorMessage!,
+              style: const TextStyle(
+                color: AppTheme.dangerFg,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (state == null)
+          Container(
+            decoration: _softCardDecoration(),
+            padding: const EdgeInsets.all(24),
+            child: _isLoading
+                ? Center(
+                    child: Text(
+                      tr('loading_vehicle_msg'),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: AppTheme.textSecondary,
+                      ),
+                    ),
+                  )
+                : Column(
+                    children: [
+                      Text(
+                        _errorMessage ?? tr('loading_vehicle_msg'),
+                        textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 14,
                           color: AppTheme.textSecondary,
                         ),
                       ),
-                    )
-                  : Column(
-                      children: [
-                        Text(
-                          _errorMessage ?? tr('loading_vehicle_msg'),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            color: AppTheme.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        PrimaryButton(
-                          key: const Key('vehicle_retry_btn'),
-                          label: tr('retry_btn'),
-                          variant: PrimaryButtonVariant.outlined,
-                          onPressed: _loadCompliance,
-                        ),
-                      ],
-                    ),
-            )
-          else ...[
-            if (state.profile.vehicles.length > 1) ...[
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: state.profile.vehicles.asMap().entries.map((entry) {
-                    final selected = entry.key == _selectedVehicleIndex;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(entry.value.plateNo),
-                        selected: selected,
-                        showCheckmark: false,
-                        selectedColor: AppTheme.brandTeal,
-                        backgroundColor: AppTheme.surfaceWhite,
-                        side: BorderSide(
-                          color: selected
-                              ? AppTheme.brandTeal
-                              : AppTheme.borderSlate,
-                        ),
-                        labelStyle: TextStyle(
-                          color:
-                              selected ? AppTheme.onAccent : AppTheme.textPrimary,
-                          fontWeight:
-                              selected ? FontWeight.w600 : FontWeight.w500,
-                          fontSize: 12,
-                        ),
-                        onSelected: (_) =>
-                            setState(() => _selectedVehicleIndex = entry.key),
+                      const SizedBox(height: 12),
+                      PrimaryButton(
+                        key: const Key('vehicle_retry_btn'),
+                        label: tr('retry_btn'),
+                        variant: PrimaryButtonVariant.outlined,
+                        onPressed: _loadCompliance,
                       ),
-                    );
-                  }).toList(),
-                ),
+                    ],
+                  ),
+          )
+        else ...[
+          _buildPlatePill(vehicle, tr),
+          const SizedBox(height: 12),
+          if (state.profile.vehicles.length > 1) ...[
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: state.profile.vehicles.asMap().entries.map((entry) {
+                  final selected = entry.key == _selectedVehicleIndex;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(entry.value.plateNo),
+                      selected: selected,
+                      showCheckmark: false,
+                      selectedColor: AppTheme.brandTeal,
+                      backgroundColor: AppTheme.sand,
+                      side: BorderSide(
+                        color: selected ? AppTheme.brandTeal : AppTheme.sand,
+                      ),
+                      labelStyle: TextStyle(
+                        color:
+                            selected ? AppTheme.onAccent : AppTheme.textPrimary,
+                        fontWeight:
+                            selected ? FontWeight.w600 : FontWeight.w500,
+                        fontSize: 12,
+                      ),
+                      onSelected: (_) =>
+                          setState(() => _selectedVehicleIndex = entry.key),
+                    ),
+                  );
+                }).toList(),
               ),
-              const SizedBox(height: 12),
-            ],
-            if (_isSelectedVehicleBlocked(state.profile))
-              ..._buildBlockedView(state, tr)
-            else
-              ..._buildNormalView(state, tr),
+            ),
+            const SizedBox(height: 12),
           ],
+          if (_isSelectedVehicleBlocked(state.profile))
+            ..._buildBlockedView(state, tr)
+          else
+            ..._buildNormalView(state, tr),
         ],
-      ),
+      ],
     );
   }
 
@@ -346,8 +422,6 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
 
     return [
       _buildIdentityCard(profile, vehicle, isBlocked: false, tr: tr),
-      const SizedBox(height: 12),
-      _buildPlatePill(vehicle, tr),
       if (isRejected) ...[
         const SizedBox(height: 12),
         Container(
@@ -355,7 +429,7 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: AppTheme.warningBg,
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(22),
             border: Border.all(color: AppTheme.warningBorder),
           ),
           child: Row(
@@ -417,14 +491,12 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
     return [
       _buildIdentityCard(profile, vehicle, isBlocked: true, tr: tr),
       const SizedBox(height: 12),
-      _buildPlatePill(vehicle, tr),
-      const SizedBox(height: 12),
       Container(
         key: const Key('apr_blocked_card'),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: AppTheme.dangerBg,
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(22),
           border: Border.all(color: AppTheme.dangerBorder),
         ),
         child: Column(
@@ -561,15 +633,14 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
     DriverVehicleSummary? vehicle,
     String Function(String) tr,
   ) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceWhite,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.brandTeal, width: 2),
-      ),
-      child: Center(
+    return Center(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppTheme.surfaceWhite,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: AppTheme.heroDarkTeal, width: 2.5),
+        ),
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
@@ -577,8 +648,8 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 26,
-              fontWeight: FontWeight.w500,
-              color: AppTheme.brandTeal,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.heroDarkTeal,
             ),
           ),
         ),
@@ -606,92 +677,73 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
                 ? (tr('failed_status'), StatusTone.danger)
                 : (tr('not_inspected_status'), StatusTone.neutral)));
 
-    final facts = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        StatusBadge(
-          label: badgeLabel,
-          tone: badgeTone,
-        ),
-        const SizedBox(height: 12),
-        Text(
-          '${profile.driver.name} • ${profile.displayOperatorName(tr)}',
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w500,
-            color: AppTheme.textPrimary,
+    return Container(
+      decoration: _softCardDecoration(),
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              if (capacity > 0)
+                Text(
+                  '$capacity ${tr('seats_word')}',
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w500,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
+              StatusBadge(
+                label: badgeLabel,
+                tone: badgeTone,
+              ),
+            ],
           ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'NID ${profile.driver.nationalId} • ${profile.driver.licenseNo}',
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w400,
-            color: AppTheme.textMuted,
+          if (capacity > 0) ...[
+            const SizedBox(height: 14),
+            Center(
+              child: SeatPlan(
+                seatCapacity: capacity,
+                semanticLabel:
+                    tr('seat_plan_label').replaceAll('{count}', '$capacity'),
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
+          Text(
+            '${profile.driver.name} • ${profile.displayOperatorName(tr)}',
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
+              color: AppTheme.textPrimary,
+            ),
           ),
-        ),
-        if (trimmedStation.isNotEmpty) ...[
           const SizedBox(height: 4),
           Text(
-            trimmedStation,
+            'NID ${profile.driver.nationalId} • ${profile.driver.licenseNo}',
             style: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w400,
               color: AppTheme.textMuted,
             ),
           ),
-        ],
-        if (capacity > 0) ...[
-          const SizedBox(height: 8),
-          Text(
-            '$capacity ${tr('seats_word')}',
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              color: AppTheme.textSecondary,
+          if (trimmedStation.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              trimmedStation,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w400,
+                color: AppTheme.textMuted,
+              ),
             ),
-          ),
+          ],
         ],
-      ],
-    );
-
-    final seatPlan = capacity > 0
-        ? SeatPlan(
-            seatCapacity: capacity,
-            semanticLabel:
-                tr('seat_plan_label').replaceAll('{count}', '$capacity'),
-          )
-        : null;
-
-    return Container(
-      decoration: _softCardDecoration(),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final stackVertically = constraints.maxWidth < 340;
-          return Padding(
-            padding: const EdgeInsets.all(18),
-            child: seatPlan == null
-                ? facts
-                : (stackVertically
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Center(child: seatPlan),
-                          const SizedBox(height: 16),
-                          facts,
-                        ],
-                      )
-                    : Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          seatPlan,
-                          const SizedBox(width: 18),
-                          Expanded(child: facts),
-                        ],
-                      )),
-          );
-        },
       ),
     );
   }
@@ -701,6 +753,8 @@ class _AprChecklistCard extends StatelessWidget {
   final List<AprCapabilityItem> checklist;
   final DriverVehicleSummary? vehicle;
   final String Function(String) tr;
+
+  static const List<double> _stampAngles = <double>[-0.14, 0.09, -0.07];
 
   const _AprChecklistCard({
     required this.checklist,
@@ -729,7 +783,7 @@ class _AprChecklistCard extends StatelessWidget {
       decoration: _VehicleStatusScreenState._softCardDecoration(),
       padding: const EdgeInsets.all(18),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -758,63 +812,143 @@ class _AprChecklistCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          for (var i = 0; i < checklist.length; i++) ...[
-            if (i > 0) const Divider(height: 1, color: AppTheme.pale),
-            _ChecklistRow(item: checklist[i]),
-          ],
+          const SizedBox(height: 16),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // HighlandPage (40) + card padding (36) = 76; 340 - 76 = 264.
+              final isNarrow = constraints.maxWidth < 264;
+              if (isNarrow) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < checklist.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 14),
+                      _NarrowChecklistItem(
+                        item: checklist[i],
+                        angle: _stampAngles[i % _stampAngles.length],
+                      ),
+                    ],
+                  ],
+                );
+              }
+              return Center(
+                child: Wrap(
+                  alignment: WrapAlignment.spaceEvenly,
+                  runAlignment: WrapAlignment.center,
+                  spacing: 8,
+                  runSpacing: 16,
+                  children: [
+                    for (var i = 0; i < checklist.length; i++)
+                      _StampChecklistItem(
+                        item: checklist[i],
+                        angle: _stampAngles[i % _stampAngles.length],
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
         ],
       ),
     );
   }
 }
 
-class _ChecklistRow extends StatelessWidget {
+class _StampChecklistItem extends StatelessWidget {
   final AprCapabilityItem item;
+  final double angle;
 
-  const _ChecklistRow({required this.item});
+  const _StampChecklistItem({
+    required this.item,
+    required this.angle,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final (IconData icon, Color color) = switch (item.status) {
-      AprCheckStatus.passed => (Icons.check_circle_outline, AppTheme.successFg),
-      AprCheckStatus.failed => (Icons.error_outline, AppTheme.dangerFg),
-      AprCheckStatus.neutral => (Icons.remove_circle_outline, AppTheme.textMuted),
-    };
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
+    final color = CheckStamp.colorFor(item.status);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 100),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Icon(icon, size: 20, color: color),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.label,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w400,
-                    color: AppTheme.textMuted,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  item.statusText,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w500,
-                    color: color,
-                  ),
-                ),
-              ],
+          CheckStamp(
+            status: item.status,
+            size: 92,
+            angle: angle,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            item.statusText,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            item.label,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w400,
+              color: AppTheme.textMuted,
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _NarrowChecklistItem extends StatelessWidget {
+  final AprCapabilityItem item;
+  final double angle;
+
+  const _NarrowChecklistItem({
+    required this.item,
+    required this.angle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = CheckStamp.colorFor(item.status);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        CheckStamp(
+          status: item.status,
+          size: 56,
+          angle: angle,
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                item.statusText,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                item.label,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w400,
+                  color: AppTheme.textMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

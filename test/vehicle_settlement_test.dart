@@ -120,6 +120,7 @@ void main() {
 
   testWidgets('Authenticated 4-tab DriverShell navigates tabs and signs out via ProfileScreen',
       (tester) async {
+    useTallWindow(tester);
     final mockClient = MockClient((req) async {
       if (req.url.path.endsWith('/api/drivers/me')) {
         return http.Response(
@@ -349,6 +350,7 @@ void main() {
 
   testWidgets('CheckoutSummaryScreen displays multi-trip summary bar, distinct chips, and smart-selects settled trip',
       (tester) async {
+    useTallWindow(tester);
     final multiTripData = SettlementsResponse.fromJson(<String, dynamic>{
       'summary': <String, dynamic>{
         'totalNetPayoutEtb': 1300,
@@ -426,8 +428,8 @@ void main() {
       matching: find.byType(Row),
     );
     // Smart-selected the non-zero SETTLED trip instead of index 0 (0.00 ETB).
-    // 1,300.00 ETB appears in the summary bar, payout hero card, and gross fares row.
-    expect(find.text('1,300.00 ETB'), findsNWidgets(3));
+    // 1,300.00 ETB appears in the scene overlay, summary bar, payout hero card, and gross fares row.
+    expect(find.text('1,300.00 ETB'), findsNWidgets(4));
     expect(
       find.descendant(of: summaryBar, matching: find.text('1,300.00 ETB')),
       findsOneWidget,
@@ -661,6 +663,7 @@ void main() {
 
   testWidgets('VehicleStatusScreen handles no vehicle without showing expired permit or fake seat limit',
       (tester) async {
+    useTallWindow(tester);
     final verifiedNoVehicle = sampleComplianceProfile(vehicles: const []);
     await tester.pumpWidget(
       MaterialApp(

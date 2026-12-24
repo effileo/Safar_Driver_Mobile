@@ -36,7 +36,8 @@ void main() {
       expect(find.text('-2,470.00 ETB'), findsNothing);
       expect(find.text('22,230.00 ETB'), findsNothing);
       expect(find.text('2,730.00 ETB'), findsNothing);
-      expect(find.text('24,700.00 ETB'), findsNWidgets(2));
+      // Scene, hero card and ledger.
+      expect(find.text('24,700.00 ETB'), findsNWidgets(3));
       expect(find.text('5,200.00 ETB'), findsNWidgets(2));
 
       // Open receipt summary dialog.

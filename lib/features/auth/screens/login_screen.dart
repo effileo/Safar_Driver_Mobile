@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/highland.dart';
 import '../../../shared/widgets/language_switcher.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/safar_brand.dart';
@@ -31,6 +33,9 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  static const double _maxColumnWidth = 460.0;
+  static const double _sceneHeight = 250.0;
+
   final _phoneController = TextEditingController();
   final _pinController = TextEditingController();
 
@@ -176,78 +181,223 @@ class _LoginScreenState extends State<LoginScreen> {
 
         return Scaffold(
           backgroundColor: AppTheme.canvasBg,
-          body: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Container(
-                  width: double.infinity,
-                  decoration: const BoxDecoration(
-                    color: AppTheme.pale,
-                    borderRadius: BorderRadius.only(
-                      bottomLeft: Radius.circular(44),
-                      bottomRight: Radius.circular(44),
-                    ),
-                  ),
-                  child: SafeArea(
-                    bottom: false,
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 460),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 12, 20, 52),
-                          child: _buildHeroHeader(tr),
-                        ),
-                      ),
-                    ),
+          body: HighlandPage(
+            maxContentWidth: _maxColumnWidth,
+            sceneHeight: _sceneHeight,
+            scene: HighlandScene(
+              time: DayTime.dawn,
+              horizon: 132,
+              sun: (size) => Offset(size.width * 0.72, 82),
+              sunRadius: 28,
+              seed: 23,
+              foreground: _paintDawnSceneForeground,
+            ),
+            overlay: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: _buildSceneTopBar(tr),
+                ),
+              ),
+            ),
+            children: [
+              if (_isLocked) ...[
+                _buildLockoutCard(tr),
+                const SizedBox(height: 14),
+              ] else if (_errorMessage != null) ...[
+                _buildErrorBanner(_errorMessage!),
+                const SizedBox(height: 14),
+              ] else if (widget.noticeMessage != null) ...[
+                _buildErrorBanner(
+                  widget.noticeMessage!,
+                  key: const Key('login_notice_banner'),
+                ),
+                const SizedBox(height: 14),
+              ],
+              _buildSheetHeading(tr),
+              const SizedBox(height: 16),
+              _buildAuthCard(tr),
+              const SizedBox(height: 18),
+              if (_isLocked) ...[
+                PrimaryButton(
+                  label: tr('contact_operator'),
+                  variant: PrimaryButtonVariant.outlined,
+                  foregroundColor: AppTheme.brandTeal,
+                  onPressed: _showOperatorHelpDialog,
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  tr('lockout_audit_note'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w400,
+                    color: AppTheme.textMuted,
                   ),
                 ),
-                Transform.translate(
-                  offset: const Offset(0, -28),
-                  child: SafeArea(
-                    top: false,
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 460),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _buildAuthCard(tr),
-                              const SizedBox(height: 18),
-                              if (_isLocked) ...[
-                                PrimaryButton(
-                                  label: tr('contact_operator'),
-                                  variant: PrimaryButtonVariant.outlined,
-                                  foregroundColor: AppTheme.brandTeal,
-                                  onPressed: _showOperatorHelpDialog,
-                                ),
-                                const SizedBox(height: 14),
-                                Text(
-                                  tr('lockout_audit_note'),
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w400,
-                                    color: AppTheme.textMuted,
-                                  ),
-                                ),
-                              ] else ...[
-                                _buildNidNotice(tr),
-                              ],
-                            ],
-                          ),
+              ] else ...[
+                _buildNidNotice(tr),
+              ],
+              const SafeArea(top: false, child: SizedBox.shrink()),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _paintDawnSceneForeground(Canvas canvas, Size size) {
+    final scrimRect = Rect.fromLTWH(0, 0, size.width, 118);
+    canvas.drawRect(
+      scrimRect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            AppTheme.heroDarkTeal.withValues(alpha: 0.45),
+            AppTheme.heroDarkTeal.withValues(alpha: 0.0),
+          ],
+        ).createShader(scrimRect),
+    );
+
+    const roadTop = 184.0;
+    const roadHeight = 34.0;
+    paintHighlandRoad(canvas, size.width, roadTop, height: roadHeight);
+
+    final colWidth = math.min(size.width, _maxColumnWidth);
+    final colLeft = (size.width - colWidth) / 2.0;
+
+    paintAcacia(canvas, Offset(colLeft + 34.0, roadTop), 0.62);
+
+    const busScale = 0.68;
+    final busX = colLeft + colWidth - 20.0 - 200.0 * busScale;
+    const wheelsY = roadTop + roadHeight * 0.48;
+    const busY = wheelsY - 98.0 * busScale;
+
+    canvas
+      ..save()
+      ..translate(busX, busY);
+    paintMinibusSide(canvas, busScale, luggage: true);
+    canvas.restore();
+  }
+
+  Widget _buildSceneTopBar(String Function(String) tr) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (widget.onBackToLanding != null) ...[
+                  Material(
+                    color: Colors.white.withValues(alpha: 0.2),
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      key: const Key('login_back_to_landing_btn'),
+                      customBorder: const CircleBorder(),
+                      onTap: widget.onBackToLanding,
+                      child: const SizedBox(
+                        width: 40,
+                        height: 40,
+                        child: Icon(
+                          Icons.arrow_back_ios_new_rounded,
+                          color: Colors.white,
+                          size: 16,
                         ),
                       ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: SafarLogo(
+                      lang: widget.languageController.lang,
+                      semanticLabel: tr('app_title'),
+                      height: 34,
+                      color: Colors.white,
+                      dash: AppTheme.brandTeal,
                     ),
                   ),
                 ),
               ],
             ),
           ),
-        );
-      },
+        ),
+        LanguageSwitcher(
+          currentLang: widget.languageController.lang,
+          onSelected: (lang) {
+            widget.languageController.setLanguage(lang);
+            unawaited(
+              persistLanguageWithFeedback(
+                context: context,
+                authService: widget.authService,
+                languageController: widget.languageController,
+                lang: lang,
+              ),
+            );
+          },
+          trackColor: Colors.white.withValues(alpha: 0.18),
+          borderColor: Colors.white.withValues(alpha: 0.28),
+          selectedBgColor: Colors.white,
+          selectedTextColor: AppTheme.brandTeal,
+          unselectedTextColor: Colors.white,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSheetHeading(String Function(String) tr) {
+    final titleText = Text(
+      _isLocked ? tr('driver_sign_in') : tr('welcome_driver'),
+      style: const TextStyle(
+        color: AppTheme.textPrimary,
+        fontSize: 28,
+        fontWeight: FontWeight.w500,
+        height: 1.12,
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (_isLocked)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Icon(
+                  Icons.lock_outline,
+                  color: AppTheme.dangerFg,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: titleText),
+            ],
+          )
+        else
+          titleText,
+        const SizedBox(height: 6),
+        Text(
+          _isLocked ? tr('temp_lock_title') : tr('mol_subtitle'),
+          style: const TextStyle(
+            color: AppTheme.textMuted,
+            fontSize: 15,
+            fontWeight: FontWeight.w400,
+            height: 1.35,
+          ),
+        ),
+      ],
     );
   }
 
@@ -287,34 +437,14 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 24, 20, 24),
+      padding: const EdgeInsets.fromLTRB(16, 22, 20, 22),
       decoration: BoxDecoration(
         color: AppTheme.surfaceWhite,
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.heroDarkTeal.withValues(alpha: 0.14),
-            blurRadius: 28,
-            offset: const Offset(0, 12),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(22),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (_isLocked) ...[
-            _buildLockoutCard(tr),
-            const SizedBox(height: 18),
-          ] else if (_errorMessage != null) ...[
-            _buildErrorBanner(_errorMessage!),
-            const SizedBox(height: 18),
-          ] else if (widget.noticeMessage != null) ...[
-            _buildErrorBanner(
-              widget.noticeMessage!,
-              key: const Key('login_notice_banner'),
-            ),
-            const SizedBox(height: 18),
-          ],
           ValueListenableBuilder<TextEditingValue>(
             valueListenable: _phoneController,
             builder: (context, value, _) {
@@ -387,7 +517,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w400,
-                          letterSpacing: 1.5,
+                          letterSpacing: 0.2,
                           color: AppTheme.textPrimary,
                         ),
                         decoration: underlineInputDecoration(
@@ -495,11 +625,13 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
           _RoadStop(
-            nodeTop: 27,
+            nodeTop: 26,
             last: true,
             child: PrimaryButton(
               key: const Key('login_submit_button'),
-              height: 54,
+              height: 52,
+              variant: PrimaryButtonVariant.amber,
+              foregroundColor: AppTheme.heroDarkTeal,
               label: _isLocked
                   ? '${tr('sign_in_locked_prefix')} (${_formatCountdown(_lockRemainingSeconds)})'
                   : tr('sign_in_btn'),
@@ -510,114 +642,6 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildHeroHeader(String Function(String) tr) {
-    final titleText = Text(
-      _isLocked ? tr('driver_sign_in') : tr('welcome_driver'),
-      style: const TextStyle(
-        color: AppTheme.textPrimary,
-        fontSize: 34,
-        fontWeight: FontWeight.w400,
-        height: 1.1,
-      ),
-    );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (widget.onBackToLanding != null) ...[
-                      Material(
-                        color: AppTheme.surfaceWhite,
-                        shape: const CircleBorder(),
-                        child: InkWell(
-                          key: const Key('login_back_to_landing_btn'),
-                          customBorder: const CircleBorder(),
-                          onTap: widget.onBackToLanding,
-                          child: const SizedBox(
-                            width: 40,
-                            height: 40,
-                            child: Icon(
-                              Icons.arrow_back_ios_new_rounded,
-                              color: AppTheme.brandTeal,
-                              size: 16,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                    ],
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: AlignmentDirectional.centerStart,
-                        child: SafarLogo(
-                          lang: widget.languageController.lang,
-                          semanticLabel: tr('app_title'),
-                          height: 34,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            LanguageSwitcher(
-              currentLang: widget.languageController.lang,
-              onSelected: (lang) {
-                widget.languageController.setLanguage(lang);
-                unawaited(
-                  persistLanguageWithFeedback(
-                    context: context,
-                    authService: widget.authService,
-                    languageController: widget.languageController,
-                    lang: lang,
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
-        const SizedBox(height: 28),
-        if (_isLocked)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Padding(
-                padding: EdgeInsets.only(top: 7),
-                child: Icon(
-                  Icons.lock_outline,
-                  color: AppTheme.dangerFg,
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(child: titleText),
-            ],
-          )
-        else
-          titleText,
-        const SizedBox(height: 8),
-        Text(
-          _isLocked ? tr('temp_lock_title') : tr('mol_subtitle'),
-          style: const TextStyle(
-            color: AppTheme.textMuted,
-            fontSize: 16,
-            fontWeight: FontWeight.w400,
-            height: 1.35,
-          ),
-        ),
-      ],
     );
   }
 
@@ -662,7 +686,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: const TextStyle(
                     color: AppTheme.dangerFg,
                     fontWeight: FontWeight.w600,
-                    fontSize: 11,
+                    fontSize: 12,
                   ),
                 ),
               ),

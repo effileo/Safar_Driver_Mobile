@@ -13,6 +13,7 @@ import 'package:safar_driver_mobile/features/earnings/screens/checkout_summary_s
 import 'package:safar_driver_mobile/features/earnings/services/earnings_service.dart';
 import 'package:safar_driver_mobile/shared/widgets/status_badge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'tall_window.dart';
 
 Map<String, dynamic> _tripJson({
   required String tripId,
@@ -557,6 +558,7 @@ void main() {
 
     testWidgets('shows unpaid passengers notice when > 0 and hides when 0',
         (WidgetTester tester) async {
+    useTallWindow(tester);
       final lang = LanguageController('EN');
       final data = SettlementsResponse(
         totalNetPayoutEtb: 2000,
@@ -602,6 +604,8 @@ void main() {
       expect(find.text('1,400.00 ETB'), findsOneWidget);
       expect(find.text('1 Partly settled'), findsOneWidget);
 
+      await tester.ensureVisible(find.textContaining('Addis → Jimma'));
+      await tester.pump();
       await tester.tap(find.textContaining('Addis → Jimma'));
       await tester.pumpAndSettle();
 

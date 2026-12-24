@@ -38,7 +38,8 @@ List<int> seatRows(int capacity) {
   return rows;
 }
 
-/// Top-down diagram of the vehicle's driver seat and passenger seat rows.
+/// Horizontal top-down diagram of the vehicle's driver seat and passenger rows,
+/// facing right.
 class SeatPlan extends StatelessWidget {
   final int seatCapacity;
   final String? semanticLabel;
@@ -49,8 +50,8 @@ class SeatPlan extends StatelessWidget {
     this.semanticLabel,
   });
 
-  static const double planWidth = 138.0;
-  static const double maxHeight = 330.0;
+  static const double maxPlanWidth = 560.0;
+  static const double planHeight = 116.0;
 
   @override
   Widget build(BuildContext context) {
@@ -59,10 +60,6 @@ class SeatPlan extends StatelessWidget {
     }
 
     final rows = seatRows(seatCapacity);
-    final metrics = _SeatPlanMetrics.from(
-      seatCapacity: seatCapacity,
-      rows: rows,
-    );
     final label = semanticLabel ??
         AppLocalizations.translate('EN', 'seat_plan_label')
             .replaceAll('{count}', '$seatCapacity');
@@ -72,249 +69,281 @@ class SeatPlan extends StatelessWidget {
       label: label,
       image: true,
       excludeSemantics: true,
-      child: SizedBox(
-        width: planWidth,
-        height: metrics.totalHeight,
-        child: CustomPaint(
-          painter: _SeatPlanPainter(
-            seatCapacity: seatCapacity,
-            rows: rows,
-            metrics: metrics,
-          ),
-        ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.hasBoundedWidth
+              ? math.min(constraints.maxWidth, maxPlanWidth)
+              : 350.0;
+          return SizedBox(
+            width: width,
+            height: planHeight,
+            child: CustomPaint(
+              painter: _HorizontalSeatPlanPainter(
+                seatCapacity: seatCapacity,
+                rows: rows,
+              ),
+            ),
+          );
+        },
       ),
     );
   }
 }
 
-class _SeatPlanMetrics {
-  final bool isMinibus;
-  final int totalRows;
-  final double seatWidth;
-  final double seatHeight;
-  final double rowGap;
-  final double totalHeight;
-
-  const _SeatPlanMetrics({
-    required this.isMinibus,
-    required this.totalRows,
-    required this.seatWidth,
-    required this.seatHeight,
-    required this.rowGap,
-    required this.totalHeight,
-  });
-
-  factory _SeatPlanMetrics.from({
-    required int seatCapacity,
-    required List<int> rows,
-  }) {
-    final isMinibus = seatCapacity <= 18;
-    final totalRows = isMinibus ? rows.length : 1 + rows.length;
-    final baseSeatWidth = isMinibus ? 21.0 : 17.5;
-    final baseSeatHeight = isMinibus ? 22.0 : 18.0;
-    final baseRowGap = isMinibus ? 18.0 : 10.0;
-
-    final naturalRowsHeight =
-        totalRows * baseSeatHeight + math.max(0, totalRows - 1) * baseRowGap;
-    const maxRowsHeight = SeatPlan.maxHeight - 104.0;
-
-    final scale = naturalRowsHeight > maxRowsHeight
-        ? maxRowsHeight / naturalRowsHeight
-        : 1.0;
-
-    final seatHeight = baseSeatHeight * scale;
-    final rowGap = baseRowGap * scale;
-    final seatWidth = baseSeatWidth * scale.clamp(0.75, 1.0);
-    final rowsHeight =
-        totalRows * seatHeight + math.max(0, totalRows - 1) * rowGap;
-    final totalHeight = math.min(SeatPlan.maxHeight, 104.0 + rowsHeight);
-
-    return _SeatPlanMetrics(
-      isMinibus: isMinibus,
-      totalRows: totalRows,
-      seatWidth: seatWidth,
-      seatHeight: seatHeight,
-      rowGap: rowGap,
-      totalHeight: totalHeight,
-    );
-  }
-}
-
-class _SeatPlanPainter extends CustomPainter {
+class _HorizontalSeatPlanPainter extends CustomPainter {
   final int seatCapacity;
   final List<int> rows;
-  final _SeatPlanMetrics metrics;
 
-  static const Color _passengerSeatColor = Color(0xFF7DBDAE);
-  static const double _floorLeft = 18.0;
-  static const double _floorWidth = 102.0;
-  static const double _centerX = 69.0;
+  static const Color _passengerSeatColor = Color(0xFF5FA898);
 
-  const _SeatPlanPainter({
+  const _HorizontalSeatPlanPainter({
     required this.seatCapacity,
     required this.rows,
-    required this.metrics,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final bodyHeight = size.height - 16.0;
-    final floorHeight = bodyHeight - 72.0;
+    if (size.width <= 0 || size.height <= 0) return;
 
-    final shadowPaint = Paint()
-      ..color = AppTheme.heroDarkTeal.withValues(alpha: 0.13);
+    final isMinibus = seatCapacity <= 18;
+    final totalColumns = isMinibus ? rows.length : 1 + rows.length;
+
+    // Vehicle body.
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromLTWH(8, 10, 122, bodyHeight),
+        Offset.zero & size,
         const Radius.circular(34),
       ),
-      shadowPaint,
+      Paint()..color = AppTheme.brandTeal,
     );
 
-    final tealPaint = Paint()..color = AppTheme.brandTeal;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(1, 66, 12, 24),
-        const Radius.circular(6),
-      ),
-      tealPaint,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(125, 66, 12, 24),
-        const Radius.circular(6),
-      ),
-      tealPaint,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(8, 4, 122, bodyHeight),
-        const Radius.circular(34),
-      ),
-      tealPaint,
-    );
-
+    // Windscreen at the right.
+    final windscreenW = math.min(26.0, size.width * 0.085);
+    final windscreenRight = size.width - 10.0;
+    final windscreenLeft = windscreenRight - windscreenW;
     final windscreen = Path()
-      ..moveTo(20, 56)
-      ..quadraticBezierTo(24, 20, 69, 20)
-      ..quadraticBezierTo(114, 20, 118, 56)
-      ..quadraticBezierTo(69, 42, 20, 56)
+      ..moveTo(windscreenLeft, 14)
+      ..quadraticBezierTo(
+        windscreenRight + 4,
+        size.height / 2,
+        windscreenLeft,
+        size.height - 14,
+      )
+      ..quadraticBezierTo(
+        windscreenLeft - 10,
+        size.height / 2,
+        windscreenLeft,
+        14,
+      )
       ..close();
     canvas.drawPath(windscreen, Paint()..color = AppTheme.pale);
 
+    // Passenger floor.
+    const floorLeft = 14.0;
+    final floorRight = windscreenLeft - 8.0;
+    final floorWidth = math.max(40.0, floorRight - floorLeft);
+    const floorTop = 12.0;
+    final floorHeight = size.height - 24.0;
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromLTWH(_floorLeft, 64, _floorWidth, floorHeight),
+        Rect.fromLTWH(floorLeft, floorTop, floorWidth, floorHeight),
         const Radius.circular(20),
       ),
       Paint()..color = AppTheme.mist,
     );
 
-    final seatW = metrics.seatWidth;
-    final seatH = metrics.seatHeight;
-    final pitch = seatH + metrics.rowGap;
-    const firstRowY = 72.0;
+    // Compute horizontal column positions from front (right) to back (left).
+    final innerLeft = floorLeft + 10.0;
+    final innerRight = floorRight - 10.0;
+    final innerWidth = math.max(20.0, innerRight - innerLeft);
+    const innerTop = floorTop + 4.0;
+    final innerHeight = floorHeight - 8.0;
 
-    if (metrics.isMinibus) {
-      // Front row: driver front-left + up to 2 passenger seats on the right.
-      _drawSeat(canvas, 26, firstRowY, seatW, seatH, AppTheme.accentAmber);
+    final natSeatW = isMinibus ? 24.0 : 18.0;
+    final natGap = isMinibus ? 20.0 : 8.0;
+    final totalNaturalW =
+        totalColumns * natSeatW + math.max(0, totalColumns - 1) * natGap;
+    final xScale = totalNaturalW > innerWidth ? innerWidth / totalNaturalW : 1.0;
+    final seatW = natSeatW * xScale;
+
+    final maxColGap = isMinibus ? 40.0 : 20.0;
+    final colGap = totalColumns <= 1
+        ? 0.0
+        : math.min(
+            maxColGap,
+            (innerWidth - totalColumns * seatW) / (totalColumns - 1),
+          );
+    final usedWidth =
+        totalColumns * seatW + math.max(0, totalColumns - 1) * colGap;
+    final rightStart = innerRight - (innerWidth - usedWidth) / 2.0 - seatW;
+
+    double columnX(int colIndex) => rightStart - colIndex * (seatW + colGap);
+
+    if (isMinibus) {
+      // Front column: driver at the top (left side of vehicle), up to 2 passengers below.
+      final frontX = columnX(0);
+      const seatH = 22.0;
+      const gap = 4.0;
+      final frontStartY = innerTop + (innerHeight - (3 * seatH + 2 * gap)) / 2.0;
+      _drawSeat(canvas, frontX, frontStartY, seatW, seatH, AppTheme.accentAmber);
+
       final frontPassengers = rows.first;
-      if (frontPassengers >= 1) {
+      if (frontPassengers == 1) {
         _drawSeat(
           canvas,
-          frontPassengers == 1 ? 92 : 68,
-          firstRowY,
+          frontX,
+          frontStartY + 2 * (seatH + gap),
+          seatW,
+          seatH,
+          _passengerSeatColor,
+        );
+      } else if (frontPassengers >= 2) {
+        _drawSeat(
+          canvas,
+          frontX,
+          frontStartY + seatH + gap,
+          seatW,
+          seatH,
+          _passengerSeatColor,
+        );
+        _drawSeat(
+          canvas,
+          frontX,
+          frontStartY + 2 * (seatH + gap),
           seatW,
           seatH,
           _passengerSeatColor,
         );
       }
-      if (frontPassengers >= 2) {
-        _drawSeat(canvas, 92, firstRowY, seatW, seatH, _passengerSeatColor);
-      }
 
       for (var r = 1; r < rows.length; r++) {
-        final y = firstRowY + r * pitch;
+        final colX = columnX(r);
         final count = rows[r];
         final isLast = r == rows.length - 1;
         if (!isLast && count == 3) {
-          _drawSeat(canvas, 26, y, seatW, seatH, _passengerSeatColor);
-          _drawSeat(canvas, 50, y, seatW, seatH, _passengerSeatColor);
-          _drawSeat(canvas, 92, y, seatW, seatH, _passengerSeatColor);
-        } else {
-          _drawCenteredRow(
+          // 2 seats at top, horizontal aisle gap, 1 seat at bottom.
+          const aisleGap = 10.0;
+          const totalH = 3 * seatH + gap + aisleGap;
+          final startY = innerTop + (innerHeight - totalH) / 2.0;
+          _drawSeat(canvas, colX, startY, seatW, seatH, _passengerSeatColor);
+          _drawSeat(
             canvas,
-            y: y,
+            colX,
+            startY + seatH + gap,
+            seatW,
+            seatH,
+            _passengerSeatColor,
+          );
+          _drawSeat(
+            canvas,
+            colX,
+            startY + 2 * seatH + gap + aisleGap,
+            seatW,
+            seatH,
+            _passengerSeatColor,
+          );
+        } else {
+          _drawStackedColumn(
+            canvas,
+            x: colX,
+            innerTop: innerTop,
+            innerHeight: innerHeight,
             count: count,
             seatW: seatW,
-            seatH: seatH,
-            gap: 3.0,
+            maxSeatH: 20.0,
           );
         }
       }
     } else {
-      // Bus (> 18 seats): driver alone in front-left, then rows of 4 + last row.
-      _drawSeat(canvas, 22, firstRowY, seatW, seatH, AppTheme.accentAmber);
+      // Bus (> 18 seats): driver alone at front-top, then columns of 4 + back column.
+      const busSeatH = 16.0;
+      const innerGap = 2.5;
+      const aisleGap = 12.0;
+      const fullColH = 4 * busSeatH + 2 * innerGap + aisleGap;
+      final busStartY = innerTop + (innerHeight - fullColH) / 2.0;
+
+      _drawSeat(
+        canvas,
+        columnX(0),
+        busStartY,
+        seatW,
+        busSeatH,
+        AppTheme.accentAmber,
+      );
 
       for (var r = 0; r < rows.length; r++) {
-        final y = firstRowY + (r + 1) * pitch;
+        final colX = columnX(r + 1);
         final count = rows[r];
         final isLast = r == rows.length - 1;
         if (!isLast && count == 4) {
-          // Two seats left, central aisle, two seats right.
-          final innerGap = seatW * 0.16;
-          final aisleGap =
-              (_floorWidth - 12.0 - 4 * seatW - 2 * innerGap).clamp(10.0, 22.0);
-          final totalW = 4 * seatW + 2 * innerGap + aisleGap;
-          final startX = _centerX - totalW / 2.0;
-          _drawSeat(canvas, startX, y, seatW, seatH, _passengerSeatColor);
+          // 2 seats at top, horizontal aisle gap, 2 seats at bottom.
+          _drawSeat(canvas, colX, busStartY, seatW, busSeatH, _passengerSeatColor);
           _drawSeat(
             canvas,
-            startX + seatW + innerGap,
-            y,
+            colX,
+            busStartY + busSeatH + innerGap,
             seatW,
-            seatH,
+            busSeatH,
             _passengerSeatColor,
           );
-          final rightX = startX + 2 * seatW + innerGap + aisleGap;
-          _drawSeat(canvas, rightX, y, seatW, seatH, _passengerSeatColor);
+          final bottomStartY =
+              busStartY + 2 * busSeatH + innerGap + aisleGap;
           _drawSeat(
             canvas,
-            rightX + seatW + innerGap,
-            y,
+            colX,
+            bottomStartY,
             seatW,
-            seatH,
+            busSeatH,
+            _passengerSeatColor,
+          );
+          _drawSeat(
+            canvas,
+            colX,
+            bottomStartY + busSeatH + innerGap,
+            seatW,
+            busSeatH,
             _passengerSeatColor,
           );
         } else {
-          _drawCenteredRow(
+          _drawStackedColumn(
             canvas,
-            y: y,
+            x: colX,
+            innerTop: innerTop,
+            innerHeight: innerHeight,
             count: count,
             seatW: seatW,
-            seatH: seatH,
-            gap: count >= 5 ? 2.0 : 3.0,
+            maxSeatH: busSeatH,
           );
         }
       }
     }
   }
 
-  void _drawCenteredRow(
+  void _drawStackedColumn(
     Canvas canvas, {
-    required double y,
+    required double x,
+    required double innerTop,
+    required double innerHeight,
     required int count,
     required double seatW,
-    required double seatH,
-    required double gap,
+    required double maxSeatH,
   }) {
-    final totalW = count * seatW + math.max(0, count - 1) * gap;
-    final startX = _centerX - totalW / 2.0;
+    if (count <= 0) return;
+    const minGap = 2.5;
+    final seatH = math.min(
+      maxSeatH,
+      (innerHeight - (count - 1) * minGap) / count,
+    );
+    final gap = count <= 1
+        ? 0.0
+        : math.min(5.0, (innerHeight - count * seatH) / (count - 1));
+    final totalH = count * seatH + (count - 1) * gap;
+    final startY = innerTop + (innerHeight - totalH) / 2.0;
     for (var i = 0; i < count; i++) {
       _drawSeat(
         canvas,
-        startX + i * (seatW + gap),
-        y,
+        x,
+        startY + i * (seatH + gap),
         seatW,
         seatH,
         _passengerSeatColor,
@@ -330,28 +359,29 @@ class _SeatPlanPainter extends CustomPainter {
     double h,
     Color fill,
   ) {
-    final radius = Radius.circular((w * 0.28).clamp(3.0, 6.0));
+    final radius = Radius.circular((math.min(w, h) * 0.28).clamp(2.5, 6.0));
     canvas.drawRRect(
       RRect.fromRectAndRadius(Rect.fromLTWH(x, y, w, h), radius),
       Paint()..color = fill,
     );
-    final cushionH = (h * 0.27).clamp(2.5, 6.0);
-    final inset = (w * 0.1).clamp(1.0, 2.5);
+    // Backrest strip on the left so seats face right toward the windscreen.
+    final cushionW = (w * 0.24).clamp(2.0, 5.5);
+    final inset = (h * 0.1).clamp(1.0, 2.5);
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromLTWH(
-          x + inset,
-          y + h - cushionH,
-          w - inset * 2,
-          cushionH,
+          x + 1.0,
+          y + inset,
+          cushionW,
+          h - inset * 2,
         ),
-        Radius.circular(cushionH / 2),
+        Radius.circular(cushionW / 2),
       ),
-      Paint()..color = AppTheme.heroDarkTeal.withValues(alpha: 0.2),
+      Paint()..color = AppTheme.heroDarkTeal.withValues(alpha: 0.20),
     );
   }
 
   @override
-  bool shouldRepaint(covariant _SeatPlanPainter oldDelegate) =>
+  bool shouldRepaint(covariant _HorizontalSeatPlanPainter oldDelegate) =>
       seatCapacity != oldDelegate.seatCapacity;
 }

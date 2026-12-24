@@ -16,6 +16,7 @@ import 'package:safar_driver_mobile/features/vehicle/screens/vehicle_status_scre
 import 'package:safar_driver_mobile/main.dart';
 import 'package:safar_driver_mobile/shared/models/driver_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'tall_window.dart';
 
 DriverModel _driver() => DriverModel(
       id: 'drv-1',
@@ -130,6 +131,7 @@ void main() {
     testWidgets(
       'server stop shows SavedDataNotice on trips/settle/vehicle, recovery clears only after each tab loads new data',
       (tester) async {
+    useTallWindow(tester);
         var serverMode = 'live';
         var tripsRequests = 0;
         var settlementsRequests = 0;

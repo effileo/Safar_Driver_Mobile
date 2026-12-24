@@ -17,6 +17,8 @@ import 'package:safar_driver_mobile/main.dart';
 import 'package:safar_driver_mobile/shared/models/driver_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'tall_window.dart';
+
 const Map<String, String> _utf8Headers = {'content-type': 'application/json; charset=utf-8'};
 
 Map<String, dynamic> _sampleTripsJson() => <String, dynamic>{
@@ -132,6 +134,7 @@ void main() {
   });
 
   testWidgets('AssignedTripsScreen filters trips and opens manifest on tap', (tester) async {
+    useTallWindow(tester);
     final trips = (_sampleTripsJson()['trips'] as List<Map<String, dynamic>>)
         .map(DriverTripModel.fromJson)
         .toList();
@@ -169,6 +172,7 @@ void main() {
   });
 
   testWidgets('TripManifestScreen renders manifest and sends delay alert', (tester) async {
+    useTallWindow(tester);
     var currentStatus = 'Boarding';
     String? sentReason;
 
@@ -237,6 +241,7 @@ void main() {
 
   testWidgets('TripManifestScreen cancels trip and hides payment credentials (SRS 3.5 #4)',
       (tester) async {
+    useTallWindow(tester);
     var currentStatus = 'Boarding';
     String? cancelReason;
 
@@ -316,6 +321,7 @@ void main() {
 
   testWidgets('DriverShell preserves tab state and refreshes Trips after manifest update',
       (tester) async {
+    useTallWindow(tester);
     var tripStatus = 'Boarding';
     var tripsFetchCount = 0;
 
@@ -503,6 +509,7 @@ void main() {
 
   testWidgets('TripManifestScreen displays delayOrCancelNote and offers Retry/*842# on fetch failure',
       (tester) async {
+    useTallWindow(tester);
     var shouldFail = true;
     var ussdTapped = false;
     final service = TripService(

@@ -3,12 +3,12 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:safar_driver_mobile/shared/widgets/language_switcher.dart';
 import 'package:safar_driver_mobile/core/config/app_config.dart';
 import 'package:safar_driver_mobile/core/l10n/app_localizations.dart';
 import 'package:safar_driver_mobile/core/theme/app_theme.dart';
 import 'package:safar_driver_mobile/features/auth/screens/welcome_landing_screen.dart';
-import 'package:safar_driver_mobile/features/auth/widgets/road_map_hero.dart';
+import 'package:safar_driver_mobile/features/auth/widgets/dawn_drive.dart';
+import 'package:safar_driver_mobile/shared/widgets/language_switcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> _loadBrandFonts() async {
@@ -90,6 +90,8 @@ void main() {
             find.text(ctrl.tr('landing_slide_1_body')),
             findsOneWidget,
           );
+
+          await tester.pumpWidget(const SizedBox());
         }
       }
     },
@@ -110,15 +112,18 @@ void main() {
       );
       await tester.pump();
 
-      final animatingMap = tester.state<RoadMapHeroState>(
+      final animatingDrive = tester.state<DawnDriveState>(
         find.byKey(const Key('landing_hero_map')),
       );
-      final initialFraction = animatingMap.busFraction;
-      expect(initialFraction, closeTo(0.04, 0.01));
+      final initialProgress = animatingDrive.busProgress;
+      expect(initialProgress, closeTo(0.0, 0.01));
 
-      await tester.pump(const Duration(seconds: 4));
-      final movedFraction = animatingMap.busFraction;
-      expect(movedFraction, greaterThan(initialFraction + 0.1));
+      await tester.pump(const Duration(milliseconds: 800));
+      final movedProgress = animatingDrive.busProgress;
+      expect(movedProgress, greaterThan(initialProgress + 0.5));
+
+      await tester.pump(const Duration(milliseconds: 900));
+      expect(animatingDrive.busProgress, closeTo(1.0, 0.0001));
 
       await tester.pumpWidget(
         MaterialApp(
@@ -133,40 +138,47 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final staticMap = tester.state<RoadMapHeroState>(
+      final staticDrive = tester.state<DawnDriveState>(
         find.byKey(const Key('landing_hero_map')),
       );
-      expect(staticMap.busFraction, closeTo(0.44, 0.0001));
+      expect(staticDrive.busProgress, closeTo(1.0, 0.0001));
     },
   );
 
   testWidgets('SafarLogo and map provide localized semantics in EN, AM, AO',
       (tester) async {
-    for (final lang in AppConfig.supportedLanguages) {
-      final ctrl = LanguageController(lang);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light,
-          home: WelcomeLandingScreen(
-            key: ValueKey('semantics_$lang'),
-            languageController: ctrl,
-            onGetStarted: () {},
-            enableAutoPlay: false,
+    final semantics = tester.ensureSemantics();
+    try {
+      for (final lang in AppConfig.supportedLanguages) {
+        final ctrl = LanguageController(lang);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: WelcomeLandingScreen(
+              key: ValueKey('semantics_$lang'),
+              languageController: ctrl,
+              onGetStarted: () {},
+              enableAutoPlay: false,
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(
-        find.bySemanticsLabel(ctrl.tr('app_title')),
-        findsOneWidget,
-        reason: 'Missing logo semantics for $lang',
-      );
-      expect(
-        find.bySemanticsLabel(ctrl.tr('landing_map_label')),
-        findsOneWidget,
-        reason: 'Missing map semantics for $lang',
-      );
+        expect(
+          find.bySemanticsLabel(ctrl.tr('app_title')),
+          findsOneWidget,
+          reason: 'Missing logo semantics for $lang',
+        );
+        expect(
+          find.bySemanticsLabel(ctrl.tr('landing_map_label')),
+          findsOneWidget,
+          reason: 'Missing map semantics for $lang',
+        );
+
+        await tester.pumpWidget(const SizedBox());
+      }
+    } finally {
+      semantics.dispose();
     }
   });
 

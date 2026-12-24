@@ -18,6 +18,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fixtures/sample_data.dart';
 
+import 'tall_window.dart';
+
 const List<Size> _testSizes = <Size>[
   Size(360, 740),
   Size(420, 900),
@@ -176,7 +178,8 @@ void main() {
     for (final seats in const <int>[15, 44]) {
       final trips = _sampleTrips(now: now, nextCapacity: seats);
       for (final size in _testSizes) {
-        tester.view.physicalSize = size;
+        // Lazy list: keep the width, build the whole page.
+        tester.view.physicalSize = Size(size.width, 2600);
         tester.view.devicePixelRatio = 1.0;
 
         for (final lang in AppConfig.supportedLanguages) {
@@ -246,7 +249,8 @@ void main() {
       final state = VehicleComplianceState.fromProfile(profile);
 
       for (final size in _testSizes) {
-        tester.view.physicalSize = size;
+        // Lazy list: keep the width, build the whole page.
+        tester.view.physicalSize = Size(size.width, 2600);
         tester.view.devicePixelRatio = 1.0;
 
         for (final lang in AppConfig.supportedLanguages) {
@@ -275,25 +279,23 @@ void main() {
           );
 
           final planSize = tester.getSize(find.byType(SeatPlan));
-          expect(planSize.width, 138.0);
-          expect(planSize.height, lessThanOrEqualTo(330.0));
+          expect(planSize.width, greaterThan(planSize.height));
+          expect(planSize.width, lessThanOrEqualTo(SeatPlan.maxPlanWidth));
+          expect(planSize.height, SeatPlan.planHeight);
 
           final planRect = tester.getRect(find.byType(SeatPlan));
+          final seatsFinder = find.text('$seats ${langCtrl.tr('seats_word')}');
           final driverFinder = find.text('Fita Alemayehu • Olit Oljira');
-          final driverRect = tester.getRect(driverFinder);
-          if (size.width == 360) {
-            expect(
-              planRect.bottom,
-              lessThanOrEqualTo(driverRect.top + 1.0),
-              reason: 'plan above facts on narrow card ($seats $lang)',
-            );
-          } else {
-            expect(
-              planRect.right,
-              lessThanOrEqualTo(driverRect.left + 1.0),
-              reason: 'plan left of facts on wide card ($seats $lang)',
-            );
-          }
+          expect(
+            tester.getRect(seatsFinder).bottom,
+            lessThanOrEqualTo(planRect.top + 1.0),
+            reason: 'seats text above horizontal plan ($seats $lang)',
+          );
+          expect(
+            planRect.bottom,
+            lessThanOrEqualTo(tester.getRect(driverFinder).top + 1.0),
+            reason: 'horizontal plan above facts ($seats $lang)',
+          );
 
           expect(
             tester.takeException(),
@@ -305,7 +307,7 @@ void main() {
     }
 
     // Also verify 0-seat capacity, blocked, and rejected states at 360x740 textScale 1.3.
-    tester.view.physicalSize = const Size(360, 740);
+    tester.view.physicalSize = const Size(360, 2600);
     tester.view.devicePixelRatio = 1.0;
     final zeroState = VehicleComplianceState.fromProfile(
       sampleComplianceProfile(
@@ -495,6 +497,7 @@ void main() {
       ),
     ];
 
+    useTallWindow(tester);
     await tester.pumpWidget(
       _buildHarness(
         languageController: langCtrl,

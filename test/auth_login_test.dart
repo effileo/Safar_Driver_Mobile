@@ -14,6 +14,7 @@ import 'package:safar_driver_mobile/features/auth/services/auth_service.dart';
 import 'package:safar_driver_mobile/main.dart';
 import 'package:safar_driver_mobile/shared/models/driver_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'tall_window.dart';
 
 Map<String, dynamic> _sampleDriverJson() => <String, dynamic>{
       'id': 'drv-1',
@@ -56,6 +57,7 @@ void main() {
   });
 
   testWidgets('LoginScreen switches languages and triggers onAuthenticated', (tester) async {
+    useTallWindow(tester);
     final apiClient = ApiClient(
       client: MockClient((req) async {
         if (req.url.path.endsWith('/api/auth/driver/login')) {
@@ -108,6 +110,7 @@ void main() {
   });
 
   testWidgets('LoginScreen renders 15-minute lockout view on ACCOUNT_LOCKED', (tester) async {
+    useTallWindow(tester);
     final apiClient = ApiClient(
       client: MockClient((_) async {
         return http.Response(

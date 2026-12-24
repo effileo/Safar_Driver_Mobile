@@ -209,6 +209,7 @@ void main() {
           '000000',
         );
         await tester.ensureVisible(find.byKey(const Key('login_submit_button')));
+        await tester.pump();
         await tester.tap(find.byKey(const Key('login_submit_button')));
         await tester.pump();
 

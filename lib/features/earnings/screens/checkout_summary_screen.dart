@@ -7,13 +7,14 @@ import '../../../core/l10n/app_localizations.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/ethiopian_time.dart';
+import '../../../shared/widgets/highland.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/saved_data_notice.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../services/earnings_service.dart';
-import '../widgets/money_road.dart';
+import '../widgets/climb_scene.dart';
 
-/// Cash Settlement Hero & Ledger Receipt matching Figma Driver / 08.
+/// Cash Settlement Hero & Ledger Receipt screen.
 class CheckoutSummaryScreen extends StatefulWidget {
   final EarningsService? earningsService;
   final LanguageController? languageController;
@@ -73,7 +74,8 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
   void initState() {
     super.initState();
     _lastRefreshSignal = widget.refreshSignal;
-    widget.isServerUnreachableListenable?.addListener(_onServerReachabilityChanged);
+    widget.isServerUnreachableListenable
+        ?.addListener(_onServerReachabilityChanged);
     if (widget.earningsService != null && widget.initialData == null) {
       _data = _emptySettlements;
       _isLoading = true;
@@ -263,6 +265,96 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
     );
   }
 
+  Widget _buildScene(TripSettlementModel? selected) {
+    final status =
+        selected == null ? _SettlementUiState.pending : _statusOf(selected);
+    final isSettled = status == _SettlementUiState.settled;
+    final total = selected?.netDriverPayoutEtb ?? 0.0;
+    final showProgress = selected != null && total > 0;
+    final received = !showProgress
+        ? 0.0
+        : (isSettled
+            ? total
+            : selected.settledTotalEtb.clamp(0.0, total).toDouble());
+    final fraction =
+        showProgress ? (received / total).clamp(0.0, 1.0).toDouble() : 0.0;
+    final moneyRoadLabel = showProgress
+        ? _tr('money_road_label')
+            .replaceAll('{paid}', _formatRoadAmount(received))
+            .replaceAll('{total}', _formatRoadAmount(total))
+        : null;
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ClimbScene(
+          fraction,
+          showProgress: showProgress,
+          semanticLabel: moneyRoadLabel,
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 155,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    AppTheme.heroDarkTeal.withValues(alpha: 0.45),
+                    AppTheme.heroDarkTeal.withValues(alpha: 0.0),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildOverlay(TripSettlementModel? selected) {
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              _tr('cash_settlement'),
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
+                color: Colors.white,
+              ),
+            ),
+            if (selected != null) ...[
+              const SizedBox(height: 6),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  '${_etbFormat.format(selected.netDriverPayoutEtb)} ETB',
+                  style: const TextStyle(
+                    fontSize: 42,
+                    fontWeight: FontWeight.w500,
+                    height: 1.05,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final list = _data.settlements;
@@ -270,151 +362,141 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
         ? list[_selectedIndex]
         : null;
 
-    return RefreshIndicator(
+    return HighlandPage(
+      scene: _buildScene(selected),
+      sceneHeight: 330,
+      overlay: _buildOverlay(selected),
       onRefresh: _loadSettlements,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (_isLoading) const LinearProgressIndicator(minHeight: 2),
-          if (_data.isFromCache || _staleDueToUnreachable) ...[
-            SavedDataNotice(
-              key: const Key('settlements_saved_data_notice'),
-              cachedAt: _data.isFromCache ? _data.cachedAt : _liveLoadedAt,
-              languageController: widget.languageController,
-              onRefresh: _loadSettlements,
-              isLoading: _isLoading,
-            ),
-            const SizedBox(height: 12),
-          ],
-          if (_errorMessage != null) ...[
-            Card(
-              color: AppTheme.warningBg,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(
-                  _errorMessage!,
-                  style: const TextStyle(color: AppTheme.warningFg, fontSize: 12),
-                ),
+      children: [
+        if (_isLoading) ...[
+          const LinearProgressIndicator(minHeight: 2),
+          const SizedBox(height: 10),
+        ],
+        if (_data.isFromCache || _staleDueToUnreachable) ...[
+          SavedDataNotice(
+            key: const Key('settlements_saved_data_notice'),
+            cachedAt: _data.isFromCache ? _data.cachedAt : _liveLoadedAt,
+            languageController: widget.languageController,
+            onRefresh: _loadSettlements,
+            isLoading: _isLoading,
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (_errorMessage != null) ...[
+          Card(
+            color: AppTheme.warningBg,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                _errorMessage!,
+                style: const TextStyle(color: AppTheme.warningFg, fontSize: 12),
               ),
-            ),
-            const SizedBox(height: 12),
-          ],
-          Text(
-            _tr('cash_settlement'),
-            style: const TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.w400,
-              color: AppTheme.textPrimary,
             ),
           ),
           const SizedBox(height: 12),
-          if (list.length > 1) ...[
-            _buildSummaryStrip(),
-            const SizedBox(height: 12),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: list.asMap().entries.map((entry) {
-                  final isSelected = entry.key == _selectedIndex;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(_tripChipLabel(entry.value)),
-                      selected: isSelected,
-                      showCheckmark: false,
-                      selectedColor: AppTheme.brandTeal,
-                      backgroundColor: AppTheme.surfaceWhite,
-                      side: BorderSide(
-                        color: isSelected ? AppTheme.brandTeal : AppTheme.borderSlate,
-                      ),
-                      labelStyle: TextStyle(
-                        color: isSelected ? Colors.white : AppTheme.textPrimary,
-                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                        fontSize: 12,
-                      ),
-                      onSelected: (_) => setState(() {
-                        _selectedIndex = entry.key;
-                        _userPickedTrip = true;
-                      }),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
-          if (_isLoading && !_hasLoadedLiveOnce)
-            Container(
-              key: const Key('loading_settlements_card'),
-              decoration: _softCardDecoration(),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
-              child: Column(
-                children: [
-                  const SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: CircularProgressIndicator(strokeWidth: 2.4),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    _tr('loading_settlements_msg'),
-                    style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
-                  ),
-                ],
-              ),
-            )
-          else if (selected == null)
-            Container(
-              decoration: _softCardDecoration(),
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                children: [
-                  Text(
-                    _tr('no_settlements_yet'),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: AppTheme.textSecondary),
-                  ),
-                  if (_errorMessage != null && widget.earningsService != null) ...[
-                    const SizedBox(height: 12),
-                    PrimaryButton(
-                      key: const Key('settlements_retry_btn'),
-                      label: _tr('retry_btn'),
-                      variant: PrimaryButtonVariant.outlined,
-                      onPressed: _loadSettlements,
-                    ),
-                  ],
-                ],
-              ),
-            )
-          else ...[
-            _buildPayoutHeroCard(selected),
-            const SizedBox(height: 14),
-            _buildLedgerCard(selected),
-            const SizedBox(height: 12),
-            _buildVerificationCard(selected),
-            const SizedBox(height: 16),
-            PrimaryButton(
-              key: const Key('download_receipt_btn'),
-              label: _tr('download_receipt_btn'),
-              icon: Icons.receipt_long_outlined,
-              onPressed: () => _showReceiptDialog(selected),
-            ),
-          ],
         ],
-      ),
+        if (list.length > 1) ...[
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: list.asMap().entries.map((entry) {
+                final isSelected = entry.key == _selectedIndex;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(_tripChipLabel(entry.value)),
+                    selected: isSelected,
+                    showCheckmark: false,
+                    selectedColor: AppTheme.brandTeal,
+                    backgroundColor: AppTheme.sand,
+                    side: BorderSide(
+                      color: isSelected ? AppTheme.brandTeal : AppTheme.sand,
+                    ),
+                    labelStyle: TextStyle(
+                      color: isSelected ? Colors.white : AppTheme.textPrimary,
+                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                      fontSize: 12,
+                    ),
+                    onSelected: (_) => setState(() {
+                      _selectedIndex = entry.key;
+                      _userPickedTrip = true;
+                    }),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          _buildSummaryStrip(),
+          const SizedBox(height: 12),
+        ],
+        if (_isLoading && !_hasLoadedLiveOnce)
+          Container(
+            key: const Key('loading_settlements_card'),
+            decoration: _softCardDecoration(),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+            child: Column(
+              children: [
+                const SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(strokeWidth: 2.4),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  _tr('loading_settlements_msg'),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppTheme.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          )
+        else if (selected == null)
+          Container(
+            decoration: _softCardDecoration(),
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              children: [
+                Text(
+                  _tr('no_settlements_yet'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppTheme.textSecondary),
+                ),
+                if (_errorMessage != null && widget.earningsService != null) ...[
+                  const SizedBox(height: 12),
+                  PrimaryButton(
+                    key: const Key('settlements_retry_btn'),
+                    label: _tr('retry_btn'),
+                    variant: PrimaryButtonVariant.outlined,
+                    onPressed: _loadSettlements,
+                  ),
+                ],
+              ],
+            ),
+          )
+        else ...[
+          _buildPayoutHeroCard(selected),
+          const SizedBox(height: 14),
+          _buildLedgerCard(selected),
+          const SizedBox(height: 12),
+          _buildVerificationCard(selected),
+          const SizedBox(height: 16),
+          PrimaryButton(
+            key: const Key('download_receipt_btn'),
+            label: _tr('download_receipt_btn'),
+            icon: Icons.receipt_long_outlined,
+            onPressed: () => _showReceiptDialog(selected),
+          ),
+        ],
+      ],
     );
   }
 
   BoxDecoration _softCardDecoration() => BoxDecoration(
         color: AppTheme.surfaceWhite,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.heroDarkTeal.withValues(alpha: 0.10),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(22),
       );
 
   String _formatRoadAmount(double value) {
@@ -508,19 +590,11 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
   }
 
   Widget _buildPayoutHeroCard(TripSettlementModel item) {
-    final shortId = item.tripId.length > 13 ? item.tripId.substring(0, 13) : item.tripId;
+    final shortId =
+        item.tripId.length > 13 ? item.tripId.substring(0, 13) : item.tripId;
     final status = _statusOf(item);
     final isSettled = status == _SettlementUiState.settled;
     final isPartial = status == _SettlementUiState.partial;
-    final total = item.netDriverPayoutEtb;
-    final received = total <= 0
-        ? 0.0
-        : (isSettled
-            ? total
-            : item.settledTotalEtb.clamp(0.0, total).toDouble());
-    final moneyRoadLabel = _tr('money_road_label')
-        .replaceAll('{paid}', _formatRoadAmount(received))
-        .replaceAll('{total}', _formatRoadAmount(total));
 
     return Container(
       key: const Key('payout_hero_card'),
@@ -574,44 +648,64 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: AlignmentDirectional.centerStart,
             child: Text(
               '${_etbFormat.format(item.netDriverPayoutEtb)} ETB',
               style: const TextStyle(
-                fontSize: 48,
-                fontWeight: FontWeight.w300,
-                height: 1.0,
+                fontSize: 24,
+                fontWeight: FontWeight.w500,
+                height: 1.1,
                 color: AppTheme.primaryTeal,
               ),
             ),
           ),
-          if (total > 0) ...[
-            const SizedBox(height: 12),
-            MoneyRoad(
-              received,
-              total,
-              semanticLabel: moneyRoadLabel,
-            ),
-          ],
           if (isPartial) ...[
-            const SizedBox(height: 8),
-            const _DashedDivider(verticalPadding: 8),
-            _LedgerRow(
-              label: _tr('already_received_label'),
-              value: '${_etbFormat.format(item.settledTotalEtb)} ETB',
-            ),
-            const SizedBox(height: 8),
-            _LedgerRow(
-              label: _tr('still_to_be_paid_label'),
-              value: '${_etbFormat.format(item.outstandingEtb)} ETB',
-              isBold: true,
-              valueColor: AppTheme.warningFg,
+            const SizedBox(height: 14),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                // HighlandPage (40) + hero card padding (40) = 80; 340 - 80 = 260.
+                final isNarrow = constraints.maxWidth < 260;
+                final receivedTile = _PartialAmountTile(
+                  label: _tr('already_received_label'),
+                  amount: '${_etbFormat.format(item.settledTotalEtb)} ETB',
+                  background: AppTheme.brandTeal,
+                  labelColor: Colors.white,
+                  amountColor: Colors.white,
+                );
+                final pendingTile = _PartialAmountTile(
+                  label: _tr('still_to_be_paid_label'),
+                  amount: '${_etbFormat.format(item.outstandingEtb)} ETB',
+                  background: AppTheme.accentAmber,
+                  labelColor: AppTheme.onAmber,
+                  amountColor: AppTheme.onAmber,
+                );
+                if (isNarrow) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      receivedTile,
+                      const SizedBox(height: 10),
+                      pendingTile,
+                    ],
+                  );
+                }
+                return IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: receivedTile),
+                      const SizedBox(width: 10),
+                      Expanded(child: pendingTile),
+                    ],
+                  ),
+                );
+              },
             ),
           ],
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Text(
             '${_tr('trip_word')} $shortId • ${item.paidPassengers} ${_tr('pax_short')} • ${item.routeLabel}',
             style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
@@ -661,49 +755,57 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
   }
 
   Widget _buildLedgerCard(TripSettlementModel item) {
-    return CustomPaint(
-      painter: const _ReceiptShadowPainter(),
-      child: ClipPath(
-        clipper: const _ReceiptClipper(),
-        child: Container(
-          color: AppTheme.surfaceWhite,
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 27),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _tr('settlement_ledger'),
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: AppTheme.textMuted,
-                ),
+    return ClipPath(
+      clipper: const _ReceiptClipper(),
+      child: Container(
+        color: AppTheme.surfaceWhite,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const TibebBand(height: 14),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 27),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _tr('settlement_ledger'),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: AppTheme.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  _LedgerRow(
+                    label:
+                        '${_tr('gross_fares_label')} (${item.paidPassengers} × ${item.officialFareEtb.toStringAsFixed(0)})',
+                    value: '${_etbFormat.format(item.grossFaresEtb)} ETB',
+                  ),
+                  const _DashedDivider(verticalPadding: 10),
+                  _LedgerRow(
+                    label:
+                        '${_tr('mobile_money_label')} (${item.mobileMoneyPax} ${_tr('pax_short').toLowerCase()})',
+                    value: '-${_etbFormat.format(item.mobileMoneyEtb)} ETB',
+                    valueColor: AppTheme.textSecondary,
+                  ),
+                  const _DashedDivider(verticalPadding: 10),
+                  _LedgerRow(
+                    label:
+                        '${_tr('walk_in_cash_label')} (${item.walkInCashPax} ${_tr('pax_short').toLowerCase()})',
+                    value: '${_etbFormat.format(item.walkInCashEtb)} ETB',
+                  ),
+                  const _DashedDivider(verticalPadding: 12),
+                  _LedgerRow(
+                    label: _tr('cash_handover'),
+                    value: '${_etbFormat.format(item.cashHandoverEtb)} ETB',
+                    isBold: true,
+                    valueColor: AppTheme.primaryTeal,
+                  ),
+                ],
               ),
-              const SizedBox(height: 14),
-              _LedgerRow(
-                label: '${_tr('gross_fares_label')} (${item.paidPassengers} × ${item.officialFareEtb.toStringAsFixed(0)})',
-                value: '${_etbFormat.format(item.grossFaresEtb)} ETB',
-              ),
-              const _DashedDivider(verticalPadding: 10),
-              _LedgerRow(
-                label: '${_tr('mobile_money_label')} (${item.mobileMoneyPax} ${_tr('pax_short').toLowerCase()})',
-                value: '-${_etbFormat.format(item.mobileMoneyEtb)} ETB',
-                valueColor: AppTheme.textSecondary,
-              ),
-              const _DashedDivider(verticalPadding: 10),
-              _LedgerRow(
-                label: '${_tr('walk_in_cash_label')} (${item.walkInCashPax} ${_tr('pax_short').toLowerCase()})',
-                value: '${_etbFormat.format(item.walkInCashEtb)} ETB',
-              ),
-              const _DashedDivider(verticalPadding: 12),
-              _LedgerRow(
-                label: _tr('cash_handover'),
-                value: '${_etbFormat.format(item.cashHandoverEtb)} ETB',
-                isBold: true,
-                valueColor: AppTheme.primaryTeal,
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -720,7 +822,8 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
         : 'PENDING';
 
     final trimmedStation = item.stationName.trim();
-    final verifier = item.verifiedByOperatorName ?? _tr('station_operator_suffix');
+    final verifier =
+        item.verifiedByOperatorName ?? _tr('station_operator_suffix');
     final remainingMessage = trimmedStation.isEmpty
         ? _tr('partial_settlement_remaining_generic')
         : _tr('partial_settlement_remaining_station')
@@ -750,7 +853,7 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: isSettled ? AppTheme.mintSurface : AppTheme.warningBg,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: isSettled ? AppTheme.mintBorder : AppTheme.warningBorder,
         ),
@@ -777,10 +880,64 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
   }
 }
 
+class _PartialAmountTile extends StatelessWidget {
+  final String label;
+  final String amount;
+  final Color background;
+  final Color labelColor;
+  final Color amountColor;
+
+  const _PartialAmountTile({
+    required this.label,
+    required this.amount,
+    required this.background,
+    required this.labelColor,
+    required this.amountColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w400,
+              color: labelColor,
+            ),
+          ),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              amount,
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w500,
+                color: amountColor,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 enum _SettlementUiState { settled, partial, pending }
 
 Path _buildReceiptPath(Size size) {
-  const double radius = 24.0;
+  const double radius = 22.0;
   const double toothWidth = 9.0;
   const double toothHeight = 7.0;
 
@@ -832,28 +989,6 @@ class _ReceiptClipper extends CustomClipper<Path> {
 
   @override
   bool shouldReclip(covariant _ReceiptClipper oldClipper) => false;
-}
-
-class _ReceiptShadowPainter extends CustomPainter {
-  const _ReceiptShadowPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = _buildReceiptPath(size);
-    final paint = Paint()
-      ..color = AppTheme.heroDarkTeal.withValues(alpha: 0.10)
-      ..maskFilter = MaskFilter.blur(
-        BlurStyle.normal,
-        Shadow.convertRadiusToSigma(24),
-      );
-    canvas.save();
-    canvas.translate(0, 10);
-    canvas.drawPath(path, paint);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _ReceiptShadowPainter oldDelegate) => false;
 }
 
 class _DashedDivider extends StatelessWidget {

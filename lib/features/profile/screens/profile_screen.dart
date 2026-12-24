@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/models/driver_model.dart';
+import '../../../shared/widgets/highland.dart';
 import '../../../shared/widgets/language_switcher.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/status_badge.dart';
@@ -27,6 +29,28 @@ class ProfileScreen extends StatelessWidget {
     this.onOpenUssdSimulator,
   });
 
+  void _paintNoonSceneForeground(Canvas canvas, Size size) {
+    const roadTop = 122.0;
+    const roadHeight = 34.0;
+    paintHighlandRoad(canvas, size.width, roadTop, height: roadHeight);
+
+    final colWidth = math.min(size.width, 640.0);
+    final colLeft = (size.width - colWidth) / 2.0;
+
+    paintAcacia(canvas, Offset(colLeft + 30.0, roadTop), 0.62);
+
+    const busScale = 0.70;
+    final busX = colLeft + (colWidth - 200.0 * busScale) * 0.65;
+    const wheelsY = roadTop + roadHeight * 0.48;
+    const busY = wheelsY - 98.0 * busScale;
+
+    canvas
+      ..save()
+      ..translate(busX, busY);
+    paintMinibusSide(canvas, busScale, luggage: true);
+    canvas.restore();
+  }
+
   @override
   Widget build(BuildContext context) {
     final expiryText = DateFormat('yyyy-MM-dd').format(driver.licenseExpiry.toLocal());
@@ -36,8 +60,14 @@ class ProfileScreen extends StatelessWidget {
       builder: (context, _) {
         final tr = languageController.tr;
         return Scaffold(
-          appBar: AppBar(
-            title: Text(tr('profile_title')),
+          backgroundColor: AppTheme.canvasBg,
+          appBar: HighlandAppBar(
+            time: DayTime.noon,
+            title: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(tr('profile_title')),
+            ),
             actions: [
               Padding(
                 padding: const EdgeInsets.only(right: 12),
@@ -55,97 +85,117 @@ class ProfileScreen extends StatelessWidget {
                         ),
                       );
                     },
+                    trackColor: Colors.white.withValues(alpha: 0.18),
+                    borderColor: Colors.white.withValues(alpha: 0.28),
+                    selectedBgColor: Colors.white,
+                    selectedTextColor: AppTheme.brandTeal,
+                    unselectedTextColor: Colors.white,
                   ),
                 ),
               ),
             ],
           ),
-          body: ListView(
-            padding: const EdgeInsets.all(16),
+          body: HighlandPage(
+            sceneHeight: 180,
+            scene: HighlandScene(
+              time: DayTime.noon,
+              horizon: 96,
+              sun: (size) => Offset(size.width * 0.22, 54),
+              sunRadius: 20,
+              seed: 40,
+              foreground: _paintNoonSceneForeground,
+            ),
             children: [
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 26,
-                        backgroundColor: AppTheme.mintSurface,
-                        child: Text(
-                          driver.initials,
-                          style: const TextStyle(
-                            color: AppTheme.primaryTeal,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 18,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              driver.name,
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w800,
-                                color: AppTheme.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              driver.phone,
-                              style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
-                            ),
-                          ],
-                        ),
-                      ),
-                      StatusBadge(
-                        label: driver.isLicenseValid
-                            ? tr('active_status')
-                            : tr('expired_status'),
-                        tone: driver.isLicenseValid ? StatusTone.success : StatusTone.danger,
-                      ),
-                    ],
+              Center(
+                child: Container(
+                  width: 84,
+                  height: 84,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: AppTheme.surfaceWhite,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    driver.initials,
+                    style: const TextStyle(
+                      color: AppTheme.brandTeal,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 26,
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(height: 14),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: [
-                      _InfoRow(
-                        icon: Icons.badge_outlined,
-                        label: tr('nid_field_label'),
-                        value: driver.nationalId,
-                      ),
-                      const Divider(height: 22),
-                      _InfoRow(
-                        icon: Icons.credit_card_outlined,
-                        label: tr('license_field_label'),
-                        value: driver.licenseNo,
-                      ),
-                      const Divider(height: 22),
-                      _InfoRow(
-                        icon: Icons.event_available_outlined,
-                        label: tr('license_expiry_label'),
-                        value: expiryText,
-                      ),
-                      const Divider(height: 22),
-                      _InfoRow(
-                        icon: Icons.translate_rounded,
-                        label: tr('preferred_lang_label'),
-                        value: languageController.lang,
-                      ),
-                    ],
-                  ),
+              const SizedBox(height: 12),
+              Text(
+                driver.name,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w500,
+                  color: AppTheme.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                driver.phone,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w400,
+                  color: AppTheme.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Center(
+                child: StatusBadge(
+                  label: driver.isLicenseValid
+                      ? tr('active_status')
+                      : tr('expired_status'),
+                  tone: driver.isLicenseValid ? StatusTone.success : StatusTone.danger,
+                ),
+              ),
+              const SizedBox(height: 18),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(7),
+                child: const TibebBand(height: 14),
+              ),
+              const SizedBox(height: 18),
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: AppTheme.surfaceWhite,
+                  borderRadius: BorderRadius.circular(22),
+                ),
+                child: Column(
+                  children: [
+                    _InfoRow(
+                      icon: Icons.badge_outlined,
+                      label: tr('nid_field_label'),
+                      value: driver.nationalId,
+                    ),
+                    const Divider(height: 22),
+                    _InfoRow(
+                      icon: Icons.credit_card_outlined,
+                      label: tr('license_field_label'),
+                      value: driver.licenseNo,
+                    ),
+                    const Divider(height: 22),
+                    _InfoRow(
+                      icon: Icons.event_available_outlined,
+                      label: tr('license_expiry_label'),
+                      value: expiryText,
+                    ),
+                    const Divider(height: 22),
+                    _InfoRow(
+                      icon: Icons.translate_rounded,
+                      label: tr('preferred_lang_label'),
+                      value: languageController.lang,
+                    ),
+                  ],
                 ),
               ),
               if (onOpenUssdSimulator != null) ...[
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 PrimaryButton(
                   label: tr('launch_ussd_btn'),
                   variant: PrimaryButtonVariant.outlined,
@@ -167,6 +217,7 @@ class ProfileScreen extends StatelessWidget {
                   }
                 },
               ),
+              const SafeArea(top: false, child: SizedBox.shrink()),
             ],
           ),
         );
@@ -191,19 +242,34 @@ class _InfoRow extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Row(
-          children: [
-            Icon(icon, size: 16, color: AppTheme.brandTeal),
-            const SizedBox(width: 8),
-            Text(label, style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
-          ],
+        Expanded(
+          child: Row(
+            children: [
+              Icon(icon, size: 16, color: AppTheme.brandTeal),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w400,
+                    color: AppTheme.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: AppTheme.textPrimary,
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.textPrimary,
+            ),
           ),
         ),
       ],

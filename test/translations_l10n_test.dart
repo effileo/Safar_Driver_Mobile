@@ -275,6 +275,7 @@ void main() {
 
   group('2. Payment method labels across EN, AM, AO', () {
     testWidgets('TripManifestScreen translates all payment channels', (tester) async {
+    useTallWindow(tester);
       for (final lang in AppConfig.supportedLanguages) {
         final ctrl = LanguageController(lang);
         final trip = _sampleTrip();

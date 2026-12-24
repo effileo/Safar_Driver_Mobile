@@ -1,15 +1,17 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/ethiopian_time.dart';
-import '../../../shared/widgets/safar_brand.dart';
+import '../../../shared/widgets/highland.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../models/trip_model.dart';
+import 'trip_scene.dart';
 
 /// Boarding pass hero card for the driver's next upcoming trip.
-class BoardingPassCard extends StatelessWidget {
+class BoardingPassCard extends StatefulWidget {
   final DriverTripModel trip;
   final DateTime now;
   final String lang;
@@ -25,11 +27,18 @@ class BoardingPassCard extends StatelessWidget {
     this.onTap,
   });
 
-  static const Color _stubColor = Color(0xFF0B4B44);
-  static const Color _freeSeatColor = Color(0xFF3F7F76);
+  @override
+  State<BoardingPassCard> createState() => _BoardingPassCardState();
+}
+
+class _BoardingPassCardState extends State<BoardingPassCard> {
+  final GlobalKey _dottedLineKey = GlobalKey();
+  static final RegExp _timeSplitPattern = RegExp(r'^(.*?)(?:,\s*)?(\d{2}:\d{2})$');
 
   @override
   Widget build(BuildContext context) {
+    final trip = widget.trip;
+    final tr = widget.tr;
     final occupancy = trip.capacity > 0
         ? (trip.bookedSeats / trip.capacity).clamp(0.0, 1.0)
         : 0.0;
@@ -37,14 +46,25 @@ class BoardingPassCard extends StatelessWidget {
     final originalDep = trip.plannedDeparture != null
         ? EthiopianTime.formatDeparture(
             trip.plannedDeparture!,
-            now: now,
-            lang: lang,
+            now: widget.now,
+            lang: widget.lang,
           )
-        : (trip.departureTime.isEmpty ? tr('scheduled_word') : trip.departureTime);
+        : (trip.departureTime.isEmpty
+            ? tr('scheduled_word')
+            : trip.departureTime);
     final newDepInstant = trip.effectiveEstimatedDeparture;
     final newDep = newDepInstant != null
-        ? EthiopianTime.formatDeparture(newDepInstant, now: now, lang: lang)
+        ? EthiopianTime.formatDeparture(
+            newDepInstant,
+            now: widget.now,
+            lang: widget.lang,
+          )
         : null;
+    final effectiveDeparture = newDepInstant ?? trip.plannedDeparture;
+
+    final timeMatch = _timeSplitPattern.firstMatch(originalDep.trim());
+    final depDatePrefix = timeMatch?.group(1)?.trim() ?? '';
+    final depClockTime = timeMatch?.group(2);
 
     final hasOriginDest =
         trip.origin.isNotEmpty || trip.destination.isNotEmpty;
@@ -58,11 +78,6 @@ class BoardingPassCard extends StatelessWidget {
     final showDestStation =
         destStation.isNotEmpty && destStation != destinationLabel.trim();
 
-    final metaParts = <String>[
-      if (trip.plateNo.isNotEmpty) trip.plateNo,
-      if (trip.officialFareEtb > 0)
-        '${trip.officialFareEtb.toStringAsFixed(0)} ETB',
-    ];
     final hasDelayBox = trip.hasDelay ||
         (trip.delayOrCancelNote != null && trip.delayOrCancelNote!.isNotEmpty);
     final hasOperatorNote =
@@ -71,194 +86,257 @@ class BoardingPassCard extends StatelessWidget {
     final seatsText =
         '${trip.capacity > 0 ? '${trip.bookedSeats}/${trip.capacity}' : '${trip.bookedSeats}'} ${tr('seats_lower')}';
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.heroDarkTeal.withValues(alpha: 0.14),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
+    return _TicketClip(
+      dottedLineKey: _dottedLineKey,
       child: Material(
-        color: AppTheme.brandTeal,
-        borderRadius: BorderRadius.circular(28),
-        clipBehavior: Clip.antiAlias,
+        color: AppTheme.surfaceWhite,
         child: InkWell(
-          onTap: onTap,
+          onTap: widget.onTap,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 20, 20, 16),
-                child: IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const SizedBox(
-                        width: 62,
-                        child: ExcludeSemantics(
-                          child: CustomPaint(
-                            painter: _TripRoadPainter(),
+              SizedBox(
+                height: 176,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    TripScene(
+                      effectiveDeparture,
+                      horizon: 92,
+                      seed: 70,
+                    ),
+                    Positioned(
+                      top: 14,
+                      left: 16,
+                      right: 16,
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          if (trip.approvalCode != null)
+                            StatusBadge(
+                              label: trip.approvalCode!,
+                              tone: trip.approvalDecision == 'Rejected'
+                                  ? StatusTone.danger
+                                  : StatusTone.success,
+                              showDot: false,
+                            ),
+                          if (trip.isFlagged)
+                            StatusBadge(
+                              label: tr('flagged_status'),
+                              tone: StatusTone.danger,
+                            ),
+                          StatusBadge.fromStatus(
+                            trip.status,
+                            tr: tr,
                           ),
-                        ),
+                          if (trip.hasDelay && trip.status != 'Delayed')
+                            StatusBadge(
+                              label: tr('status_delayed'),
+                              tone: StatusTone.warning,
+                            ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
+                    ),
+                  ],
+                ),
+              ),
+              const TibebBand(height: 14),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tr('from_label'),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w400,
+                              color: AppTheme.textMuted,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            originLabel,
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w500,
+                              height: 1.15,
+                              color: AppTheme.textPrimary,
+                            ),
+                          ),
+                          if (showOriginStation) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              originStation,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w400,
+                                color: AppTheme.textMuted,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    if (hasOriginDest && destinationLabel.isNotEmpty) ...[
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                SizedBox(
-                                  width: double.infinity,
-                                  child: Wrap(
-                                    alignment: WrapAlignment.spaceBetween,
-                                    crossAxisAlignment:
-                                        WrapCrossAlignment.center,
-                                    spacing: 8,
-                                    runSpacing: 4,
-                                    children: [
-                                      Text(
-                                        '${tr('dep_short')}: $originalDep',
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w400,
-                                          color: AppTheme.pale,
-                                        ),
-                                      ),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 3,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: _stubColor,
-                                          borderRadius:
-                                              BorderRadius.circular(8),
-                                        ),
-                                        child: Text(
-                                          shortId,
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w500,
-                                            color: AppTheme.pale,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Wrap(
-                                  spacing: 6,
-                                  runSpacing: 6,
-                                  children: [
-                                    if (trip.approvalCode != null)
-                                      StatusBadge(
-                                        label: trip.approvalCode!,
-                                        tone:
-                                            trip.approvalDecision == 'Rejected'
-                                                ? StatusTone.danger
-                                                : StatusTone.success,
-                                        showDot: false,
-                                      ),
-                                    if (trip.isFlagged)
-                                      StatusBadge(
-                                        label: tr('flagged_status'),
-                                        tone: StatusTone.danger,
-                                      ),
-                                    StatusBadge.fromStatus(
-                                      trip.status,
-                                      tr: tr,
-                                    ),
-                                    if (trip.hasDelay &&
-                                        trip.status != 'Delayed')
-                                      StatusBadge(
-                                        label: tr('status_delayed'),
-                                        tone: StatusTone.warning,
-                                      ),
-                                  ],
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  originLabel,
-                                  style: const TextStyle(
-                                    fontSize: 24,
-                                    fontWeight: FontWeight.w400,
-                                    height: 1.15,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                                if (showOriginStation) ...[
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    originStation,
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w400,
-                                      color: AppTheme.pale,
-                                    ),
-                                  ),
-                                ],
-                              ],
+                            Text(
+                              tr('to_label'),
+                              textAlign: TextAlign.end,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w400,
+                                color: AppTheme.textMuted,
+                              ),
                             ),
-                            if (metaParts.isNotEmpty) ...[
-                              const SizedBox(height: 12),
+                            const SizedBox(height: 2),
+                            Text(
+                              destinationLabel,
+                              textAlign: TextAlign.end,
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w500,
+                                height: 1.15,
+                                color: AppTheme.textPrimary,
+                              ),
+                            ),
+                            if (showDestStation) ...[
+                              const SizedBox(height: 2),
                               Text(
-                                metaParts.join(' • '),
+                                destStation,
+                                textAlign: TextAlign.end,
                                 style: const TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w400,
-                                  color: AppTheme.pale,
+                                  color: AppTheme.textMuted,
                                 ),
-                              ),
-                            ],
-                            if (hasOriginDest && destinationLabel.isNotEmpty) ...[
-                              const SizedBox(height: 12),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    destinationLabel,
-                                    style: const TextStyle(
-                                      fontSize: 24,
-                                      fontWeight: FontWeight.w400,
-                                      height: 1.15,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  if (showDestStation) ...[
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      destStation,
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w400,
-                                        color: AppTheme.pale,
-                                      ),
-                                    ),
-                                  ],
-                                ],
                               ),
                             ],
                           ],
                         ),
                       ),
                     ],
+                  ],
+                ),
+              ),
+              SizedBox(
+                key: _dottedLineKey,
+                height: 28,
+                width: double.infinity,
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 22),
+                  child: Center(
+                    child: ExcludeSemantics(
+                      child: SizedBox(
+                        height: 2,
+                        width: double.infinity,
+                        child: CustomPaint(painter: _DottedLinePainter()),
+                      ),
+                    ),
                   ),
                 ),
               ),
-              if (hasDelayBox || hasOperatorNote)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 6, 20, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.end,
+                        spacing: 14,
+                        runSpacing: 10,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                depDatePrefix.isNotEmpty
+                                    ? '${tr('dep_short')}: $depDatePrefix'
+                                    : tr('dep_short'),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w400,
+                                  color: AppTheme.textMuted,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              if (depClockTime != null)
+                                Text(
+                                  depClockTime,
+                                  style: const TextStyle(
+                                    fontSize: 26,
+                                    fontWeight: FontWeight.w500,
+                                    height: 1.1,
+                                    color: AppTheme.coral,
+                                  ),
+                                )
+                              else
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    originalDep,
+                                    style: const TextStyle(
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w500,
+                                      height: 1.15,
+                                      color: AppTheme.coral,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          if (trip.officialFareEtb > 0)
+                            Text(
+                              '${trip.officialFareEtb.toStringAsFixed(0)} ETB',
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w500,
+                                height: 1.15,
+                                color: AppTheme.textPrimary,
+                              ),
+                            ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                shortId,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppTheme.textPrimary,
+                                ),
+                              ),
+                              if (trip.plateNo.isNotEmpty)
+                                Text(
+                                  trip.plateNo,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w400,
+                                    color: AppTheme.textMuted,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (hasDelayBox || hasOperatorNote) ...[
+                      const SizedBox(height: 12),
                       if (hasDelayBox)
                         Container(
                           padding: const EdgeInsets.symmetric(
@@ -325,14 +403,15 @@ class BoardingPassCard extends StatelessWidget {
                         ),
                       ],
                     ],
-                  ),
-                ),
-              Container(
-                color: _stubColor,
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+                    if (trip.capacity > 0) ...[
+                      const SizedBox(height: 14),
+                      _SeatDotsBar(
+                        capacity: trip.capacity,
+                        bookedSeats: trip.bookedSeats,
+                        occupancy: occupancy,
+                      ),
+                    ],
+                    const SizedBox(height: 10),
                     SizedBox(
                       width: double.infinity,
                       child: Wrap(
@@ -346,30 +425,21 @@ class BoardingPassCard extends StatelessWidget {
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w400,
-                              color: AppTheme.pale,
+                              color: AppTheme.textMuted,
                             ),
                           ),
-                          if (onTap != null)
+                          if (widget.onTap != null)
                             Text(
                               '${tr('open_manifest_btn')} →',
                               style: const TextStyle(
                                 fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.brandTeal,
                               ),
                             ),
                         ],
                       ),
                     ),
-                    if (trip.capacity > 0) ...[
-                      const SizedBox(height: 10),
-                      _SeatDotsBar(
-                        capacity: trip.capacity,
-                        bookedSeats: trip.bookedSeats,
-                        occupancy: occupancy,
-                        freeColor: _freeSeatColor,
-                      ),
-                    ],
                   ],
                 ),
               ),
@@ -385,13 +455,11 @@ class _SeatDotsBar extends StatelessWidget {
   final int capacity;
   final int bookedSeats;
   final double occupancy;
-  final Color freeColor;
 
   const _SeatDotsBar({
     required this.capacity,
     required this.bookedSeats,
     required this.occupancy,
-    required this.freeColor,
   });
 
   @override
@@ -402,23 +470,27 @@ class _SeatDotsBar extends StatelessWidget {
         child: LinearProgressIndicator(
           value: occupancy,
           minHeight: 8,
-          backgroundColor: freeColor,
+          backgroundColor: AppTheme.sand,
           valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.accentAmber),
         ),
       );
     }
 
     final booked = bookedSeats.clamp(0, capacity);
+    final gap = capacity > 18 ? 3.0 : 4.0;
+    final radius = capacity > 18 ? 3.0 : 5.0;
     return Row(
       children: [
         for (var i = 0; i < capacity; i++) ...[
-          if (i > 0) const SizedBox(width: 4),
+          if (i > 0) SizedBox(width: gap),
           Expanded(
-            child: Container(
-              height: 8,
-              decoration: BoxDecoration(
-                color: i < booked ? AppTheme.accentAmber : freeColor,
-                borderRadius: BorderRadius.circular(9),
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: i < booked ? AppTheme.accentAmber : AppTheme.sand,
+                  borderRadius: BorderRadius.circular(radius),
+                ),
               ),
             ),
           ),
@@ -428,85 +500,131 @@ class _SeatDotsBar extends StatelessWidget {
   }
 }
 
-class _TripRoadPainter extends CustomPainter {
-  const _TripRoadPainter();
+class _DottedLinePainter extends CustomPainter {
+  const _DottedLinePainter();
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (size.width <= 0 || size.height <= 40) return;
-
-    final sx = size.width / 62.0;
-    const topY = 14.0;
-    final bottomY = size.height - 14.0;
-    final midY = (topY + bottomY) / 2.0;
-    final span = bottomY - topY;
-
-    final roadPath = Path()
-      ..moveTo(31 * sx, topY)
-      ..cubicTo(
-        31 * sx,
-        topY + span * 0.27,
-        14 * sx,
-        topY + span * 0.33,
-        24 * sx,
-        midY,
-      )
-      ..cubicTo(
-        34 * sx,
-        topY + span * 0.67,
-        38 * sx,
-        topY + span * 0.81,
-        31 * sx,
-        bottomY,
-      );
-
+    if (size.isEmpty) return;
+    final y = size.height / 2;
+    final path = Path()
+      ..moveTo(0, y)
+      ..lineTo(size.width, y);
     canvas.drawPath(
-      roadPath,
+      highlandDashes(path, 2, 7),
       Paint()
-        ..color = Colors.white
+        ..color = AppTheme.sandLine
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 15
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round,
     );
-
-    final dashPaint = Paint()
-      ..color = AppTheme.brandTeal
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8
-      ..strokeCap = StrokeCap.butt;
-
-    for (final metric in roadPath.computeMetrics()) {
-      final start = math.min(12.0, metric.length * 0.15);
-      final endLimit = math.max(start, metric.length - 12.0);
-      var dist = start;
-      const dashLen = 7.0;
-      const gapLen = 6.0;
-      final dashed = Path();
-      while (dist < endLimit) {
-        final segEnd = math.min(dist + dashLen, endLimit);
-        dashed.addPath(metric.extractPath(dist, segEnd), Offset.zero);
-        dist += dashLen + gapLen;
-      }
-      canvas.drawPath(dashed, dashPaint);
-    }
-
-    final stationPaint = Paint()..color = AppTheme.accentAmber;
-    canvas.drawCircle(Offset(31 * sx, topY), 11, stationPaint);
-    canvas.drawCircle(Offset(31 * sx, bottomY), 11, stationPaint);
-
-    for (final metric in roadPath.computeMetrics()) {
-      final tangent = metric.getTangentForOffset(metric.length * 0.5);
-      if (tangent != null) {
-        canvas.save();
-        canvas.translate(tangent.position.dx, tangent.position.dy);
-        canvas.rotate(math.atan2(tangent.vector.dy, tangent.vector.dx));
-        paintMinibus(canvas, 0.62);
-        canvas.restore();
-      }
-    }
   }
 
   @override
-  bool shouldRepaint(covariant _TripRoadPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _DottedLinePainter oldDelegate) => false;
+}
+
+class _BoardingPassClipper extends CustomClipper<Path> {
+  static const double cornerRadius = 28;
+  static const double notchRadius = 14;
+  final double notchY;
+
+  const _BoardingPassClipper({
+    required this.notchY,
+  });
+
+  @override
+  Path getClip(Size size) {
+    final w = size.width;
+    final h = size.height;
+    final r = math.min(cornerRadius, math.min(w / 2, h / 2));
+    final nr = math.min(notchRadius, w / 4);
+    final ny = notchY.clamp(r + nr, math.max(r + nr, h - r - nr));
+
+    return Path()
+      ..moveTo(r, 0)
+      ..lineTo(w - r, 0)
+      ..quadraticBezierTo(w, 0, w, r)
+      ..lineTo(w, ny - nr)
+      ..arcToPoint(
+        Offset(w, ny + nr),
+        radius: Radius.circular(nr),
+        clockwise: false,
+      )
+      ..lineTo(w, h - r)
+      ..quadraticBezierTo(w, h, w - r, h)
+      ..lineTo(r, h)
+      ..quadraticBezierTo(0, h, 0, h - r)
+      ..lineTo(0, ny + nr)
+      ..arcToPoint(
+        Offset(0, ny - nr),
+        radius: Radius.circular(nr),
+        clockwise: false,
+      )
+      ..lineTo(0, r)
+      ..quadraticBezierTo(0, 0, r, 0)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(covariant _BoardingPassClipper old) =>
+      notchY != old.notchY;
+}
+
+class _TicketClip extends SingleChildRenderObjectWidget {
+  final GlobalKey dottedLineKey;
+
+  const _TicketClip({
+    required this.dottedLineKey,
+    required super.child,
+  });
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderTicketClip(dottedLineKey);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant _RenderTicketClip renderObject,
+  ) {
+    renderObject.dottedLineKey = dottedLineKey;
+  }
+}
+
+class _RenderTicketClip extends RenderProxyBox {
+  GlobalKey dottedLineKey;
+  final LayerHandle<ClipPathLayer> _clipPathLayer =
+      LayerHandle<ClipPathLayer>();
+
+  _RenderTicketClip(this.dottedLineKey);
+
+  @override
+  void dispose() {
+    _clipPathLayer.layer = null;
+    super.dispose();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (child == null) return;
+    var notchY = size.height * 0.65;
+    final target = dottedLineKey.currentContext?.findRenderObject();
+    if (target is RenderBox && target.attached && target.hasSize) {
+      final transform = target.getTransformTo(this);
+      notchY = MatrixUtils.transformPoint(
+        transform,
+        Offset(0, target.size.height / 2),
+      ).dy;
+    }
+    final path = _BoardingPassClipper(notchY: notchY).getClip(size);
+    _clipPathLayer.layer = context.pushClipPath(
+      needsCompositing,
+      offset,
+      Offset.zero & size,
+      path,
+      super.paint,
+      oldLayer: _clipPathLayer.layer,
+    );
+  }
 }

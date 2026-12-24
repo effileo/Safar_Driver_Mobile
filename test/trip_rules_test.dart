@@ -953,6 +953,7 @@ void main() {
     testWidgets(
         'shows total delay, new departure, original Ethiopian time with date, and additive delay sheet/message',
         (tester) async {
+    useTallWindow(tester);
       // Current Ethiopian time: 2026-12-23 12:00 EAT (09:00 UTC)
       final fixedNow = DateTime.utc(2026, 12, 23, 9, 0);
       // Planned departure is next Ethiopian day: 2026-12-24 01:51 EAT (2026-12-23 22:51 UTC)
@@ -996,7 +997,9 @@ void main() {
 
       expect(_badgeWithText(tester, 'Approved').tone, StatusTone.success);
       expect(_badgeWithText(tester, 'Delayed').tone, StatusTone.warning);
-      expect(find.textContaining('Dep: Dec 24, 01:51'), findsOneWidget);
+      // The ticket shows the date and the time as two texts.
+      expect(find.text('Dep: Dec 24'), findsOneWidget);
+      expect(find.text('01:51'), findsOneWidget);
       expect(
         find.textContaining('Total delay: +45 min • New departure: Dec 24, 02:36'),
         findsOneWidget,

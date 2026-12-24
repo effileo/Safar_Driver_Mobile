@@ -4,12 +4,14 @@ import '../../../core/l10n/app_localizations.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/ethiopian_time.dart';
+import '../../../shared/widgets/highland.dart';
 import '../../../shared/widgets/language_switcher.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/saved_data_notice.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../models/trip_model.dart';
 import '../services/trip_service.dart';
+import '../widgets/trip_scene.dart';
 
 /// Trip Manifest & Delay/Cancel Alert screen matching Figma Driver / 06 & 07.
 class TripManifestScreen extends StatefulWidget {
@@ -106,7 +108,7 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
     final updated = await showModalBottomSheet<TripStatusUpdateResult>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppTheme.surfaceWhite,
+      backgroundColor: AppTheme.canvasBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -176,9 +178,16 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
                 .contains(trip.status);
         final canCancel = trip != null &&
             !const {'Arrived', 'Cancelled', 'Departed'}.contains(trip.status);
+        final effectiveDeparture = trip == null
+            ? null
+            : (trip.effectiveEstimatedDeparture ?? trip.plannedDeparture);
+        final sky = trip == null
+            ? DayTime.night
+            : TripScene.skyForDeparture(effectiveDeparture);
 
         return Scaffold(
-          appBar: AppBar(
+          appBar: HighlandAppBar(
+            time: sky,
             title: Text(tr('my_trips_manifest')),
             actions: [
               Padding(
@@ -187,116 +196,184 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
                   child: LanguageSwitcher(
                     currentLang: widget.languageController.lang,
                     onSelected: widget.languageController.setLanguage,
+                    trackColor: Colors.white.withValues(alpha: 0.16),
+                    borderColor: Colors.white.withValues(alpha: 0.35),
+                    selectedBgColor: Colors.white,
+                    selectedTextColor: sky.topColor,
+                    unselectedTextColor: Colors.white,
                   ),
                 ),
               ),
             ],
           ),
-          body: RefreshIndicator(
+          body: HighlandPage(
+            sceneHeight: 170,
             onRefresh: _loadManifest,
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                if (_isLoading) const LinearProgressIndicator(minHeight: 2),
-                if (isSavedData) ...[
-                  SavedDataNotice(
-                    key: const Key('manifest_saved_data_notice'),
-                    cachedAt: data?.cachedAt,
-                    languageController: widget.languageController,
-                    onRefresh: _loadManifest,
-                    isLoading: _isLoading,
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                if (_errorMessage != null)
-                  Card(
-                    color: AppTheme.dangerBg,
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
+            scene: TripScene(
+              effectiveDeparture,
+              time: sky,
+              horizon: 76,
+              bottomInset: 28,
+              seed: 54,
+              topScrim: trip != null,
+            ),
+            overlay: trip == null
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.only(top: 10, bottom: 34),
+                    child: Align(
+                      alignment: Alignment.topLeft,
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            _errorMessage!,
-                            style: const TextStyle(color: AppTheme.dangerFg, fontSize: 13),
-                          ),
-                          if (trip == null) ...[
-                            const SizedBox(height: 12),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: OutlinedButton(
-                                    key: const Key('manifest_retry_btn'),
-                                    onPressed: _loadManifest,
-                                    child: Text(tr('retry_btn')),
-                                  ),
-                                ),
-                                if (widget.onOpenUssdSimulator != null) ...[
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: ElevatedButton(
-                                      key: const Key('manifest_ussd_fallback_btn'),
-                                      onPressed: widget.onOpenUssdSimulator,
-                                      child: const Text('*842#'),
-                                    ),
-                                  ),
-                                ],
-                              ],
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              trip.route,
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w500,
+                                color: Colors.white,
+                              ),
                             ),
-                          ],
+                          ),
+                          const SizedBox(height: 2),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              _formatTripTime(
+                                trip,
+                                overrideInstant: effectiveDeparture,
+                              ),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),
                   ),
-                if (trip != null) ...[
-                  _buildTripSummaryCard(
-                    trip,
-                    canDelay: canDelay,
-                    canCancel: canCancel,
-                    tr: tr,
-                    isOffline: isOffline,
-                    isSavedData: isSavedData,
+            children: [
+              if (_isLoading)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 12),
+                  child: LinearProgressIndicator(minHeight: 2),
+                ),
+              if (isSavedData) ...[
+                SavedDataNotice(
+                  key: const Key('manifest_saved_data_notice'),
+                  cachedAt: data?.cachedAt,
+                  languageController: widget.languageController,
+                  onRefresh: _loadManifest,
+                  isLoading: _isLoading,
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (_errorMessage != null) ...[
+                Container(
+                  decoration: BoxDecoration(
+                    color: AppTheme.dangerBg,
+                    borderRadius: BorderRadius.circular(22),
                   ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
+                        _errorMessage!,
+                        style: const TextStyle(
+                          color: AppTheme.dangerFg,
+                          fontSize: 13,
+                        ),
+                      ),
+                      if (trip == null) ...[
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton(
+                                key: const Key('manifest_retry_btn'),
+                                onPressed: _loadManifest,
+                                child: Text(tr('retry_btn')),
+                              ),
+                            ),
+                            if (widget.onOpenUssdSimulator != null) ...[
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: ElevatedButton(
+                                  key: const Key('manifest_ussd_fallback_btn'),
+                                  onPressed: widget.onOpenUssdSimulator,
+                                  child: const Text('*842#'),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (trip != null) ...[
+                _buildTripSummaryCard(
+                  trip,
+                  canDelay: canDelay,
+                  canCancel: canCancel,
+                  tr: tr,
+                  isOffline: isOffline,
+                  isSavedData: isSavedData,
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(
+                      child: Text(
                         '${tr('passenger_manifest')} (${data!.manifest.length})',
                         style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.5,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.2,
                           color: AppTheme.textMuted,
                         ),
                       ),
-                      Text(
-                        '${trip.bookedSeats} ${tr('confirmed_word')}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.primaryTeal,
-                        ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '${trip.bookedSeats} ${tr('confirmed_word')}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.primaryTeal,
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  if (data.manifest.isEmpty)
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Text(
-                          tr('no_passengers_yet'),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: AppTheme.textSecondary),
-                        ),
-                      ),
-                    )
-                  else
-                    ...data.manifest.map(_buildPassengerTile),
-                ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                if (data.manifest.isEmpty)
+                  Container(
+                    decoration: BoxDecoration(
+                      color: AppTheme.surfaceWhite,
+                      borderRadius: BorderRadius.circular(22),
+                    ),
+                    padding: const EdgeInsets.all(20),
+                    child: Text(
+                      tr('no_passengers_yet'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: AppTheme.textSecondary),
+                    ),
+                  )
+                else
+                  ...data.manifest.map(_buildPassengerTile),
               ],
-            ),
+            ],
           ),
         );
       },
@@ -323,282 +400,368 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
         : null;
     final hasAnyAction = canDelay || canCancel;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Material(
+      color: AppTheme.surfaceWhite,
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const TibebBand(height: 14),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  shortId,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.textMuted,
-                  ),
-                ),
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    if (trip.approvalCode != null)
-                      StatusBadge(
-                        label: trip.approvalCode!,
-                        tone: trip.approvalDecision == 'Rejected'
-                            ? StatusTone.danger
-                            : StatusTone.success,
-                        showDot: false,
-                      ),
-                    StatusBadge.fromStatus(trip.status, tr: tr),
-                    if (trip.hasDelay && trip.status != 'Delayed')
-                      StatusBadge(
-                        label: tr('status_delayed'),
-                        tone: StatusTone.warning,
-                      ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Flexible(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        originalDep,
-                        style: const TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      Text(
-                        trip.origin.isNotEmpty ? trip.origin : trip.route,
-                        style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppTheme.canvasBg,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: AppTheme.borderSlate),
-                  ),
-                  child: Text(
-                    trip.capacity > 0
-                        ? '${trip.bookedSeats} / ${trip.capacity} ${tr('seats_word')}'
-                        : '${trip.bookedSeats} ${tr('seats_word')}',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        '${trip.officialFareEtb.toStringAsFixed(0)} ETB',
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.primaryTeal,
-                        ),
-                      ),
-                      Text(
-                        trip.destination,
-                        style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            if (trip.hasDelay) ...[
-              const SizedBox(height: 12),
-              Container(
-                key: const Key('manifest_delay_summary'),
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                decoration: BoxDecoration(
-                  color: AppTheme.warningBg,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppTheme.warningBorder),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      newDep != null
-                          ? '${tr('total_delay_label')}: +${trip.totalDelayMinutes} ${tr('min_short')} • ${tr('new_departure_label')}: $newDep'
-                          : '${tr('total_delay_label')}: +${trip.totalDelayMinutes} ${tr('min_short')}',
+                      shortId,
                       style: const TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.warningFg,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.textMuted,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${tr('original_departure_label')}: $originalDep',
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.textSecondary,
+                    Flexible(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        alignment: WrapAlignment.end,
+                        children: [
+                          if (trip.approvalCode != null)
+                            StatusBadge(
+                              label: trip.approvalCode!,
+                              tone: trip.approvalDecision == 'Rejected'
+                                  ? StatusTone.danger
+                                  : StatusTone.success,
+                              showDot: false,
+                            ),
+                          StatusBadge.fromStatus(trip.status, tr: tr),
+                          if (trip.hasDelay && trip.status != 'Delayed')
+                            StatusBadge(
+                              label: tr('status_delayed'),
+                              tone: StatusTone.warning,
+                            ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              ),
-            ],
-            if (trip.delayOrCancelNote != null && trip.delayOrCancelNote!.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Container(
-                key: const Key('manifest_delay_cancel_note'),
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                decoration: BoxDecoration(
-                  color: trip.status == 'Cancelled' ? AppTheme.dangerBg : AppTheme.warningBg,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: trip.status == 'Cancelled'
-                        ? AppTheme.dangerBorder
-                        : AppTheme.warningBorder,
-                  ),
-                ),
-                child: Text(
-                  AppLocalizations.formatDelayOrCancelNote(
-                    trip.delayOrCancelNote!,
-                    tr,
-                  ),
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: trip.status == 'Cancelled' ? AppTheme.dangerFg : AppTheme.warningFg,
-                  ),
-                ),
-              ),
-            ],
-            if (hasAnyAction) ...[
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  if (canDelay)
-                    Expanded(
-                      child: OutlinedButton(
-                        key: const Key('manifest_report_delay_btn'),
-                        onPressed: actionsDisabled
-                            ? null
-                            : () => _openDelayCancelSheet(startInCancelMode: false),
-                        child: Text(tr('report_delay')),
-                      ),
-                    ),
-                  if (canDelay && canCancel) const SizedBox(width: 10),
-                  if (canCancel)
-                    Expanded(
-                      child: OutlinedButton(
-                        key: const Key('manifest_cancel_trip_btn'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppTheme.dangerFg,
-                          side: BorderSide(
-                            color: actionsDisabled
-                                ? AppTheme.borderSlate
-                                : AppTheme.dangerBorder,
-                          ),
-                        ),
-                        onPressed: actionsDisabled
-                            ? null
-                            : () => _openDelayCancelSheet(startInCancelMode: true),
-                        child: Text(tr('cancel_trip')),
-                      ),
-                    ),
-                ],
-              ),
-              if (disableReason != null) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Row(
-                  key: const Key('manifest_actions_disabled_reason'),
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Icon(
-                      Icons.info_outline_rounded,
-                      size: 14,
-                      color: AppTheme.warningFg,
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            originalDep,
+                            style: const TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            trip.origin.isNotEmpty ? trip.origin : trip.route,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppTheme.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(width: 6),
-                    Expanded(
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.sand,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
                       child: Text(
-                        disableReason,
+                        trip.capacity > 0
+                            ? '${trip.bookedSeats} / ${trip.capacity} ${tr('seats_word')}'
+                            : '${trip.bookedSeats} ${tr('seats_word')}',
                         style: const TextStyle(
                           fontSize: 12,
-                          color: AppTheme.warningFg,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            '${trip.officialFareEtb.toStringAsFixed(0)} ETB',
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.primaryTeal,
+                            ),
+                          ),
+                          Text(
+                            trip.destination,
+                            textAlign: TextAlign.end,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppTheme.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
+                if (trip.hasDelay) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    key: const Key('manifest_delay_summary'),
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppTheme.warningBg,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppTheme.warningBorder),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          newDep != null
+                              ? '${tr('total_delay_label')}: +${trip.totalDelayMinutes} ${tr('min_short')} • ${tr('new_departure_label')}: $newDep'
+                              : '${tr('total_delay_label')}: +${trip.totalDelayMinutes} ${tr('min_short')}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.warningFg,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${tr('original_departure_label')}: $originalDep',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: AppTheme.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                if (trip.delayOrCancelNote != null &&
+                    trip.delayOrCancelNote!.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    key: const Key('manifest_delay_cancel_note'),
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: trip.status == 'Cancelled'
+                          ? AppTheme.dangerBg
+                          : AppTheme.warningBg,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: trip.status == 'Cancelled'
+                            ? AppTheme.dangerBorder
+                            : AppTheme.warningBorder,
+                      ),
+                    ),
+                    child: Text(
+                      AppLocalizations.formatDelayOrCancelNote(
+                        trip.delayOrCancelNote!,
+                        tr,
+                      ),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: trip.status == 'Cancelled'
+                            ? AppTheme.dangerFg
+                            : AppTheme.warningFg,
+                      ),
+                    ),
+                  ),
+                ],
+                if (hasAnyAction) ...[
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      if (canDelay)
+                        Expanded(
+                          child: OutlinedButton(
+                            key: const Key('manifest_report_delay_btn'),
+                            onPressed: actionsDisabled
+                                ? null
+                                : () => _openDelayCancelSheet(
+                                    startInCancelMode: false,
+                                  ),
+                            child: Text(tr('report_delay')),
+                          ),
+                        ),
+                      if (canDelay && canCancel) const SizedBox(width: 10),
+                      if (canCancel)
+                        Expanded(
+                          child: OutlinedButton(
+                            key: const Key('manifest_cancel_trip_btn'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppTheme.dangerFg,
+                              side: BorderSide(
+                                color: actionsDisabled
+                                    ? AppTheme.borderSlate
+                                    : AppTheme.dangerBorder,
+                              ),
+                            ),
+                            onPressed: actionsDisabled
+                                ? null
+                                : () => _openDelayCancelSheet(
+                                    startInCancelMode: true,
+                                  ),
+                            child: Text(tr('cancel_trip')),
+                          ),
+                        ),
+                    ],
+                  ),
+                  if (disableReason != null) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      key: const Key('manifest_actions_disabled_reason'),
+                      children: [
+                        const Icon(
+                          Icons.info_outline_rounded,
+                          size: 14,
+                          color: AppTheme.warningFg,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            disableReason,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppTheme.warningFg,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
               ],
-            ],
-          ],
-        ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildPassengerTile(ManifestPassengerItem item) {
     final tr = widget.languageController.tr;
-    return Card(
+    return Container(
       margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: AppTheme.mintSurface,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                'S${item.seatNo}',
-                style: const TextStyle(
-                  color: AppTheme.primaryTeal,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 12,
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceWhite,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        children: [
+          ExcludeSemantics(
+            child: ClipOval(
+              child: Container(
+                width: 42,
+                height: 42,
+                color: AppTheme.sand,
+                child: CustomPaint(
+                  painter: _PassengerAvatarPainter(item.seatNo),
                 ),
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.displayPassengerName(tr),
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.displayPassengerName(tr),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${item.bookingCode} • ${item.localizedChannelLabel(tr)}',
-                    style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${item.bookingCode} • ${item.localizedChannelLabel(tr)}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppTheme.textMuted,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            StatusBadge.fromStatus(item.status, tr: tr),
-          ],
-        ),
+          ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              StatusBadge.fromStatus(item.status, tr: tr),
+              const SizedBox(height: 4),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppTheme.sand,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  'S${item.seatNo}',
+                  style: const TextStyle(
+                    color: AppTheme.brandTeal,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
+}
+
+class _PassengerAvatarPainter extends CustomPainter {
+  final int index;
+
+  const _PassengerAvatarPainter(this.index);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    paintPassenger(
+      canvas,
+      Offset(size.width / 2, size.height * 1.06),
+      size.height * 0.88,
+      index,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _PassengerAvatarPainter oldDelegate) =>
+      index != oldDelegate.index;
 }
 
 class _DelayCancelSheet extends StatefulWidget {
@@ -785,7 +948,7 @@ class _DelayCancelSheetState extends State<_DelayCancelSheet> {
                         _tr('delay_cancel_title'),
                         style: const TextStyle(
                           fontSize: 18,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -796,7 +959,11 @@ class _DelayCancelSheetState extends State<_DelayCancelSheet> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                Card(
+                Container(
+                  decoration: BoxDecoration(
+                    color: AppTheme.surfaceWhite,
+                    borderRadius: BorderRadius.circular(22),
+                  ),
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: Column(
@@ -804,12 +971,18 @@ class _DelayCancelSheetState extends State<_DelayCancelSheet> {
                       children: [
                         Text(
                           trip.route,
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 15,
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           '${trip.bookedSeats} ${_tr('booked_notify_suffix')}',
-                          style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.textSecondary,
+                          ),
                         ),
                       ],
                     ),
@@ -831,8 +1004,8 @@ class _DelayCancelSheetState extends State<_DelayCancelSheet> {
                   Text(
                     _tr('delay_reason_label'),
                     style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
                       color: AppTheme.textMuted,
                     ),
                   ),
@@ -849,13 +1022,13 @@ class _DelayCancelSheetState extends State<_DelayCancelSheet> {
                         selected: selected,
                         showCheckmark: false,
                         selectedColor: AppTheme.warningBg,
-                        backgroundColor: AppTheme.elevatedSurface,
+                        backgroundColor: AppTheme.surfaceWhite,
                         side: BorderSide(
-                          color: selected ? AppTheme.warningFg : AppTheme.borderSlate,
+                          color: selected ? AppTheme.warningFg : AppTheme.sandLine,
                         ),
                         labelStyle: TextStyle(
                           color: selected ? AppTheme.warningFg : AppTheme.textPrimary,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           fontSize: 12,
                         ),
                         onSelected: busy ? null : (_) => setState(() => _selectedReason = reason),
@@ -866,8 +1039,8 @@ class _DelayCancelSheetState extends State<_DelayCancelSheet> {
                   Text(
                     _tr('estimated_delay_label'),
                     style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
                       color: AppTheme.textMuted,
                     ),
                   ),
@@ -883,13 +1056,13 @@ class _DelayCancelSheetState extends State<_DelayCancelSheet> {
                             selected: selected,
                             showCheckmark: false,
                             selectedColor: AppTheme.warningBg,
-                            backgroundColor: AppTheme.elevatedSurface,
+                            backgroundColor: AppTheme.surfaceWhite,
                             side: BorderSide(
-                              color: selected ? AppTheme.warningFg : AppTheme.borderSlate,
+                              color: selected ? AppTheme.warningFg : AppTheme.sandLine,
                             ),
                             labelStyle: TextStyle(
                               color: selected ? AppTheme.warningFg : AppTheme.textPrimary,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               fontSize: 12,
                             ),
                             onSelected: busy
@@ -908,7 +1081,7 @@ class _DelayCancelSheetState extends State<_DelayCancelSheet> {
                     key: const Key('delay_sheet_current_total'),
                     style: const TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       color: AppTheme.warningFg,
                     ),
                   ),
@@ -949,7 +1122,7 @@ class _DelayCancelSheetState extends State<_DelayCancelSheet> {
                       Text(
                         _tr('need_cancel_trip'),
                         style: const TextStyle(
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           color: AppTheme.dangerFg,
                           fontSize: 13,
                         ),

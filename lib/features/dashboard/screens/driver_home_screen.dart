@@ -1,17 +1,17 @@
-import 'dart:math' as math;
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/ethiopian_time.dart';
+import '../../../shared/widgets/highland.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/saved_data_notice.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../trips/models/trip_model.dart';
 import '../services/dashboard_service.dart';
-import '../widgets/demand_road.dart';
+import '../widgets/busy_hills.dart';
+import '../widgets/demand_scene.dart';
 
 /// Demand Split, Empty Demand, Announce Trip Sheet & Trip Published flow
 /// matching Figma Driver / 03, 04, 05, and 11.
@@ -27,6 +27,9 @@ class DriverHomeScreen extends StatefulWidget {
   /// Bumped by the shell on reconnect so the screen reloads live data (FR-17).
   final int refreshSignal;
 
+  /// Triggers opening the announce trip sheet from the shell bottom bar.
+  final Listenable? announceSignal;
+
   /// Current shell offline state and reactive updates.
   final bool isOffline;
   final ValueListenable<bool>? isOfflineListenable;
@@ -41,6 +44,7 @@ class DriverHomeScreen extends StatefulWidget {
     this.onOpenManifest,
     this.clock,
     this.refreshSignal = 0,
+    this.announceSignal,
     this.isOffline = false,
     this.isOfflineListenable,
   });
@@ -75,6 +79,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
 
   int _lastRefreshSignal = 0;
   int _loadToken = 0;
+  bool _isAnnounceSheetOpen = false;
 
   @override
   void initState() {
@@ -82,6 +87,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     _lastRefreshSignal = widget.refreshSignal;
     _profile = widget.initialProfile;
     _demand = widget.initialDemand;
+    widget.announceSignal?.addListener(_onAnnounceSignal);
     if (widget.dashboardService != null && widget.initialDemand == null) {
       _isLoading = true;
       _loadDashboard();
@@ -124,12 +130,47 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   @override
   void didUpdateWidget(covariant DriverHomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.announceSignal != widget.announceSignal) {
+      oldWidget.announceSignal?.removeListener(_onAnnounceSignal);
+      widget.announceSignal?.addListener(_onAnnounceSignal);
+    }
     if (widget.refreshSignal != _lastRefreshSignal) {
       _lastRefreshSignal = widget.refreshSignal;
       if (widget.dashboardService != null) {
         _loadDashboard();
       }
     }
+  }
+
+  @override
+  void dispose() {
+    widget.announceSignal?.removeListener(_onAnnounceSignal);
+    super.dispose();
+  }
+
+  void _onAnnounceSignal() {
+    if (!mounted || _isAnnounceSheetOpen) return;
+    final corridors = _demand?.corridors ?? const <CorridorDemand>[];
+    final selectedCorridor =
+        corridors.isNotEmpty && _selectedCorridorIndex < corridors.length
+            ? corridors[_selectedCorridorIndex]
+            : null;
+    final disableReason = _isOffline
+        ? _tr('action_disabled_offline')
+        : (_isShowingSavedData ? _tr('action_disabled_saved_data') : null);
+    if (selectedCorridor == null || disableReason != null) {
+      final message = disableReason ?? _tr('demand_unavailable_msg');
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: Text(message),
+          ),
+        );
+      return;
+    }
+    _openAnnounceSheet(selectedCorridor);
   }
 
   Future<void> _loadDashboard() async {
@@ -262,493 +303,507 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
       return null;
     }
 
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppTheme.surfaceWhite,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setSheetState) {
-            final direction = isOutbound ? corridor.outbound : corridor.returnDirection;
-            final maxCapacity = selectedVehicle.seatCapacity;
-            final validationError = validateSelection();
-            final displayError = validationError ?? sheetError;
+    _isAnnounceSheetOpen = true;
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: AppTheme.canvasBg,
+        clipBehavior: Clip.antiAlias,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        builder: (ctx) {
+          return StatefulBuilder(
+            builder: (ctx, setSheetState) {
+              final direction = isOutbound ? corridor.outbound : corridor.returnDirection;
+              final maxCapacity = selectedVehicle.seatCapacity;
+              final validationError = validateSelection();
+              final displayError = validationError ?? sheetError;
 
-            Future<void> pickDate() async {
-              final todayWall = EthiopianTime.todayEthiopianDate(now: _now());
-              final firstDate =
-                  DateTime(todayWall.year, todayWall.month, todayWall.day);
-              final lastDate = firstDate.add(const Duration(days: 60));
-              var initialDate = DateTime(
-                selectedEthDate.year,
-                selectedEthDate.month,
-                selectedEthDate.day,
-              );
-              if (initialDate.isBefore(firstDate)) initialDate = firstDate;
-              if (initialDate.isAfter(lastDate)) initialDate = lastDate;
+              Future<void> pickDate() async {
+                final todayWall = EthiopianTime.todayEthiopianDate(now: _now());
+                final firstDate =
+                    DateTime(todayWall.year, todayWall.month, todayWall.day);
+                final lastDate = firstDate.add(const Duration(days: 60));
+                var initialDate = DateTime(
+                  selectedEthDate.year,
+                  selectedEthDate.month,
+                  selectedEthDate.day,
+                );
+                if (initialDate.isBefore(firstDate)) initialDate = firstDate;
+                if (initialDate.isAfter(lastDate)) initialDate = lastDate;
 
-              final picked = await showDatePicker(
-                context: ctx,
-                initialDate: initialDate,
-                firstDate: firstDate,
-                lastDate: lastDate,
-              );
-              if (picked != null && ctx.mounted) {
-                setSheetState(() {
-                  selectedEthDate =
-                      DateTime.utc(picked.year, picked.month, picked.day);
-                  sheetError = null;
-                });
+                final picked = await showDatePicker(
+                  context: ctx,
+                  initialDate: initialDate,
+                  firstDate: firstDate,
+                  lastDate: lastDate,
+                );
+                if (picked != null && ctx.mounted) {
+                  setSheetState(() {
+                    selectedEthDate =
+                        DateTime.utc(picked.year, picked.month, picked.day);
+                    sheetError = null;
+                  });
+                }
               }
-            }
 
-            Future<void> pickTime() async {
-              final picked = await showTimePicker(
-                context: ctx,
-                initialTime: selectedEthTime,
-                builder: (context, child) => MediaQuery(
-                  data: MediaQuery.of(context)
-                      .copyWith(alwaysUse24HourFormat: true),
-                  child: child!,
-                ),
-              );
-              if (picked != null && ctx.mounted) {
-                setSheetState(() {
-                  selectedEthTime = picked;
-                  sheetError = null;
-                });
+              Future<void> pickTime() async {
+                final picked = await showTimePicker(
+                  context: ctx,
+                  initialTime: selectedEthTime,
+                  builder: (context, child) => MediaQuery(
+                    data: MediaQuery.of(context)
+                        .copyWith(alwaysUse24HourFormat: true),
+                    child: child!,
+                  ),
+                );
+                if (picked != null && ctx.mounted) {
+                  setSheetState(() {
+                    selectedEthTime = picked;
+                    sheetError = null;
+                  });
+                }
               }
-            }
 
-            return SafeArea(
-              top: false,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.of(ctx).size.height * 0.9,
-                ),
-                child: SingleChildScrollView(
-                  key: const Key('announce_sheet_scroll'),
-                  padding: EdgeInsets.fromLTRB(
-                    20,
-                    12,
-                    20,
-                    20 + MediaQuery.of(ctx).viewInsets.bottom,
+              return SafeArea(
+                top: false,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(ctx).size.height * 0.9,
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Center(
-                        child: Container(
-                          width: 40,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: AppTheme.borderSlate,
-                            borderRadius: BorderRadius.circular(999),
+                      const TibebBand(height: 14),
+                      Flexible(
+                        child: SingleChildScrollView(
+                          key: const Key('announce_sheet_scroll'),
+                          padding: EdgeInsets.fromLTRB(
+                            20,
+                            12,
+                            20,
+                            20 + MediaQuery.of(ctx).viewInsets.bottom,
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              _tr('announce_sheet_title'),
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w600,
-                                color: AppTheme.textPrimary,
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            onPressed: () => Navigator.of(ctx).pop(),
-                            icon: const Icon(Icons.close, size: 20),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      // Outbound / Return toggle
-                      Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: AppTheme.canvasBg,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: AppTheme.borderSlate),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: _DirectionTab(
-                                label:
-                                    '${_tr('outbound_label')} (${corridor.outbound.totalWaiting})',
-                                selected: isOutbound,
-                                onTap: () => setSheetState(() {
-                                  isOutbound = true;
-                                  sheetError = null;
-                                }),
-                              ),
-                            ),
-                            Expanded(
-                              child: _DirectionTab(
-                                label:
-                                    '${_tr('return_label')} (${corridor.returnDirection.totalWaiting})',
-                                selected: !isOutbound,
-                                onTap: () => setSheetState(() {
-                                  isOutbound = false;
-                                  sheetError = null;
-                                }),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 12,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.elevatedSurface,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: AppTheme.borderSlate),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${direction.origin} → ${direction.destination}',
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: AppTheme.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              eligibleVehicles.length == 1
-                                  ? '${_tr('station_label')}: ${direction.originStationName} • ${selectedVehicle.plateNo} (${selectedVehicle.seatCapacity} ${_tr('seats_word')})'
-                                  : '${_tr('station_label')}: ${direction.originStationName}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: AppTheme.textMuted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (eligibleVehicles.length > 1) ...[
-                        const SizedBox(height: 12),
-                        DropdownButtonFormField<String>(
-                          key: const Key('announce_vehicle_dropdown'),
-                          isExpanded: true,
-                          initialValue: selectedVehicle.id,
-                          decoration: InputDecoration(
-                            labelText: _tr('vehicle_select_label'),
-                          ),
-                          items: eligibleVehicles
-                              .map(
-                                (v) => DropdownMenuItem<String>(
-                                  value: v.id,
-                                  child: Text(
-                                    '${v.plateNo} · ${v.seatCapacity} ${_tr('seats_word')}',
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: isPublishing
-                              ? null
-                              : (vId) {
-                                  if (vId == null) return;
-                                  final next = eligibleVehicles.firstWhere(
-                                    (v) => v.id == vId,
-                                    orElse: () => selectedVehicle,
-                                  );
-                                  setSheetState(() {
-                                    selectedVehicle = next;
-                                    offeredSeats = next.seatCapacity;
-                                    sheetError = null;
-                                  });
-                                },
-                        ),
-                      ],
-                      const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              _tr('departure_time_label'),
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                color: AppTheme.textMuted,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            _tr('ethiopian_time_label'),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: AppTheme.primaryTeal,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            flex: 3,
-                            child: OutlinedButton.icon(
-                              key: const Key('announce_date_picker_btn'),
-                              style: OutlinedButton.styleFrom(
-                                minimumSize: const Size(0, 48),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 12,
-                                ),
-                                backgroundColor: AppTheme.elevatedSurface,
-                                foregroundColor: AppTheme.textPrimary,
-                                side: const BorderSide(
-                                  color: AppTheme.borderSlate,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                              ),
-                              onPressed: isPublishing ? null : pickDate,
-                              icon: const Icon(
-                                Icons.calendar_today_outlined,
-                                size: 16,
-                                color: AppTheme.brandTeal,
-                              ),
-                              label: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  EthiopianTime.formatWallDate(selectedEthDate),
-                                  maxLines: 1,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            flex: 2,
-                            child: OutlinedButton.icon(
-                              key: const Key('announce_time_picker_btn'),
-                              style: OutlinedButton.styleFrom(
-                                minimumSize: const Size(0, 48),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 12,
-                                ),
-                                backgroundColor: AppTheme.elevatedSurface,
-                                foregroundColor: AppTheme.textPrimary,
-                                side: const BorderSide(
-                                  color: AppTheme.borderSlate,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                              ),
-                              onPressed: isPublishing ? null : pickTime,
-                              icon: const Icon(
-                                Icons.schedule_rounded,
-                                size: 16,
-                                color: AppTheme.brandTeal,
-                              ),
-                              label: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  '${selectedEthTime.hour.toString().padLeft(2, '0')}:'
-                                  '${selectedEthTime.minute.toString().padLeft(2, '0')}',
-                                  maxLines: 1,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      KeyedSubtree(
-                        key: const Key('announce_seats_dropdown'),
-                        child: DropdownButtonFormField<int>(
-                          key: ValueKey('seats_${selectedVehicle.id}'),
-                          isExpanded: true,
-                          initialValue: offeredSeats,
-                          decoration: InputDecoration(
-                            labelText: _tr('offered_seats_label'),
-                          ),
-                          items: [
-                            DropdownMenuItem(
-                              value: maxCapacity,
-                              child: Text('$maxCapacity / $maxCapacity'),
-                            ),
-                            if (maxCapacity >= 20)
-                              DropdownMenuItem(
-                                value: maxCapacity - 4,
-                                child: Text('${maxCapacity - 4} / $maxCapacity'),
-                              ),
-                          ],
-                          onChanged: isPublishing
-                              ? null
-                              : (v) => setSheetState(
-                                    () => offeredSeats = v ?? offeredSeats,
-                                  ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.mintSurface,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: AppTheme.mintBorder),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                _tr('official_mol_fare'),
-                                style: const TextStyle(
-                                  color: AppTheme.primaryTeal,
-                                  fontWeight: FontWeight.w500,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              '${direction.officialFareEtb.toStringAsFixed(2)} ETB',
-                              style: const TextStyle(
-                                color: AppTheme.primaryTeal,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 15,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (displayError != null) ...[
-                        const SizedBox(height: 10),
-                        Text(
-                          displayError,
-                          key: const Key('announce_sheet_error'),
-                          style: const TextStyle(
-                            color: AppTheme.dangerFg,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 14),
-                      ListenableBuilder(
-                        listenable: Listenable.merge(<Listenable?>[
-                          widget.languageController,
-                          widget.isOfflineListenable,
-                        ]),
-                        builder: (context, _) {
-                          final offlineNow = _isOffline;
-                          return Column(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              if (offlineNow) ...[
+                              Center(
+                                child: Container(
+                                  width: 40,
+                                  height: 4,
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.sandLine,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      _tr('announce_sheet_title'),
+                                      style: const TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppTheme.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    onPressed: () => Navigator.of(ctx).pop(),
+                                    icon: const Icon(Icons.close, size: 20),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              // Outbound / Return toggle
+                              Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.sand,
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: _DirectionTab(
+                                        label:
+                                            '${_tr('outbound_label')} (${corridor.outbound.totalWaiting})',
+                                        selected: isOutbound,
+                                        onTap: () => setSheetState(() {
+                                          isOutbound = true;
+                                          sheetError = null;
+                                        }),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: _DirectionTab(
+                                        label:
+                                            '${_tr('return_label')} (${corridor.returnDirection.totalWaiting})',
+                                        selected: !isOutbound,
+                                        onTap: () => setSheetState(() {
+                                          isOutbound = false;
+                                          sheetError = null;
+                                        }),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 12,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.surfaceWhite,
+                                  borderRadius: BorderRadius.circular(22),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${direction.origin} → ${direction.destination}',
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppTheme.textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      eligibleVehicles.length == 1
+                                          ? '${_tr('station_label')}: ${direction.originStationName} • ${selectedVehicle.plateNo} (${selectedVehicle.seatCapacity} ${_tr('seats_word')})'
+                                          : '${_tr('station_label')}: ${direction.originStationName}',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: AppTheme.textMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (eligibleVehicles.length > 1) ...[
+                                const SizedBox(height: 12),
+                                DropdownButtonFormField<String>(
+                                  key: const Key('announce_vehicle_dropdown'),
+                                  isExpanded: true,
+                                  initialValue: selectedVehicle.id,
+                                  decoration: InputDecoration(
+                                    labelText: _tr('vehicle_select_label'),
+                                  ),
+                                  items: eligibleVehicles
+                                      .map(
+                                        (v) => DropdownMenuItem<String>(
+                                          value: v.id,
+                                          child: Text(
+                                            '${v.plateNo} · ${v.seatCapacity} ${_tr('seats_word')}',
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      )
+                                      .toList(),
+                                  onChanged: isPublishing
+                                      ? null
+                                      : (vId) {
+                                          if (vId == null) return;
+                                          final next = eligibleVehicles.firstWhere(
+                                            (v) => v.id == vId,
+                                            orElse: () => selectedVehicle,
+                                          );
+                                          setSheetState(() {
+                                            selectedVehicle = next;
+                                            offeredSeats = next.seatCapacity;
+                                            sheetError = null;
+                                          });
+                                        },
+                                ),
+                              ],
+                              const SizedBox(height: 12),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      _tr('departure_time_label'),
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500,
+                                        color: AppTheme.textMuted,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    _tr('ethiopian_time_label'),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                      color: AppTheme.primaryTeal,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    flex: 3,
+                                    child: OutlinedButton.icon(
+                                      key: const Key('announce_date_picker_btn'),
+                                      style: OutlinedButton.styleFrom(
+                                        minimumSize: const Size(0, 48),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 12,
+                                        ),
+                                        backgroundColor: AppTheme.surfaceWhite,
+                                        foregroundColor: AppTheme.textPrimary,
+                                        side: const BorderSide(
+                                          color: AppTheme.sandLine,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(16),
+                                        ),
+                                      ),
+                                      onPressed: isPublishing ? null : pickDate,
+                                      icon: const Icon(
+                                        Icons.calendar_today_outlined,
+                                        size: 16,
+                                        color: AppTheme.brandTeal,
+                                      ),
+                                      label: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          EthiopianTime.formatWallDate(selectedEthDate),
+                                          maxLines: 1,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    flex: 2,
+                                    child: OutlinedButton.icon(
+                                      key: const Key('announce_time_picker_btn'),
+                                      style: OutlinedButton.styleFrom(
+                                        minimumSize: const Size(0, 48),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 12,
+                                        ),
+                                        backgroundColor: AppTheme.surfaceWhite,
+                                        foregroundColor: AppTheme.textPrimary,
+                                        side: const BorderSide(
+                                          color: AppTheme.sandLine,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(16),
+                                        ),
+                                      ),
+                                      onPressed: isPublishing ? null : pickTime,
+                                      icon: const Icon(
+                                        Icons.schedule_rounded,
+                                        size: 16,
+                                        color: AppTheme.brandTeal,
+                                      ),
+                                      label: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          '${selectedEthTime.hour.toString().padLeft(2, '0')}:'
+                                          '${selectedEthTime.minute.toString().padLeft(2, '0')}',
+                                          maxLines: 1,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              KeyedSubtree(
+                                key: const Key('announce_seats_dropdown'),
+                                child: DropdownButtonFormField<int>(
+                                  key: ValueKey('seats_${selectedVehicle.id}'),
+                                  isExpanded: true,
+                                  initialValue: offeredSeats,
+                                  decoration: InputDecoration(
+                                    labelText: _tr('offered_seats_label'),
+                                  ),
+                                  items: [
+                                    DropdownMenuItem(
+                                      value: maxCapacity,
+                                      child: Text('$maxCapacity / $maxCapacity'),
+                                    ),
+                                    if (maxCapacity >= 20)
+                                      DropdownMenuItem(
+                                        value: maxCapacity - 4,
+                                        child: Text('${maxCapacity - 4} / $maxCapacity'),
+                                      ),
+                                  ],
+                                  onChanged: isPublishing
+                                      ? null
+                                      : (v) => setSheetState(
+                                            () => offeredSeats = v ?? offeredSeats,
+                                          ),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 12,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.mintSurface,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(color: AppTheme.mintBorder),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        _tr('official_mol_fare'),
+                                        style: const TextStyle(
+                                          color: AppTheme.primaryTeal,
+                                          fontWeight: FontWeight.w500,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '${direction.officialFareEtb.toStringAsFixed(2)} ETB',
+                                      style: const TextStyle(
+                                        color: AppTheme.primaryTeal,
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 15,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (displayError != null) ...[
+                                const SizedBox(height: 10),
                                 Text(
-                                  _tr('action_disabled_offline'),
+                                  displayError,
+                                  key: const Key('announce_sheet_error'),
                                   style: const TextStyle(
-                                    color: AppTheme.warningFg,
+                                    color: AppTheme.dangerFg,
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                                const SizedBox(height: 8),
                               ],
-                              PrimaryButton(
-                                key: const Key('publish_trip_confirm_btn'),
-                                label: _tr('publish_trip_btn'),
-                                height: 48,
-                                isLoading: isPublishing,
-                                onPressed: offlineNow
-                                    ? null
-                                    : () async {
-                                        if (_isOffline || isPublishing) return;
-                                        final localError = validateSelection();
-                                        if (localError != null) {
-                                          setSheetState(() {
-                                            sheetError = localError;
-                                          });
-                                          return;
-                                        }
-                                        final routeId = direction.routeId;
-                                        if (routeId == null ||
-                                            routeId.trim().isEmpty) {
-                                          setSheetState(() {
-                                            sheetError = _tr(
-                                              'direction_unavailable_error',
-                                            );
-                                          });
-                                          return;
-                                        }
-                                        setSheetState(() {
-                                          isPublishing = true;
-                                          sheetError = null;
-                                        });
-                                        try {
-                                          final depUtc = chosenDepartureUtc();
-                                          final created =
-                                              await service.announceTrip(
-                                            routeId: routeId,
-                                            vehicleId: selectedVehicle.id,
-                                            plannedDeparture: depUtc,
-                                            offeredSeats: offeredSeats,
-                                          );
-                                          if (!ctx.mounted) return;
-                                          Navigator.of(ctx).pop();
-                                          widget.onTripPublished?.call(created);
-                                          await _showTripPublishedDialog(
-                                            created,
-                                          );
-                                          if (!mounted) return;
-                                          await _loadDashboard();
-                                        } on ApiException catch (e) {
-                                          if (!ctx.mounted) return;
-                                          setSheetState(() {
-                                            isPublishing = false;
-                                            sheetError =
-                                                AppLocalizations.formatApiError(
-                                              e,
-                                              _tr,
-                                            );
-                                          });
-                                        }
-                                      },
+                              const SizedBox(height: 14),
+                              ListenableBuilder(
+                                listenable: Listenable.merge(<Listenable?>[
+                                  widget.languageController,
+                                  widget.isOfflineListenable,
+                                ]),
+                                builder: (context, _) {
+                                  final offlineNow = _isOffline;
+                                  return Column(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      if (offlineNow) ...[
+                                        Text(
+                                          _tr('action_disabled_offline'),
+                                          style: const TextStyle(
+                                            color: AppTheme.warningFg,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                      ],
+                                      PrimaryButton(
+                                        key: const Key('publish_trip_confirm_btn'),
+                                        label: _tr('publish_trip_btn'),
+                                        height: 48,
+                                        isLoading: isPublishing,
+                                        onPressed: offlineNow
+                                            ? null
+                                            : () async {
+                                                if (_isOffline || isPublishing) return;
+                                                final localError = validateSelection();
+                                                if (localError != null) {
+                                                  setSheetState(() {
+                                                    sheetError = localError;
+                                                  });
+                                                  return;
+                                                }
+                                                final routeId = direction.routeId;
+                                                if (routeId == null ||
+                                                    routeId.trim().isEmpty) {
+                                                  setSheetState(() {
+                                                    sheetError = _tr(
+                                                      'direction_unavailable_error',
+                                                    );
+                                                  });
+                                                  return;
+                                                }
+                                                setSheetState(() {
+                                                  isPublishing = true;
+                                                  sheetError = null;
+                                                });
+                                                try {
+                                                  final depUtc = chosenDepartureUtc();
+                                                  final created =
+                                                      await service.announceTrip(
+                                                    routeId: routeId,
+                                                    vehicleId: selectedVehicle.id,
+                                                    plannedDeparture: depUtc,
+                                                    offeredSeats: offeredSeats,
+                                                  );
+                                                  if (!ctx.mounted) return;
+                                                  Navigator.of(ctx).pop();
+                                                  widget.onTripPublished?.call(created);
+                                                  await _showTripPublishedDialog(
+                                                    created,
+                                                  );
+                                                  if (!mounted) return;
+                                                  await _loadDashboard();
+                                                } on ApiException catch (e) {
+                                                  if (!ctx.mounted) return;
+                                                  setSheetState(() {
+                                                    isPublishing = false;
+                                                    sheetError =
+                                                        AppLocalizations.formatApiError(
+                                                      e,
+                                                      _tr,
+                                                    );
+                                                  });
+                                                }
+                                              },
+                                      ),
+                                    ],
+                                  );
+                                },
                               ),
                             ],
-                          );
-                        },
+                          ),
+                        ),
                       ),
                     ],
                   ),
                 ),
-              ),
-            );
-          },
-        );
-      },
-    );
+              );
+            },
+          );
+        },
+      );
+    } finally {
+      if (mounted) {
+        _isAnnounceSheetOpen = false;
+      }
+    }
   }
 
   Future<void> _showTripPublishedDialog(DriverTripModel trip) async {
@@ -852,174 +907,245 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             ? _tr('action_disabled_offline')
             : (isSavedData ? _tr('action_disabled_saved_data') : null);
 
-        return RefreshIndicator(
+        final hasDemand =
+            selectedCorridor != null && selectedCorridor.totalWaiting > 0;
+        final roadLabel = hasDemand
+            ? _tr('demand_road_label')
+                .replaceAll('{a}', '${selectedCorridor.outbound.totalWaiting}')
+                .replaceAll('{from}', selectedCorridor.outbound.origin)
+                .replaceAll(
+                  '{b}',
+                  '${selectedCorridor.returnDirection.totalWaiting}',
+                )
+                .replaceAll('{to}', selectedCorridor.returnDirection.origin)
+            : null;
+
+        return HighlandPage(
+          sceneHeight: 300,
           onRefresh: _loadDashboard,
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              if (_isLoading) const LinearProgressIndicator(minHeight: 2),
-              if (isSavedData) ...[
-                SavedDataNotice(
-                  key: const Key('demand_saved_data_notice'),
-                  cachedAt: _savedCachedAt,
-                  languageController: widget.languageController,
-                  onRefresh: _loadDashboard,
-                  isLoading: _isLoading,
-                ),
-                const SizedBox(height: 12),
-              ],
-              if (displayError != null) ...[
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: AppTheme.warningBg,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Text(
-                    displayError,
-                    style: const TextStyle(
-                      color: AppTheme.warningFg,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-              ],
-              if (profile != null) ...[
-                _buildDriverBanner(profile),
-                const SizedBox(height: 14),
-              ],
-              _buildDateSelectorRow(),
-              const SizedBox(height: 10),
-              if (corridors.isNotEmpty) ...[
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: corridors.asMap().entries.map((entry) {
-                      final selected = entry.key == _selectedCorridorIndex;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: _CorridorChip(
-                          label: entry.value.label,
-                          selected: selected,
-                          onTap: () =>
-                              setState(() => _selectedCorridorIndex = entry.key),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ],
-              if (_isLoading && demand == null)
-                _SoftCard(
-                  key: const Key('loading_demand_card'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 32,
-                  ),
-                  child: Column(
-                    children: [
-                      const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(strokeWidth: 2.4),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        _tr('loading_demand_msg'),
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppTheme.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              else if (!_isLoading && demand == null && displayError != null)
-                _SoftCard(
-                  key: const Key('demand_error_card'),
-                  child: Column(
-                    children: [
-                      const Icon(
-                        Icons.cloud_off_outlined,
-                        color: AppTheme.warningFg,
-                        size: 28,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        displayError,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppTheme.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      PrimaryButton(
-                        label: _tr('retry_btn'),
-                        variant: PrimaryButtonVariant.outlined,
-                        onPressed: _loadDashboard,
-                      ),
-                    ],
-                  ),
-                )
-              else if (selectedCorridor == null ||
-                  selectedCorridor.totalWaiting == 0)
-                _buildEmptyDemandCard(corridors)
-              else ...[
-                _buildDemandRoadCard(selectedCorridor),
-              ],
-              const SizedBox(height: 16),
-              PrimaryButton(
-                key: const Key('open_announce_trip_btn'),
-                label: _tr('announce_trip_btn'),
-                onPressed: selectedCorridor == null || actionsDisabled
-                    ? null
-                    : () => _openAnnounceSheet(selectedCorridor),
+          scene: DemandScene(
+            outboundWaiting:
+                hasDemand ? selectedCorridor.outbound.totalWaiting : 0,
+            returnWaiting:
+                hasDemand ? selectedCorridor.returnDirection.totalWaiting : 0,
+            semanticLabel: roadLabel,
+          ),
+          overlay: hasDemand ? _buildSceneOverlay(selectedCorridor) : null,
+          children: [
+            if (_isLoading) ...[
+              const LinearProgressIndicator(minHeight: 2),
+              const SizedBox(height: 12),
+            ],
+            if (isSavedData) ...[
+              SavedDataNotice(
+                key: const Key('demand_saved_data_notice'),
+                cachedAt: _savedCachedAt,
+                languageController: widget.languageController,
+                onRefresh: _loadDashboard,
+                isLoading: _isLoading,
               ),
-              if (disableReason != null) ...[
-                const SizedBox(height: 8),
-                Row(
-                  key: const Key('announce_disabled_reason'),
-                  mainAxisAlignment: MainAxisAlignment.center,
+              const SizedBox(height: 12),
+            ],
+            if (displayError != null) ...[
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppTheme.warningBg,
+                  borderRadius: BorderRadius.circular(22),
+                ),
+                child: Text(
+                  displayError,
+                  style: const TextStyle(
+                    color: AppTheme.warningFg,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            _buildDateSelectorRow(),
+            const SizedBox(height: 10),
+            if (corridors.isNotEmpty) ...[
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: corridors.asMap().entries.map((entry) {
+                    final selected = entry.key == _selectedCorridorIndex;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: _CorridorChip(
+                        label: entry.value.label,
+                        selected: selected,
+                        onTap: () =>
+                            setState(() => _selectedCorridorIndex = entry.key),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
+            if (profile != null) ...[
+              _buildDriverBanner(profile),
+              const SizedBox(height: 14),
+            ],
+            if (_isLoading && demand == null)
+              _SoftCard(
+                key: const Key('loading_demand_card'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 32,
+                ),
+                child: Column(
                   children: [
-                    const Icon(
-                      Icons.info_outline_rounded,
-                      size: 14,
-                      color: AppTheme.warningFg,
+                    const SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2.4),
                     ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        disableReason,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppTheme.warningFg,
-                          fontWeight: FontWeight.w600,
-                        ),
+                    const SizedBox(height: 12),
+                    Text(
+                      _tr('loading_demand_msg'),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppTheme.textSecondary,
                       ),
                     ),
                   ],
                 ),
-              ],
-              if (selectedCorridor != null &&
-                  selectedCorridor.totalWaiting > 0) ...[
-                const SizedBox(height: 16),
-                _buildPeakWindowCard(selectedCorridor),
-              ],
-              const SizedBox(height: 14),
-              Text(
-                _tr('info_only_notice'),
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+              )
+            else if (!_isLoading && demand == null && displayError != null)
+              _SoftCard(
+                key: const Key('demand_error_card'),
+                child: Column(
+                  children: [
+                    const Icon(
+                      Icons.cloud_off_outlined,
+                      color: AppTheme.warningFg,
+                      size: 28,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      displayError,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppTheme.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    PrimaryButton(
+                      label: _tr('retry_btn'),
+                      variant: PrimaryButtonVariant.outlined,
+                      onPressed: _loadDashboard,
+                    ),
+                  ],
+                ),
+              )
+            else if (!hasDemand)
+              _buildEmptyDemandCard(corridors)
+            else
+              _buildDemandSummary(selectedCorridor),
+            const SizedBox(height: 16),
+            PrimaryButton(
+              key: const Key('open_announce_trip_btn'),
+              label: _tr('announce_trip_btn'),
+              backgroundColor: AppTheme.accentAmber,
+              foregroundColor: AppTheme.heroDarkTeal,
+              onPressed: selectedCorridor == null || actionsDisabled
+                  ? null
+                  : () => _openAnnounceSheet(selectedCorridor),
+            ),
+            if (disableReason != null) ...[
+              const SizedBox(height: 8),
+              Row(
+                key: const Key('announce_disabled_reason'),
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
+                    Icons.info_outline_rounded,
+                    size: 14,
+                    color: AppTheme.warningFg,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      disableReason,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.warningFg,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
-          ),
+            if (hasDemand) ...[
+              const SizedBox(height: 16),
+              _buildPeakWindowCard(selectedCorridor),
+            ],
+            const SizedBox(height: 14),
+            Text(
+              _tr('info_only_notice'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+            ),
+          ],
         );
       },
+    );
+  }
+
+  Widget _buildSceneOverlay(CorridorDemand corridor) {
+    final outbound = corridor.outbound;
+    final returnDir = corridor.returnDirection;
+    final waitingLabel = _tr('waiting');
+    return Align(
+      alignment: Alignment.topCenter,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                heightFactor: 1,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: _SceneCountCluster(
+                    count: outbound.totalWaiting,
+                    waitingLabel: waitingLabel,
+                    city: outbound.origin,
+                    isLeft: true,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                heightFactor: 1,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: _SceneCountCluster(
+                    count: returnDir.totalWaiting,
+                    waitingLabel: waitingLabel,
+                    city: returnDir.origin,
+                    isLeft: false,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1040,10 +1166,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             selected: isToday,
             showCheckmark: false,
             selectedColor: AppTheme.brandTeal,
-            backgroundColor: AppTheme.surfaceWhite,
-            side: BorderSide(
-              color: isToday ? AppTheme.brandTeal : AppTheme.borderSlate,
-            ),
+            backgroundColor: AppTheme.sand,
+            side: BorderSide.none,
             labelStyle: TextStyle(
               color: isToday ? Colors.white : AppTheme.textPrimary,
               fontWeight: FontWeight.w500,
@@ -1058,10 +1182,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             selected: isTomorrow,
             showCheckmark: false,
             selectedColor: AppTheme.brandTeal,
-            backgroundColor: AppTheme.surfaceWhite,
-            side: BorderSide(
-              color: isTomorrow ? AppTheme.brandTeal : AppTheme.borderSlate,
-            ),
+            backgroundColor: AppTheme.sand,
+            side: BorderSide.none,
             labelStyle: TextStyle(
               color: isTomorrow ? Colors.white : AppTheme.textPrimary,
               fontWeight: FontWeight.w500,
@@ -1077,11 +1199,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
               size: 14,
               color: isCustom ? Colors.white : AppTheme.brandTeal,
             ),
-            backgroundColor:
-                isCustom ? AppTheme.brandTeal : AppTheme.surfaceWhite,
-            side: BorderSide(
-              color: isCustom ? AppTheme.brandTeal : AppTheme.borderSlate,
-            ),
+            backgroundColor: isCustom ? AppTheme.brandTeal : AppTheme.sand,
+            side: BorderSide.none,
             label: Text(
               isCustom ? _formatApiDate(_selectedDate) : _tr('pick_date_label'),
               style: TextStyle(
@@ -1173,7 +1292,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     );
   }
 
-  Widget _buildDemandRoadCard(CorridorDemand corridor) {
+  Widget _buildDemandSummary(CorridorDemand corridor) {
     final outbound = corridor.outbound;
     final returnDir = corridor.returnDirection;
     final seatCapacity = _profile?.primaryVehicle?.seatCapacity ?? 0;
@@ -1182,55 +1301,19 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
         : '${_tr('corridor_demand_today').split('·').first.trim()} · ${_formatApiDate(_selectedDate)}';
     final fareText =
         '${corridor.officialFareEtb.toStringAsFixed(0)} ETB ${_tr('mol_short')}';
-    final roadLabel = _tr('demand_road_label')
-        .replaceAll('{a}', '${outbound.totalWaiting}')
-        .replaceAll('{from}', outbound.origin)
-        .replaceAll('{b}', '${returnDir.totalWaiting}')
-        .replaceAll('{to}', returnDir.origin);
 
-    return _SoftCard(
+    return Column(
       key: const Key('demand_road_card'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                flex: 3,
-                child: Text(
-                  headingText,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: AppTheme.textMuted,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 2,
-                child: Text(
-                  fareText,
-                  textAlign: TextAlign.end,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: AppTheme.brandTeal,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _DemandDirectionColumn(
+                child: _DemandDirectionTile(
                   badgeLabel: '↗ ${_tr('outbound')}',
                   isOutbound: true,
-                  waitingLabel: _tr('waiting'),
                   reservedLabel: _tr('reserved_word'),
                   openLabel: _tr('open_word'),
                   direction: outbound,
@@ -1239,10 +1322,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: _DemandDirectionColumn(
+                child: _DemandDirectionTile(
                   badgeLabel: '↘ ${_tr('return_dir')}',
                   isOutbound: false,
-                  waitingLabel: _tr('waiting'),
                   reservedLabel: _tr('reserved_word'),
                   openLabel: _tr('open_word'),
                   direction: returnDir,
@@ -1251,38 +1333,38 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          DemandRoad(
-            outboundWaiting: outbound.totalWaiting,
-            returnWaiting: returnDir.totalWaiting,
-            semanticLabel: roadLabel,
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 12,
-            runSpacing: 4,
-            alignment: WrapAlignment.spaceBetween,
-            children: [
-              Text(
-                '${outbound.origin} → ${outbound.destination}',
+        ),
+        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              flex: 3,
+              child: Text(
+                headingText,
                 style: const TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w400,
+                  fontWeight: FontWeight.w500,
                   color: AppTheme.textMuted,
                 ),
               ),
-              Text(
-                '${returnDir.origin} → ${returnDir.destination}',
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 2,
+              child: Text(
+                fareText,
+                textAlign: TextAlign.end,
                 style: const TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w400,
-                  color: AppTheme.textMuted,
+                  fontWeight: FontWeight.w500,
+                  color: AppTheme.brandTeal,
                 ),
               ),
-            ],
-          ),
-        ],
-      ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -1462,67 +1544,73 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
           ),
           if (windows.length >= 2) ...[
             const SizedBox(height: 14),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (var i = 0; i < windows.length; i++)
-                  Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        left: i == 0 ? 0 : 3,
-                        right: i == windows.length - 1 ? 0 : 3,
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SizedBox(
-                            height: 58,
-                            child: Align(
-                              alignment: Alignment.bottomCenter,
-                              child: FractionallySizedBox(
-                                heightFactor: maxWaiting > 0
-                                    ? math.max(
-                                        0.06,
-                                        math.min(
-                                          1.0,
-                                          windows[i].totalWaiting / maxWaiting,
-                                        ),
-                                      )
-                                    : 0.06,
-                                widthFactor: 1.0,
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: (maxWaiting > 0 && i == peakIndex)
-                                        ? AppTheme.accentAmber
-                                        : AppTheme.pale,
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              windows[i].label,
-                              maxLines: 1,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w400,
-                                color: AppTheme.textMuted,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
+            BusyHills(
+              windows: windows,
+              peakIndex: peakIndex,
             ),
           ],
         ],
       ),
+    );
+  }
+}
+
+class _SceneCountCluster extends StatelessWidget {
+  final int count;
+  final String waitingLabel;
+  final String city;
+  final bool isLeft;
+
+  const _SceneCountCluster({
+    required this.count,
+    required this.waitingLabel,
+    required this.city,
+    required this.isLeft,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final countText = Text(
+      '$count',
+      maxLines: 1,
+      style: const TextStyle(
+        fontSize: 54,
+        fontWeight: FontWeight.w500,
+        height: 1.0,
+        color: Colors.white,
+      ),
+    );
+    final details = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment:
+          isLeft ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+      children: [
+        Text(
+          waitingLabel,
+          maxLines: 1,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w400,
+            color: Colors.white,
+          ),
+        ),
+        Text(
+          city,
+          maxLines: 1,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w500,
+            color: Colors.white,
+          ),
+        ),
+      ],
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: isLeft
+          ? [countText, const SizedBox(width: 8), details]
+          : [details, const SizedBox(width: 8), countText],
     );
   }
 }
@@ -1543,33 +1631,24 @@ class _SoftCard extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: AppTheme.surfaceWhite,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.heroDarkTeal.withValues(alpha: 0.10),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(22),
       ),
       child: child,
     );
   }
 }
 
-class _DemandDirectionColumn extends StatelessWidget {
+class _DemandDirectionTile extends StatelessWidget {
   final String badgeLabel;
   final bool isOutbound;
-  final String waitingLabel;
   final String reservedLabel;
   final String openLabel;
   final DirectionDemand direction;
   final int seatCapacity;
 
-  const _DemandDirectionColumn({
+  const _DemandDirectionTile({
     required this.badgeLabel,
     required this.isOutbound,
-    required this.waitingLabel,
     required this.reservedLabel,
     required this.openLabel,
     required this.direction,
@@ -1578,93 +1657,78 @@ class _DemandDirectionColumn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final badgeFg = isOutbound ? AppTheme.brandTeal : AppTheme.warningFg;
-    final badgeBg = isOutbound ? AppTheme.mintSurface : AppTheme.warningBg;
-    final crossAxis =
-        isOutbound ? CrossAxisAlignment.start : CrossAxisAlignment.end;
-    final textAlign = isOutbound ? TextAlign.start : TextAlign.end;
-    final boxAlign = isOutbound
-        ? AlignmentDirectional.centerStart
-        : AlignmentDirectional.centerEnd;
+    final bg = isOutbound ? AppTheme.brandTeal : AppTheme.accentAmber;
+    final fg = isOutbound ? Colors.white : AppTheme.onAmber;
+    final badgeBg = isOutbound
+        ? Colors.white.withValues(alpha: 0.16)
+        : AppTheme.onAmber.withValues(alpha: 0.10);
+    final barBg = isOutbound
+        ? Colors.white.withValues(alpha: 0.22)
+        : AppTheme.onAmber.withValues(alpha: 0.18);
 
-    return Column(
-      crossAxisAlignment: crossAxis,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: badgeBg,
-            borderRadius: BorderRadius.circular(999),
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: badgeBg,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  badgeLabel,
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                '${direction.origin} → ${direction.destination}',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                  color: fg,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${direction.reservedSeats} $reservedLabel · ${direction.requestedSeats} $openLabel',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w400,
+                  color: fg,
+                ),
+              ),
+            ],
           ),
-          child: Text(
-            badgeLabel,
-            textAlign: textAlign,
-            style: TextStyle(
-              color: badgeFg,
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: boxAlign,
-          child: Text(
-            '${direction.totalWaiting}',
-            style: TextStyle(
-              fontSize: 60,
-              fontWeight: FontWeight.w300,
-              height: 1.0,
-              color: isOutbound ? AppTheme.textPrimary : AppTheme.textMuted,
-            ),
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          waitingLabel,
-          textAlign: textAlign,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w400,
-            color: AppTheme.textMuted,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          direction.origin,
-          textAlign: textAlign,
-          style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w500,
-            color: AppTheme.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          '${direction.reservedSeats} $reservedLabel · ${direction.requestedSeats} $openLabel',
-          textAlign: textAlign,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w400,
-            color: AppTheme.textMuted,
-          ),
-        ),
-        if (seatCapacity > 0) ...[
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              value: (direction.totalWaiting / seatCapacity).clamp(0.0, 1.0),
-              minHeight: 5,
-              backgroundColor: AppTheme.elevatedSurface,
-              valueColor: AlwaysStoppedAnimation<Color>(
-                isOutbound ? AppTheme.brandTeal : AppTheme.textMuted,
+          if (seatCapacity > 0) ...[
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: LinearProgressIndicator(
+                value: (direction.totalWaiting / seatCapacity).clamp(0.0, 1.0),
+                minHeight: 5,
+                backgroundColor: barBg,
+                valueColor: AlwaysStoppedAnimation<Color>(fg),
               ),
             ),
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -1724,13 +1788,8 @@ class _CorridorChip extends StatelessWidget {
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? AppTheme.brandTeal : AppTheme.surfaceWhite,
-        shape: RoundedRectangleBorder(
-          borderRadius: borderRadius,
-          side: BorderSide(
-            color: selected ? AppTheme.brandTeal : AppTheme.borderSlate,
-          ),
-        ),
+        color: selected ? AppTheme.brandTeal : AppTheme.sand,
+        shape: RoundedRectangleBorder(borderRadius: borderRadius),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,

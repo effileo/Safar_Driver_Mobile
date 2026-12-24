@@ -16,7 +16,8 @@ import 'package:safar_driver_mobile/core/theme/app_theme.dart';
 import 'package:safar_driver_mobile/features/auth/services/auth_service.dart';
 import 'package:safar_driver_mobile/features/dashboard/screens/driver_home_screen.dart';
 import 'package:safar_driver_mobile/features/dashboard/services/dashboard_service.dart';
-import 'package:safar_driver_mobile/features/dashboard/widgets/demand_road.dart';
+import 'package:safar_driver_mobile/features/dashboard/widgets/busy_hills.dart';
+import 'package:safar_driver_mobile/features/dashboard/widgets/demand_scene.dart';
 import 'package:safar_driver_mobile/features/trips/models/trip_model.dart';
 import 'package:safar_driver_mobile/main.dart';
 import 'package:safar_driver_mobile/shared/models/driver_model.dart';
@@ -25,6 +26,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'tall_window.dart';
 
 const List<Size> _testSizes = <Size>[
+  Size(320, 740),
   Size(360, 740),
   Size(420, 900),
   Size(1280, 800),
@@ -356,9 +358,9 @@ void main() {
           reason: 'demand card $lang at ${size.width}x${size.height}',
         );
         expect(
-          find.byType(DemandRoad),
+          find.byType(DemandScene),
           findsOneWidget,
-          reason: 'DemandRoad $lang at ${size.width}x${size.height}',
+          reason: 'DemandScene $lang at ${size.width}x${size.height}',
         );
         expect(
           find.text('Addis Ababa → Hawassa'),
@@ -410,39 +412,51 @@ void main() {
     }
   });
 
-  testWidgets('DemandRoad and demand card handle 0, 9, 16, and 60 waiting without exception',
+  testWidgets('DemandScene and demand summary handle 0, 9, 16, and 60 waiting without exception',
       (tester) async {
     addTearDown(tester.view.reset);
-    tester.view.physicalSize = const Size(360, 740);
-    tester.view.devicePixelRatio = 1.0;
 
-    for (final count in <int>[0, 9, 16, 60]) {
-      final label = '$count passengers wait in Addis Ababa, $count wait in Hawassa';
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light,
-          home: Scaffold(
-            body: Padding(
-              padding: const EdgeInsets.all(20),
-              child: DemandRoad(
-                outboundWaiting: count,
-                returnWaiting: count,
-                semanticLabel: label,
+    for (final width in <double>[320, 360, 1280]) {
+      tester.view.physicalSize = Size(width, 740);
+      tester.view.devicePixelRatio = 1.0;
+
+      for (final count in <int>[0, 9, 16, 60]) {
+        final label =
+            '$count passengers wait in Addis Ababa, $count wait in Hawassa';
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: Scaffold(
+              body: SizedBox(
+                height: 300,
+                width: double.infinity,
+                child: DemandScene(
+                  outboundWaiting: count,
+                  returnWaiting: count,
+                  semanticLabel: label,
+                ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.bySemanticsLabel(label), findsOneWidget);
-      expect(tester.getSize(find.byType(DemandRoad)).height, 116);
-      expect(tester.takeException(), isNull, reason: 'DemandRoad count=$count');
+        expect(find.bySemanticsLabel(label), findsOneWidget);
+        expect(tester.getSize(find.byType(DemandScene)).height, 300);
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'DemandScene count=$count width=$width',
+        );
+      }
     }
 
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1.0;
     final profile = DriverComplianceProfile.fromJson(_sampleMeJson());
 
-    // 0 outbound & 0 return -> empty state card.
+    // 0 outbound & 0 return -> empty state card and no numbers in scene.
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(
       _buildScreenHarness(
@@ -455,9 +469,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('empty_demand_card')), findsOneWidget);
+    expect(find.text('0'), findsNothing);
     expect(tester.takeException(), isNull);
 
-    // 0 outbound & 9 return, 16 & 9, 60 & 16 -> road card renders cleanly.
+    // 0 outbound & 9 return, 16 & 9, 60 & 16, 60 & 60 -> scene & tiles render cleanly.
     for (final pair in <(int, int)>[
       (0, 9),
       (16, 9),
@@ -492,12 +507,12 @@ void main() {
     }
   });
 
-  testWidgets('Peak card renders bars only when 2 or more time windows exist',
+  testWidgets('Peak card renders BusyHills only when 2 or more time windows exist',
       (tester) async {
     useTallWindow(tester);
     final profile = DriverComplianceProfile.fromJson(_sampleMeJson());
 
-    // Fewer than 2 windows -> no window bar labels.
+    // Fewer than 2 windows -> no hills.
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(
       _buildScreenHarness(
@@ -519,9 +534,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(FractionallySizedBox), findsNothing);
+    expect(find.byType(BusyHills), findsNothing);
 
-    // 2 or more windows -> bars and labels rendered.
+    // 2 or more windows -> BusyHills and labels rendered.
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(
       _buildScreenHarness(
@@ -531,7 +546,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(FractionallySizedBox), findsNWidgets(4));
+    expect(find.byType(BusyHills), findsOneWidget);
     expect(find.text('06–08h'), findsOneWidget);
     expect(find.text('08–10h'), findsWidgets);
     expect(find.text('10–12h'), findsOneWidget);

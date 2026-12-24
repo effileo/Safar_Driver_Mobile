@@ -1389,6 +1389,7 @@ void main() {
 
     testWidgets('ClientException never shows raw text or address on login or screens',
         (WidgetTester tester) async {
+    useTallWindow(tester);
       final client = ApiClient(
         baseUrl: 'http://10.0.2.2:3000',
         client: MockClient(
@@ -1514,6 +1515,7 @@ void main() {
     testWidgets(
         'failed language update from profile and login pages causes no unhandled exception',
         (WidgetTester tester) async {
+    useTallWindow(tester);
       // Profile page
       final profileAuth = AuthService(
         apiClient: ApiClient(
