@@ -112,3 +112,14 @@ flutter test
    ```
 
    Release builds require a valid `https://` `API_BASE_URL` with a host and will show a setup error screen instead of falling back to `localhost` or `10.0.2.2`.
+
+## Automatic checks
+
+GitHub Actions runs checks on every push, pull request, and manual dispatch. It fetches locked dependencies, runs static analysis (failing on warnings or errors), executes tests, and builds the debug web target.
+
+Run the same checks locally:
+
+```bash
+flutter pub get --enforce-lockfile && flutter analyze --no-fatal-infos
+flutter test && flutter build web --debug --dart-define=API_BASE_URL=http://localhost:3000
+```
