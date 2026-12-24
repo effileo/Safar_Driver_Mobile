@@ -694,13 +694,14 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        expect(find.text(lang.tr('partly_settled_status')), findsWidgets);
-        expect(find.text(lang.tr('already_received_label')), findsOneWidget);
-        expect(find.text(lang.tr('still_to_be_paid_label')), findsOneWidget);
-        expect(
+        for (final part in [
+          find.text(lang.tr('partly_settled_status')),
+          find.text(lang.tr('already_received_label')),
+          find.text(lang.tr('still_to_be_paid_label')),
           find.byKey(const Key('unpaid_passengers_notice')),
-          findsOneWidget,
-        );
+        ]) {
+          await _scrollToAndExpect(tester, part);
+        }
 
         final verifCard = find.byKey(const Key('verification_status_card'));
         await _scrollToAndExpect(tester, verifCard);

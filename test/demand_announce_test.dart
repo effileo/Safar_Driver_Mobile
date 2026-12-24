@@ -14,6 +14,8 @@ import 'package:safar_driver_mobile/features/dashboard/services/dashboard_servic
 import 'package:safar_driver_mobile/features/trips/models/trip_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'tall_window.dart';
+
 Map<String, dynamic> _sampleMeJson() => <String, dynamic>{
       'driver': <String, dynamic>{
         'id': 'drv-1',
@@ -156,6 +158,7 @@ void main() {
   });
 
   testWidgets('DriverHomeScreen announces intended trip via sheet and shows confirmation', (tester) async {
+    useTallWindow(tester);
     const utf8JsonHeaders = {'content-type': 'application/json; charset=utf-8'};
     final apiClient = ApiClient(
       client: MockClient((req) async {
@@ -328,6 +331,7 @@ void main() {
   testWidgets(
       'DriverHomeScreen keeps sheet open, shows error and sends nothing when direction has no routeId',
       (tester) async {
+    useTallWindow(tester);
     const utf8JsonHeaders = {'content-type': 'application/json; charset=utf-8'};
     var tripPostCount = 0;
     final demandJson = _sampleDemandJson();
@@ -417,6 +421,7 @@ void main() {
 
   testWidgets('DriverHomeScreen does not open announce sheet without a vehicle',
       (tester) async {
+    useTallWindow(tester);
     final profileWithoutVehicle = DriverComplianceProfile.fromJson(<String, dynamic>{
       ..._sampleMeJson(),
       'vehicles': const <dynamic>[],
@@ -455,6 +460,7 @@ void main() {
 
   testWidgets('DriverHomeScreen does not open announce sheet without a service',
       (tester) async {
+    useTallWindow(tester);
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(

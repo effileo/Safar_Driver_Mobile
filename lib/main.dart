@@ -677,6 +677,29 @@ class _DriverShellState extends State<DriverShell> {
       ),
     ];
 
+    final navItems = <({IconData icon, IconData selectedIcon, String label})>[
+      (
+        icon: Icons.analytics_outlined,
+        selectedIcon: Icons.analytics_rounded,
+        label: tr('tab_demand'),
+      ),
+      (
+        icon: Icons.directions_bus_outlined,
+        selectedIcon: Icons.directions_bus_rounded,
+        label: tr('tab_trips'),
+      ),
+      (
+        icon: Icons.payments_outlined,
+        selectedIcon: Icons.payments_rounded,
+        label: tr('tab_settle'),
+      ),
+      (
+        icon: Icons.verified_user_outlined,
+        selectedIcon: Icons.verified_user_rounded,
+        label: tr('tab_vehicle'),
+      ),
+    ];
+
     return Scaffold(
       appBar: AppBar(
         bottom: const PreferredSize(
@@ -741,42 +764,118 @@ class _DriverShellState extends State<DriverShell> {
               languageController: widget.languageController,
             ),
           Expanded(
-            child: IndexedStack(
-              index: _tab,
-              children: pages,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: IndexedStack(
+                  index: _tab,
+                  children: pages,
+                ),
+              ),
             ),
           ),
         ],
       ),
-      bottomNavigationBar: DecoratedBox(
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: AppTheme.borderSlate)),
+      bottomNavigationBar: ColoredBox(
+        color: AppTheme.canvasBg,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Center(
+              heightFactor: 1.0,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: Material(
+                  color: AppTheme.heroDarkTeal,
+                  borderRadius: BorderRadius.circular(999),
+                  clipBehavior: Clip.antiAlias,
+                  child: Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < navItems.length; i++)
+                          Expanded(
+                            child: _ShellNavItem(
+                              icon: navItems[i].icon,
+                              selectedIcon: navItems[i].selectedIcon,
+                              label: navItems[i].label,
+                              selected: _tab == i,
+                              onTap: () => _selectTab(i),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
-        child: NavigationBar(
-          selectedIndex: _tab,
-          onDestinationSelected: _selectTab,
-          destinations: [
-            NavigationDestination(
-              icon: const Icon(Icons.analytics_outlined),
-              selectedIcon: const Icon(Icons.analytics_rounded),
-              label: tr('tab_demand'),
+      ),
+    );
+  }
+}
+
+class _ShellNavItem extends StatelessWidget {
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ShellNavItem({
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? AppTheme.heroDarkTeal : AppTheme.pale;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? Colors.white : Colors.transparent,
+        borderRadius: BorderRadius.circular(999),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(999),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 52),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    selected ? selectedIcon : icon,
+                    size: 22,
+                    color: fg,
+                  ),
+                  const SizedBox(height: 2),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: fg,
+                        height: 1.1,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            NavigationDestination(
-              icon: const Icon(Icons.directions_bus_outlined),
-              selectedIcon: const Icon(Icons.directions_bus_rounded),
-              label: tr('tab_trips'),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.payments_outlined),
-              selectedIcon: const Icon(Icons.payments_rounded),
-              label: tr('tab_settle'),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.verified_user_outlined),
-              selectedIcon: const Icon(Icons.verified_user_rounded),
-              label: tr('tab_vehicle'),
-            ),
-          ],
+          ),
         ),
       ),
     );

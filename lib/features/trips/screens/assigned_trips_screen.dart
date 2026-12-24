@@ -8,8 +8,9 @@ import '../../../shared/widgets/saved_data_notice.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../models/trip_model.dart';
 import '../services/trip_service.dart';
+import '../widgets/boarding_pass_card.dart';
 
-/// Driver's My Trips list with status filters, APR pills, and manifest navigation.
+/// Driver's My Trips list with status filters, next-trip boarding pass, and manifest navigation.
 class AssignedTripsScreen extends StatefulWidget {
   final List<DriverTripModel> trips;
   final TripService? tripService;
@@ -54,6 +55,13 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
     'Cancelled',
     'Flagged',
   ];
+
+  static const Set<String> _nextTripEligibleStatuses = <String>{
+    'Announced',
+    'Boarding',
+    'Approved',
+    'Delayed',
+  };
 
   late List<DriverTripModel> _trips;
   String _selectedFilter = 'All';
@@ -191,9 +199,51 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
     return _trips.where((t) => t.status == _selectedFilter).toList();
   }
 
+  int? _findNextTripIndex(List<DriverTripModel> trips, DateTime now) {
+    int? bestIndex;
+    DateTime? bestDeparture;
+    final nowUtc = now.toUtc();
+
+    for (var i = 0; i < trips.length; i++) {
+      final trip = trips[i];
+      if (!_nextTripEligibleStatuses.contains(trip.status)) continue;
+      final departure = trip.effectiveEstimatedDeparture ?? trip.plannedDeparture;
+      if (departure == null) continue;
+      final depUtc = departure.toUtc();
+      if (!depUtc.isAfter(nowUtc)) continue;
+      if (bestDeparture == null || depUtc.isBefore(bestDeparture)) {
+        bestDeparture = depUtc;
+        bestIndex = i;
+      }
+    }
+    return bestIndex;
+  }
+
+  BoxDecoration _softCardDecoration() => BoxDecoration(
+        color: AppTheme.surfaceWhite,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.heroDarkTeal.withValues(alpha: 0.10),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      );
+
   @override
   Widget build(BuildContext context) {
     final items = _filteredTrips;
+    final now = _now();
+    final nextIndex =
+        _selectedFilter == 'All' ? _findNextTripIndex(items, now) : null;
+    final nextTrip = nextIndex != null ? items[nextIndex] : null;
+    final otherTrips = nextIndex != null
+        ? <DriverTripModel>[
+            for (var i = 0; i < items.length; i++)
+              if (i != nextIndex) items[i],
+          ]
+        : items;
 
     return RefreshIndicator(
       onRefresh: _loadTrips,
@@ -212,13 +262,19 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
             const SizedBox(height: 12),
           ],
           if (_errorMessage != null) ...[
-            Card(
-              color: AppTheme.warningBg,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(
-                  _errorMessage!,
-                  style: const TextStyle(color: AppTheme.warningFg, fontSize: 12),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppTheme.warningBg,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: AppTheme.warningBorder),
+              ),
+              child: Text(
+                _errorMessage!,
+                style: const TextStyle(
+                  color: AppTheme.warningFg,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
@@ -227,12 +283,12 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
           Text(
             _tr('my_trips_manifest'),
             style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
+              fontSize: 26,
+              fontWeight: FontWeight.w400,
               color: AppTheme.textPrimary,
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -251,7 +307,7 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
                     ),
                     labelStyle: TextStyle(
                       color: selected ? AppTheme.onAccent : AppTheme.textPrimary,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                       fontSize: 12,
                     ),
                     onSelected: (_) => setState(() => _selectedFilter = filter),
@@ -260,27 +316,65 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
               }).toList(),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           if (items.isEmpty)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  children: [
-                    const Icon(Icons.directions_bus_outlined, size: 32, color: AppTheme.textMuted),
-                    const SizedBox(height: 8),
-                    Text(
-                      '${_tr('no_trips_filter_prefix')} "${_filterLabel(_selectedFilter)}" ${_tr('no_trips_filter_suffix')}',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.textSecondary,
-                      ),
+            Container(
+              decoration: _softCardDecoration(),
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                children: [
+                  const Icon(
+                    Icons.directions_bus_outlined,
+                    size: 32,
+                    color: AppTheme.textMuted,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${_tr('no_trips_filter_prefix')} "${_filterLabel(_selectedFilter)}" ${_tr('no_trips_filter_suffix')}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: AppTheme.textSecondary,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             )
-          else
+          else if (nextTrip != null) ...[
+            Text(
+              _tr('next_trip_label'),
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: AppTheme.textMuted,
+              ),
+            ),
+            const SizedBox(height: 8),
+            BoardingPassCard(
+              key: const Key('next_trip_pass'),
+              trip: nextTrip,
+              now: now,
+              lang: _lang,
+              tr: _tr,
+              onTap: widget.onOpenManifest == null
+                  ? null
+                  : () => widget.onOpenManifest!(nextTrip),
+            ),
+            if (otherTrips.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              Text(
+                _tr('other_trips_label'),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: AppTheme.textMuted,
+                ),
+              ),
+              const SizedBox(height: 10),
+              ...otherTrips.map(_buildTripCard),
+            ],
+          ] else
             ...items.map(_buildTripCard),
         ],
       ),
@@ -288,7 +382,8 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
   }
 
   Widget _buildTripCard(DriverTripModel t) {
-    final occupancy = t.capacity > 0 ? (t.bookedSeats / t.capacity).clamp(0.0, 1.0) : 0.0;
+    final occupancy =
+        t.capacity > 0 ? (t.bookedSeats / t.capacity).clamp(0.0, 1.0) : 0.0;
     final shortId = t.id.length > 13 ? t.id.substring(0, 13) : t.id;
     final now = _now();
     final originalDep = t.plannedDeparture != null
@@ -303,219 +398,226 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
         ? EthiopianTime.formatDeparture(newDepInstant, now: now, lang: _lang)
         : null;
 
-    return Card(
+    final seatsSummary =
+        '${t.capacity > 0 ? '${t.bookedSeats}/${t.capacity}' : '${t.bookedSeats}'} ${_tr('seats_lower')}';
+    final plateSeatsLine =
+        t.plateNo.isNotEmpty ? '${t.plateNo} • $seatsSummary' : seatsSummary;
+
+    return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: widget.onOpenManifest == null ? null : () => widget.onOpenManifest!(t),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppTheme.elevatedSurface,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppTheme.borderSlate),
-                    ),
-                    child: Text(
-                      shortId,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.3,
-                        color: AppTheme.textMuted,
-                      ),
-                    ),
-                  ),
-                  Wrap(
-                    spacing: 6,
-                    children: [
-                      if (t.approvalCode != null)
-                        StatusBadge(
-                          label: t.approvalCode!,
-                          tone: t.approvalDecision == 'Rejected'
-                              ? StatusTone.danger
-                              : StatusTone.success,
-                          showDot: false,
-                        ),
-                      if (t.isFlagged)
-                        StatusBadge(
-                          label: _tr('flagged_status'),
-                          tone: StatusTone.danger,
-                        ),
-                      StatusBadge.fromStatus(t.status, tr: _tr),
-                      if (t.hasDelay && t.status != 'Delayed')
-                        StatusBadge(
-                          label: _tr('status_delayed'),
-                          tone: StatusTone.warning,
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: AppTheme.mintSurface,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppTheme.mintBorder),
-                    ),
-                    child: const Icon(
-                      Icons.airport_shuttle_rounded,
-                      color: AppTheme.brandTeal,
-                      size: 18,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      t.route,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 16,
-                        letterSpacing: -0.2,
-                        color: AppTheme.textPrimary,
-                      ),
-                    ),
-                  ),
-                  if (t.officialFareEtb > 0)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: AppTheme.elevatedSurface,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: AppTheme.borderSlate),
-                      ),
-                      child: Text(
-                        '${t.officialFareEtb.toStringAsFixed(0)} ETB',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.brandTeal,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  const Icon(Icons.schedule_rounded, size: 14, color: AppTheme.textMuted),
-                  const SizedBox(width: 5),
-                  Expanded(
-                    child: Text(
-                      '${_tr('dep_short')}: $originalDep'
-                      '${t.plateNo.isNotEmpty ? ' • ${t.plateNo}' : ''}'
-                      ' • ${t.capacity > 0 ? '${t.bookedSeats}/${t.capacity}' : '${t.bookedSeats}'} ${_tr('seats_lower')}',
-                      style: const TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
-                    ),
-                  ),
-                ],
-              ),
-              if (t.capacity > 0) ...[
-                const SizedBox(height: 10),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: LinearProgressIndicator(
-                    value: occupancy,
-                    minHeight: 6,
-                    backgroundColor: AppTheme.elevatedSurface,
-                    valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.brandTeal),
-                  ),
-                ),
-              ],
-              if (t.hasDelay ||
-                  (t.delayOrCancelNote != null &&
-                      t.delayOrCancelNote!.isNotEmpty)) ...[
-                const SizedBox(height: 10),
-                Container(
+      decoration: _softCardDecoration(),
+      child: Material(
+        color: AppTheme.surfaceWhite,
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: widget.onOpenManifest == null
+              ? null
+              : () => widget.onOpenManifest!(t),
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: AppTheme.warningBg,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppTheme.warningBorder),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 10,
+                    runSpacing: 6,
                     children: [
-                      if (t.hasDelay)
-                        Text(
-                          newDep != null
-                              ? '${_tr('total_delay_label')}: +${t.totalDelayMinutes} ${_tr('min_short')} • ${_tr('new_departure_label')}: $newDep'
-                              : '${_tr('total_delay_label')}: +${t.totalDelayMinutes} ${_tr('min_short')}',
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.warningFg,
-                          ),
+                      Text(
+                        '${_tr('dep_short')}: $originalDep',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w400,
+                          color: AppTheme.textMuted,
                         ),
-                      if (t.delayOrCancelNote != null &&
-                          t.delayOrCancelNote!.isNotEmpty) ...[
-                        if (t.hasDelay) const SizedBox(height: 2),
-                        Text(
-                          AppLocalizations.formatDelayOrCancelNote(
-                            t.delayOrCancelNote!,
-                            _tr,
-                          ),
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.warningFg,
-                          ),
-                        ),
-                      ],
+                      ),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          if (t.approvalCode != null)
+                            StatusBadge(
+                              label: t.approvalCode!,
+                              tone: t.approvalDecision == 'Rejected'
+                                  ? StatusTone.danger
+                                  : StatusTone.success,
+                              showDot: false,
+                            ),
+                          if (t.isFlagged)
+                            StatusBadge(
+                              label: _tr('flagged_status'),
+                              tone: StatusTone.danger,
+                            ),
+                          StatusBadge.fromStatus(t.status, tr: _tr),
+                          if (t.hasDelay && t.status != 'Delayed')
+                            StatusBadge(
+                              label: _tr('status_delayed'),
+                              tone: StatusTone.warning,
+                            ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
-              ],
-              if (t.approvalReason != null && t.approvalReason!.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(
-                  '${_tr('operator_note_prefix')}: ${t.approvalReason!}',
-                  style: const TextStyle(fontSize: 11.5, color: AppTheme.dangerFg),
-                ),
-              ],
-              if (widget.onOpenManifest != null) ...[
-                const SizedBox(height: 12),
-                const Divider(height: 1),
                 const SizedBox(height: 10),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Text(
-                      t.capacity > 0
-                          ? '${(occupancy * 100).round()}% ${t.bookedSeats}/${t.capacity}'
-                          : '${t.bookedSeats} ${_tr('seats_lower')}',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.textMuted,
+                    Expanded(
+                      child: Text(
+                        t.route,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w500,
+                          fontSize: 17,
+                          color: AppTheme.textPrimary,
+                        ),
                       ),
                     ),
-                    Text(
-                      '${_tr('open_manifest_btn')} →',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.brandTeal,
+                    if (t.officialFareEtb > 0) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.elevatedSurface,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '${t.officialFareEtb.toStringAsFixed(0)} ETB',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w500,
+                            color: AppTheme.brandTeal,
+                            fontSize: 13,
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
+                const SizedBox(height: 6),
+                Text(
+                  plateSeatsLine,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w400,
+                    color: AppTheme.textSecondary,
+                  ),
+                ),
+                if (t.capacity > 0) ...[
+                  const SizedBox(height: 10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: LinearProgressIndicator(
+                      value: occupancy,
+                      minHeight: 5,
+                      backgroundColor: AppTheme.elevatedSurface,
+                      valueColor: const AlwaysStoppedAnimation<Color>(
+                        AppTheme.brandTeal,
+                      ),
+                    ),
+                  ),
+                ],
+                if (t.hasDelay ||
+                    (t.delayOrCancelNote != null &&
+                        t.delayOrCancelNote!.isNotEmpty)) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppTheme.warningBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppTheme.warningBorder),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (t.hasDelay)
+                          Text(
+                            newDep != null
+                                ? '${_tr('total_delay_label')}: +${t.totalDelayMinutes} ${_tr('min_short')} • ${_tr('new_departure_label')}: $newDep'
+                                : '${_tr('total_delay_label')}: +${t.totalDelayMinutes} ${_tr('min_short')}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.warningFg,
+                            ),
+                          ),
+                        if (t.delayOrCancelNote != null &&
+                            t.delayOrCancelNote!.isNotEmpty) ...[
+                          if (t.hasDelay) const SizedBox(height: 2),
+                          Text(
+                            AppLocalizations.formatDelayOrCancelNote(
+                              t.delayOrCancelNote!,
+                              _tr,
+                            ),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: AppTheme.warningFg,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+                if (t.approvalReason != null &&
+                    t.approvalReason!.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    '${_tr('operator_note_prefix')}: ${t.approvalReason!}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w400,
+                      color: AppTheme.dangerFg,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                const Divider(height: 1, color: AppTheme.pale),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      Text(
+                        t.capacity > 0
+                            ? '$shortId • ${(occupancy * 100).round()}%'
+                            : shortId,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: AppTheme.textMuted,
+                        ),
+                      ),
+                      if (widget.onOpenManifest != null)
+                        Text(
+                          '${_tr('open_manifest_btn')} →',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: AppTheme.brandTeal,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ],
-            ],
+            ),
           ),
         ),
       ),

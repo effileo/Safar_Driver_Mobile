@@ -149,7 +149,9 @@ void main() {
       ),
     );
 
-    expect(find.text('Mercato → Hawassa'), findsOneWidget);
+    expect(find.byKey(const Key('next_trip_pass')), findsOneWidget);
+    expect(find.text('Mercato'), findsOneWidget);
+    expect(find.text('Hawassa'), findsOneWidget);
     expect(find.text('Hawassa → Mercato'), findsOneWidget);
 
     final flaggedChip = find.widgetWithText(ChoiceChip, 'Flagged');

@@ -144,6 +144,11 @@ class AppLocalizations {
 
   static const Map<String, Map<String, String>> _strings = {
     'EN': {
+      'next_trip_label': 'Next trip',
+      'other_trips_label': 'Other trips',
+      'demand_road_label': '{a} passengers wait in {from}, {b} wait in {to}',
+      'seat_plan_label': 'Seat plan of the vehicle: {count} seats',
+      'money_road_label': '{paid} of {total} ETB received',
       'app_title': 'SAFAR DRIVER',
       'welcome_driver': 'Welcome Back, Driver',
       'mol_subtitle': 'MoL Regulated Intercity Transit',
@@ -493,6 +498,11 @@ class AppLocalizations {
       'passenger_word': 'Passenger',
     },
     'AM': {
+      'next_trip_label': 'ቀጣይ ጉዞ',
+      'other_trips_label': 'ሌሎች ጉዞዎች',
+      'demand_road_label': '{a} ተሳፋሪዎች በ{from}፣ {b} በ{to} እየጠበቁ ነው',
+      'seat_plan_label': 'የተሽከርካሪው የመቀመጫ አቀማመጥ፦ {count} መቀመጫዎች',
+      'money_road_label': 'ከ{total} ብር {paid} ብር ደርሷል',
       'app_title': 'ሳፋር አሽከርካሪ',
       'welcome_driver': 'እንኳን ደህና መጡ አሽከርካሪ',
       'mol_subtitle': 'በትራንስፖርት ሚኒስቴር የተፈቀደ ጉዞ',
@@ -830,6 +840,11 @@ class AppLocalizations {
       'passenger_word': 'መንገደኛ',
     },
     'AO': {
+      'next_trip_label': 'Imala Itti Aanu',
+      'other_trips_label': 'Imala Biroo',
+      'demand_road_label': 'Imaltoonni {a} {from} keessatti, {b} immoo {to} keessatti eegaa jiru',
+      'seat_plan_label': 'Teessuma konkolaataa: teessoo {count}',
+      'money_road_label': 'ETB {total} keessaa ETB {paid} gaheera',
       'app_title': 'SAFAR KONKOLAACHISAA',
       'welcome_driver': 'Baga Nagaan Deebitan',
       'mol_subtitle': 'Geejjiba Biyya Keessaa MoL To\'atamu',

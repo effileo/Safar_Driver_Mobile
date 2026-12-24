@@ -20,6 +20,8 @@ import 'package:safar_driver_mobile/shared/models/driver_model.dart';
 import 'package:safar_driver_mobile/shared/widgets/status_badge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'tall_window.dart';
+
 const Map<String, String> _utf8Headers = {
   'content-type': 'application/json; charset=utf-8',
 };
@@ -235,6 +237,7 @@ void main() {
   group('Announce sheet rules', () {
     testWidgets('shows default Ethiopian time, rejects past time, and sends exact UTC value',
         (tester) async {
+      useTallWindow(tester);
       // 2026-12-23 12:00 EAT (09:00 UTC) -> default departure is 2026-12-23 14:00 EAT
       final fixedNow = DateTime.utc(2026, 12, 23, 9, 0);
       final sentBodies = <Map<String, dynamic>>[];
@@ -338,6 +341,7 @@ void main() {
 
     testWidgets('offers only valid-permit vehicles and updates seat choices on selection',
         (tester) async {
+      useTallWindow(tester);
       final fixedNow = DateTime.utc(2026, 12, 23, 9, 0);
       final sentBodies = <Map<String, dynamic>>[];
 
@@ -485,6 +489,7 @@ void main() {
 
     testWidgets('blocks send in sheet when license or permit expires before chosen departure',
         (tester) async {
+      useTallWindow(tester);
       final fixedNow = DateTime.utc(2026, 12, 23, 9, 0);
       var postCount = 0;
 
@@ -599,6 +604,7 @@ void main() {
 
     testWidgets('displays translated error messages for the three backend error codes in EN, AM, and AO',
         (tester) async {
+      useTallWindow(tester);
       final fixedNow = DateTime.utc(2026, 12, 23, 9, 0);
       final cases = <({String code, int status, String key})>[
         (

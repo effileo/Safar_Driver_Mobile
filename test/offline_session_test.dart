@@ -29,6 +29,8 @@ import 'package:safar_driver_mobile/shared/widgets/language_switcher.dart';
 import 'package:safar_driver_mobile/shared/widgets/saved_data_notice.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'tall_window.dart';
+
 String _apiDate(DateTime dt) =>
     '${dt.year.toString().padLeft(4, '0')}-'
     '${dt.month.toString().padLeft(2, '0')}-'
@@ -821,7 +823,7 @@ void main() {
       // Open Trips tab, then push Manifest screen.
       await tester.tap(find.text('Trips'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Addis Ababa → Adama'));
+      await tester.tap(find.byKey(const Key('next_trip_pass')));
       await tester.pumpAndSettle();
       expect(find.byType(TripManifestScreen), findsOneWidget);
 
@@ -1314,6 +1316,7 @@ void main() {
 
     testWidgets('corridor with no time windows shows no 14:30',
         (WidgetTester tester) async {
+      useTallWindow(tester);
       final profile = DriverComplianceProfile.fromJson(_complianceJson());
       final demand = DemandResponse.fromJson(
         _demandJson(

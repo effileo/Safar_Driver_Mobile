@@ -20,6 +20,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fixtures/sample_data.dart';
 
+import 'tall_window.dart';
+
 const Map<String, String> _utf8Headers = {'content-type': 'application/json; charset=utf-8'};
 
 Finder _spaceBetweenRowFor(String text) => find.ancestor(
@@ -29,6 +31,13 @@ Finder _spaceBetweenRowFor(String text) => find.ancestor(
       ),
     );
 
+Finder _checklistItemFor(String label) => find
+    .ancestor(
+      of: find.text(label),
+      matching: find.byType(Column),
+    )
+    .first;
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -36,6 +45,7 @@ void main() {
 
   testWidgets('VehicleStatusScreen renders APR Check Failed and blocks publish when non-compliant',
       (tester) async {
+    useTallWindow(tester);
     final blockedProfile = sampleComplianceProfile(
       expiredLicense: true,
       vehicles: [
@@ -67,6 +77,7 @@ void main() {
 
   testWidgets('CheckoutSummaryScreen displays payout hero, ledger breakdown, and receipt dialog',
       (tester) async {
+    useTallWindow(tester);
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -78,10 +89,7 @@ void main() {
       ),
     );
 
-    final payoutHeroCard = find.ancestor(
-      of: find.text('NET DRIVER PAYOUT'),
-      matching: find.byType(Card),
-    );
+    final payoutHeroCard = find.byKey(const Key('payout_hero_card'));
     expect(payoutHeroCard, findsOneWidget);
     expect(
       find.descendant(
@@ -331,10 +339,12 @@ void main() {
     await tester.tap(find.byKey(const Key('vehicle_retry_btn')));
     await tester.pumpAndSettle();
 
-    expect(find.text('22 Seats • Mercato'), findsOneWidget);
+    expect(find.text('Mercato'), findsOneWidget);
+    expect(find.text('22 Seats'), findsOneWidget);
     await tester.tap(find.widgetWithText(ChoiceChip, 'ET-3-A9012'));
     await tester.pumpAndSettle();
-    expect(find.text('14 Seats • Mercato'), findsOneWidget);
+    expect(find.text('Mercato'), findsOneWidget);
+    expect(find.text('14 Seats'), findsOneWidget);
   });
 
   testWidgets('CheckoutSummaryScreen displays multi-trip summary bar, distinct chips, and smart-selects settled trip',
@@ -410,10 +420,7 @@ void main() {
     expect(find.text('1 Settled'), findsOneWidget);
     expect(find.text('2 Pending'), findsOneWidget);
     final summaryBar = find.byKey(const Key('settlements_summary_bar'));
-    final payoutHeroCard = find.ancestor(
-      of: find.text('NET DRIVER PAYOUT'),
-      matching: find.byType(Card),
-    );
+    final payoutHeroCard = find.byKey(const Key('payout_hero_card'));
     final handoverRow = find.ancestor(
       of: find.text('Cash Handover'),
       matching: find.byType(Row),
@@ -459,6 +466,7 @@ void main() {
 
   testWidgets('VehicleStatusScreen shows exact three inspection rows for approved, rejected and never-inspected vehicles',
       (tester) async {
+    useTallWindow(tester);
     final cases = <({
       String name,
       String? decision,
@@ -546,21 +554,21 @@ void main() {
         reason: c.name,
       );
 
-      final permitRow = _spaceBetweenRowFor('Route Operating Permit');
+      final permitRow = _checklistItemFor('Route Operating Permit');
       expect(
         find.descendant(of: permitRow, matching: find.text('Active')),
         findsOneWidget,
         reason: c.name,
       );
 
-      final licenseRow = _spaceBetweenRowFor('Driver License (PSV-ETH-A-49201)');
+      final licenseRow = _checklistItemFor('Driver License (PSV-ETH-A-49201)');
       expect(
         find.descendant(of: licenseRow, matching: find.text('Valid')),
         findsOneWidget,
         reason: c.name,
       );
 
-      final checkRow = _spaceBetweenRowFor('Last station check');
+      final checkRow = _checklistItemFor('Last station check');
       final statusFinder = find.descendant(
         of: checkRow,
         matching: find.text(c.expectedCheckStatus),
@@ -577,6 +585,7 @@ void main() {
 
   testWidgets('VehicleStatusScreen switching vehicle updates all three inspection rows and approval code',
       (tester) async {
+    useTallWindow(tester);
     final profile = sampleComplianceProfile(
       vehicles: [
         sampleVehicle(
@@ -616,11 +625,11 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(of: _spaceBetweenRowFor('Route Operating Permit'), matching: find.text('Active')),
+      find.descendant(of: _checklistItemFor('Route Operating Permit'), matching: find.text('Active')),
       findsOneWidget,
     );
     expect(
-      find.descendant(of: _spaceBetweenRowFor('Last station check'), matching: find.text('Passed')),
+      find.descendant(of: _checklistItemFor('Last station check'), matching: find.text('Passed')),
       findsOneWidget,
     );
 
@@ -637,15 +646,15 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(of: _spaceBetweenRowFor('Route Operating Permit'), matching: find.text('Expired')),
+      find.descendant(of: _checklistItemFor('Route Operating Permit'), matching: find.text('Expired')),
       findsOneWidget,
     );
     expect(
-      find.descendant(of: _spaceBetweenRowFor('Driver License (PSV-ETH-A-49201)'), matching: find.text('Valid')),
+      find.descendant(of: _checklistItemFor('Driver License (PSV-ETH-A-49201)'), matching: find.text('Valid')),
       findsOneWidget,
     );
     expect(
-      find.descendant(of: _spaceBetweenRowFor('Last station check'), matching: find.text('Failed')),
+      find.descendant(of: _checklistItemFor('Last station check'), matching: find.text('Failed')),
       findsOneWidget,
     );
   });
@@ -667,15 +676,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.descendant(of: _spaceBetweenRowFor('Route Operating Permit'), matching: find.text('No Vehicle')),
+      find.descendant(of: _checklistItemFor('Route Operating Permit'), matching: find.text('No Vehicle')),
       findsOneWidget,
     );
     expect(
-      find.descendant(of: _spaceBetweenRowFor('Route Operating Permit'), matching: find.text('Expired')),
+      find.descendant(of: _checklistItemFor('Route Operating Permit'), matching: find.text('Expired')),
       findsNothing,
     );
     expect(
-      find.descendant(of: _spaceBetweenRowFor('Last station check'), matching: find.text('Not inspected')),
+      find.descendant(of: _checklistItemFor('Last station check'), matching: find.text('Not inspected')),
       findsOneWidget,
     );
 

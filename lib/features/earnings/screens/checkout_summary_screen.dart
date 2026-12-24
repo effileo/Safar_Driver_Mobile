@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -9,6 +11,7 @@ import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/saved_data_notice.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../services/earnings_service.dart';
+import '../widgets/money_road.dart';
 
 /// Cash Settlement Hero & Ledger Receipt matching Figma Driver / 08.
 class CheckoutSummaryScreen extends StatefulWidget {
@@ -245,7 +248,7 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
               const SizedBox(height: 8),
               Text(
                 '${item.plateNo} • $stlCode • ${_statusLabel(status)}',
-                style: const TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
+                style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
               ),
             ],
           ),
@@ -299,12 +302,12 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
           Text(
             _tr('cash_settlement'),
             style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
+              fontSize: 26,
+              fontWeight: FontWeight.w400,
               color: AppTheme.textPrimary,
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           if (list.length > 1) ...[
             _buildSummaryStrip(),
             const SizedBox(height: 12),
@@ -325,8 +328,8 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
                         color: isSelected ? AppTheme.brandTeal : AppTheme.borderSlate,
                       ),
                       labelStyle: TextStyle(
-                        color: isSelected ? AppTheme.onAccent : AppTheme.textPrimary,
-                        fontWeight: FontWeight.w800,
+                        color: isSelected ? Colors.white : AppTheme.textPrimary,
+                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                         fontSize: 12,
                       ),
                       onSelected: (_) => setState(() {
@@ -341,48 +344,46 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
             const SizedBox(height: 12),
           ],
           if (_isLoading && !_hasLoadedLiveOnce)
-            Card(
+            Container(
               key: const Key('loading_settlements_card'),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
-                child: Column(
-                  children: [
-                    const SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2.4),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      _tr('loading_settlements_msg'),
-                      style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
-                    ),
-                  ],
-                ),
+              decoration: _softCardDecoration(),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+              child: Column(
+                children: [
+                  const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2.4),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    _tr('loading_settlements_msg'),
+                    style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+                  ),
+                ],
               ),
             )
           else if (selected == null)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  children: [
-                    Text(
-                      _tr('no_settlements_yet'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: AppTheme.textSecondary),
+            Container(
+              decoration: _softCardDecoration(),
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                children: [
+                  Text(
+                    _tr('no_settlements_yet'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: AppTheme.textSecondary),
+                  ),
+                  if (_errorMessage != null && widget.earningsService != null) ...[
+                    const SizedBox(height: 12),
+                    PrimaryButton(
+                      key: const Key('settlements_retry_btn'),
+                      label: _tr('retry_btn'),
+                      variant: PrimaryButtonVariant.outlined,
+                      onPressed: _loadSettlements,
                     ),
-                    if (_errorMessage != null && widget.earningsService != null) ...[
-                      const SizedBox(height: 12),
-                      PrimaryButton(
-                        key: const Key('settlements_retry_btn'),
-                        label: _tr('retry_btn'),
-                        variant: PrimaryButtonVariant.outlined,
-                        onPressed: _loadSettlements,
-                      ),
-                    ],
                   ],
-                ),
+                ],
               ),
             )
           else ...[
@@ -404,99 +405,105 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
     );
   }
 
-  Widget _buildSummaryStrip() {
-    return Container(
-      key: const Key('settlements_summary_bar'),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppTheme.elevatedSurface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.borderSlate),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 12,
-              runSpacing: 8,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _tr('total_net_payout_label'),
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.5,
-                        color: AppTheme.textMuted,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${_etbFormat.format(_data.totalNetPayoutEtb)} ETB',
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w900,
-                        color: AppTheme.brandTeal,
-                      ),
-                    ),
-                  ],
-                ),
-                if (_data.totalOutstandingEtb > 0)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _tr('total_outstanding_label'),
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.5,
-                          color: AppTheme.textMuted,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${_etbFormat.format(_data.totalOutstandingEtb)} ETB',
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.warningFg,
-                        ),
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              StatusBadge(
-                label: '${_data.settledTripsCount} ${_tr('settled_status')}',
-                tone: StatusTone.success,
-              ),
-              if (_data.partialTripsCount > 0)
-                StatusBadge(
-                  label:
-                      '${_data.partialTripsCount} ${_tr('partly_settled_status')}',
-                  tone: StatusTone.warning,
-                ),
-              StatusBadge(
-                label: '${_data.pendingTripsCount} ${_tr('pending_status')}',
-                tone: StatusTone.warning,
-              ),
-            ],
+  BoxDecoration _softCardDecoration() => BoxDecoration(
+        color: AppTheme.surfaceWhite,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.heroDarkTeal.withValues(alpha: 0.10),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
           ),
         ],
-      ),
+      );
+
+  String _formatRoadAmount(double value) {
+    if ((value - value.roundToDouble()).abs() < 0.005) {
+      return _etbCompactFormat.format(value.round());
+    }
+    return _etbFormat.format(value);
+  }
+
+  Widget _buildSummaryStrip() {
+    return Column(
+      key: const Key('settlements_summary_bar'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 24,
+          runSpacing: 10,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _tr('total_net_payout_label'),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: AppTheme.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${_etbFormat.format(_data.totalNetPayoutEtb)} ETB',
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w500,
+                    color: AppTheme.brandTeal,
+                  ),
+                ),
+              ],
+            ),
+            if (_data.totalOutstandingEtb > 0)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _tr('total_outstanding_label'),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: AppTheme.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${_etbFormat.format(_data.totalOutstandingEtb)} ETB',
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w500,
+                      color: AppTheme.warningFg,
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            StatusBadge(
+              label: '${_data.settledTripsCount} ${_tr('settled_status')}',
+              tone: StatusTone.success,
+            ),
+            if (_data.partialTripsCount > 0)
+              StatusBadge(
+                label:
+                    '${_data.partialTripsCount} ${_tr('partly_settled_status')}',
+                tone: StatusTone.warning,
+              ),
+            StatusBadge(
+              label: '${_data.pendingTripsCount} ${_tr('pending_status')}',
+              tone: StatusTone.warning,
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -505,181 +512,198 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
     final status = _statusOf(item);
     final isSettled = status == _SettlementUiState.settled;
     final isPartial = status == _SettlementUiState.partial;
+    final total = item.netDriverPayoutEtb;
+    final received = total <= 0
+        ? 0.0
+        : (isSettled
+            ? total
+            : item.settledTotalEtb.clamp(0.0, total).toDouble());
+    final moneyRoadLabel = _tr('money_road_label')
+        .replaceAll('{paid}', _formatRoadAmount(received))
+        .replaceAll('{total}', _formatRoadAmount(total));
 
-    return Card(
+    return Container(
       key: const Key('payout_hero_card'),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: isSettled ? AppTheme.mintBorder : AppTheme.borderSlate,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: double.infinity,
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: AppTheme.mintSurface,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: AppTheme.mintBorder),
-                        ),
-                        child: const Icon(
-                          Icons.account_balance_wallet_outlined,
-                          color: AppTheme.brandTeal,
-                          size: 15,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          _tr('net_driver_payout'),
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.5,
-                            color: AppTheme.textMuted,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  StatusBadge(
-                    key: const Key('settlement_status_badge'),
-                    label: _statusLabel(status),
-                    tone: isSettled ? StatusTone.success : StatusTone.warning,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              '${_etbFormat.format(item.netDriverPayoutEtb)} ETB',
-              style: const TextStyle(
-                fontSize: 30,
-                fontWeight: FontWeight.w900,
-                letterSpacing: -0.5,
-                color: AppTheme.primaryTeal,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '${_tr('trip_word')} $shortId • ${item.paidPassengers} ${_tr('pax_short')} • ${item.routeLabel}',
-              style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
-            ),
-            if (isPartial) ...[
-              const Divider(height: 22),
-              _LedgerRow(
-                label: _tr('already_received_label'),
-                value: '${_etbFormat.format(item.settledTotalEtb)} ETB',
-              ),
-              const SizedBox(height: 8),
-              _LedgerRow(
-                label: _tr('still_to_be_paid_label'),
-                value: '${_etbFormat.format(item.outstandingEtb)} ETB',
-                isBold: true,
-                valueColor: AppTheme.warningFg,
-              ),
-            ],
-            if (item.unpaidPassengers > 0) ...[
-              const SizedBox(height: 12),
-              Container(
-                key: const Key('unpaid_passengers_notice'),
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                  color: AppTheme.warningBg,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppTheme.warningBorder),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      decoration: _softCardDecoration(),
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Padding(
-                      padding: EdgeInsets.only(top: 1),
-                      child: Icon(
-                        Icons.info_outline_rounded,
-                        color: AppTheme.warningFg,
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: AppTheme.mintSurface,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(
+                        Icons.account_balance_wallet_outlined,
+                        color: AppTheme.brandTeal,
                         size: 16,
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Expanded(
+                    Flexible(
                       child: Text(
-                        _tr('unpaid_passengers_notice')
-                            .replaceAll('{count}', '${item.unpaidPassengers}'),
+                        _tr('net_driver_payout'),
                         style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.warningFg,
-                          height: 1.35,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: AppTheme.textMuted,
                         ),
                       ),
                     ),
                   ],
                 ),
+                StatusBadge(
+                  key: const Key('settlement_status_badge'),
+                  label: _statusLabel(status),
+                  tone: isSettled ? StatusTone.success : StatusTone.warning,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              '${_etbFormat.format(item.netDriverPayoutEtb)} ETB',
+              style: const TextStyle(
+                fontSize: 48,
+                fontWeight: FontWeight.w300,
+                height: 1.0,
+                color: AppTheme.primaryTeal,
               ),
-            ],
+            ),
+          ),
+          if (total > 0) ...[
+            const SizedBox(height: 12),
+            MoneyRoad(
+              received,
+              total,
+              semanticLabel: moneyRoadLabel,
+            ),
           ],
-        ),
+          if (isPartial) ...[
+            const SizedBox(height: 8),
+            const _DashedDivider(verticalPadding: 8),
+            _LedgerRow(
+              label: _tr('already_received_label'),
+              value: '${_etbFormat.format(item.settledTotalEtb)} ETB',
+            ),
+            const SizedBox(height: 8),
+            _LedgerRow(
+              label: _tr('still_to_be_paid_label'),
+              value: '${_etbFormat.format(item.outstandingEtb)} ETB',
+              isBold: true,
+              valueColor: AppTheme.warningFg,
+            ),
+          ],
+          const SizedBox(height: 10),
+          Text(
+            '${_tr('trip_word')} $shortId • ${item.paidPassengers} ${_tr('pax_short')} • ${item.routeLabel}',
+            style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+          ),
+          if (item.unpaidPassengers > 0) ...[
+            const SizedBox(height: 12),
+            Container(
+              key: const Key('unpaid_passengers_notice'),
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppTheme.warningBg,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppTheme.warningBorder),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(top: 1),
+                    child: Icon(
+                      Icons.info_outline_rounded,
+                      color: AppTheme.warningFg,
+                      size: 16,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _tr('unpaid_passengers_notice')
+                          .replaceAll('{count}', '${item.unpaidPassengers}'),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.warningFg,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
 
   Widget _buildLedgerCard(TripSettlementModel item) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _tr('settlement_ledger'),
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.5,
-                color: AppTheme.textMuted,
+    return CustomPaint(
+      painter: const _ReceiptShadowPainter(),
+      child: ClipPath(
+        clipper: const _ReceiptClipper(),
+        child: Container(
+          color: AppTheme.surfaceWhite,
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 27),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _tr('settlement_ledger'),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: AppTheme.textMuted,
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            _LedgerRow(
-              label: '${_tr('gross_fares_label')} (${item.paidPassengers} × ${item.officialFareEtb.toStringAsFixed(0)})',
-              value: '${_etbFormat.format(item.grossFaresEtb)} ETB',
-            ),
-            const SizedBox(height: 8),
-            _LedgerRow(
-              label: '${_tr('mobile_money_label')} (${item.mobileMoneyPax} ${_tr('pax_short').toLowerCase()})',
-              value: '-${_etbFormat.format(item.mobileMoneyEtb)} ETB',
-              valueColor: AppTheme.textSecondary,
-            ),
-            const SizedBox(height: 8),
-            _LedgerRow(
-              label: '${_tr('walk_in_cash_label')} (${item.walkInCashPax} ${_tr('pax_short').toLowerCase()})',
-              value: '${_etbFormat.format(item.walkInCashEtb)} ETB',
-            ),
-            const Divider(height: 22),
-            _LedgerRow(
-              label: _tr('cash_handover'),
-              value: '${_etbFormat.format(item.cashHandoverEtb)} ETB',
-              isBold: true,
-              valueColor: AppTheme.primaryTeal,
-            ),
-          ],
+              const SizedBox(height: 14),
+              _LedgerRow(
+                label: '${_tr('gross_fares_label')} (${item.paidPassengers} × ${item.officialFareEtb.toStringAsFixed(0)})',
+                value: '${_etbFormat.format(item.grossFaresEtb)} ETB',
+              ),
+              const _DashedDivider(verticalPadding: 10),
+              _LedgerRow(
+                label: '${_tr('mobile_money_label')} (${item.mobileMoneyPax} ${_tr('pax_short').toLowerCase()})',
+                value: '-${_etbFormat.format(item.mobileMoneyEtb)} ETB',
+                valueColor: AppTheme.textSecondary,
+              ),
+              const _DashedDivider(verticalPadding: 10),
+              _LedgerRow(
+                label: '${_tr('walk_in_cash_label')} (${item.walkInCashPax} ${_tr('pax_short').toLowerCase()})',
+                value: '${_etbFormat.format(item.walkInCashEtb)} ETB',
+              ),
+              const _DashedDivider(verticalPadding: 12),
+              _LedgerRow(
+                label: _tr('cash_handover'),
+                value: '${_etbFormat.format(item.cashHandoverEtb)} ETB',
+                isBold: true,
+                valueColor: AppTheme.primaryTeal,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -726,7 +750,7 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: isSettled ? AppTheme.mintSurface : AppTheme.warningBg,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: isSettled ? AppTheme.mintBorder : AppTheme.warningBorder,
         ),
@@ -737,7 +761,7 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
           Text(
             title,
             style: TextStyle(
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               fontSize: 13,
               color: isSettled ? AppTheme.primaryTeal : AppTheme.warningFg,
             ),
@@ -754,6 +778,130 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
 }
 
 enum _SettlementUiState { settled, partial, pending }
+
+Path _buildReceiptPath(Size size) {
+  const double radius = 24.0;
+  const double toothWidth = 9.0;
+  const double toothHeight = 7.0;
+
+  final path = Path()
+    ..moveTo(0, radius)
+    ..arcToPoint(
+      const Offset(radius, 0),
+      radius: const Radius.circular(radius),
+      clockwise: true,
+    )
+    ..lineTo(size.width - radius, 0)
+    ..arcToPoint(
+      Offset(size.width, radius),
+      radius: const Radius.circular(radius),
+      clockwise: true,
+    );
+
+  final count = (size.width / toothWidth).floor();
+  if (count <= 0 || size.height <= toothHeight) {
+    path
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    return path;
+  }
+
+  final double bottomNotchY = size.height - toothHeight;
+  final double startX = (size.width - count * toothWidth) / 2;
+
+  path.lineTo(size.width, bottomNotchY);
+  path.lineTo(startX + count * toothWidth, bottomNotchY);
+  for (var i = count - 1; i >= 0; i--) {
+    final double xRight = startX + (i + 1) * toothWidth;
+    final double xMid = xRight - toothWidth / 2;
+    final double xLeft = startX + i * toothWidth;
+    path.lineTo(xMid, size.height);
+    path.lineTo(xLeft, bottomNotchY);
+  }
+  path.lineTo(0, bottomNotchY);
+  path.close();
+  return path;
+}
+
+class _ReceiptClipper extends CustomClipper<Path> {
+  const _ReceiptClipper();
+
+  @override
+  Path getClip(Size size) => _buildReceiptPath(size);
+
+  @override
+  bool shouldReclip(covariant _ReceiptClipper oldClipper) => false;
+}
+
+class _ReceiptShadowPainter extends CustomPainter {
+  const _ReceiptShadowPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = _buildReceiptPath(size);
+    final paint = Paint()
+      ..color = AppTheme.heroDarkTeal.withValues(alpha: 0.10)
+      ..maskFilter = MaskFilter.blur(
+        BlurStyle.normal,
+        Shadow.convertRadiusToSigma(24),
+      );
+    canvas.save();
+    canvas.translate(0, 10);
+    canvas.drawPath(path, paint);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _ReceiptShadowPainter oldDelegate) => false;
+}
+
+class _DashedDivider extends StatelessWidget {
+  final double verticalPadding;
+
+  const _DashedDivider({this.verticalPadding = 10});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: verticalPadding),
+      child: const SizedBox(
+        width: double.infinity,
+        height: 1,
+        child: CustomPaint(
+          painter: _DashedLinePainter(color: AppTheme.borderSlate),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedLinePainter extends CustomPainter {
+  final Color color;
+
+  const _DashedLinePainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const double dashWidth = 5.0;
+    const double gapWidth = 4.0;
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.0
+      ..style = PaintingStyle.stroke;
+    final double y = size.height / 2;
+    var x = 0.0;
+    while (x < size.width) {
+      final endX = math.min(x + dashWidth, size.width);
+      canvas.drawLine(Offset(x, y), Offset(endX, y), paint);
+      x += dashWidth + gapWidth;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedLinePainter oldDelegate) =>
+      color != oldDelegate.color;
+}
 
 class _LedgerRow extends StatelessWidget {
   final String label;
@@ -779,7 +927,7 @@ class _LedgerRow extends StatelessWidget {
             label,
             style: TextStyle(
               fontSize: isBold ? 14 : 13,
-              fontWeight: isBold ? FontWeight.w800 : FontWeight.w500,
+              fontWeight: isBold ? FontWeight.w600 : FontWeight.w400,
               color: isBold ? AppTheme.textPrimary : AppTheme.textSecondary,
             ),
           ),
@@ -791,7 +939,7 @@ class _LedgerRow extends StatelessWidget {
             textAlign: TextAlign.end,
             style: TextStyle(
               fontSize: isBold ? 15 : 13,
-              fontWeight: isBold ? FontWeight.w800 : FontWeight.w700,
+              fontWeight: isBold ? FontWeight.w600 : FontWeight.w500,
               color: valueColor ?? AppTheme.textPrimary,
             ),
           ),

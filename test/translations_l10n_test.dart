@@ -31,6 +31,8 @@ import 'package:safar_driver_mobile/shared/models/driver_model.dart';
 import 'package:safar_driver_mobile/shared/widgets/status_badge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'tall_window.dart';
+
 DriverModel _sampleDriver({String lang = 'EN'}) => DriverModel(
       id: 'drv-1',
       name: 'Abebe Bikila',
@@ -614,7 +616,7 @@ void main() {
     });
 
     testWidgets('Date and time pickers open in AM and AO without exception and switching language keeps page/session', (tester) async {
-      tester.view.physicalSize = const Size(420, 900);
+      tester.view.physicalSize = const Size(420, 1400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final mockHttp = MockClient((req) async {
@@ -904,6 +906,7 @@ void main() {
     });
 
     testWidgets('Trip published dialog and operator/passenger fallbacks are translated', (tester) async {
+      useTallWindow(tester);
       final mockHttp = MockClient((req) async {
         if (req.method == 'POST' && req.url.path.endsWith('/api/trips')) {
           return http.Response(

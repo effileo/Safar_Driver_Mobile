@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../core/l10n/app_localizations.dart';
@@ -9,6 +11,7 @@ import '../../../shared/widgets/saved_data_notice.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../trips/models/trip_model.dart';
 import '../services/dashboard_service.dart';
+import '../widgets/demand_road.dart';
 
 /// Demand Split, Empty Demand, Announce Trip Sheet & Trip Published flow
 /// matching Figma Driver / 03, 04, 05, and 11.
@@ -329,10 +332,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                 child: SingleChildScrollView(
                   key: const Key('announce_sheet_scroll'),
                   padding: EdgeInsets.fromLTRB(
-                    18,
+                    20,
                     12,
-                    18,
-                    16 + MediaQuery.of(ctx).viewInsets.bottom,
+                    20,
+                    20 + MediaQuery.of(ctx).viewInsets.bottom,
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -348,7 +351,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -357,7 +360,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                               _tr('announce_sheet_title'),
                               style: const TextStyle(
                                 fontSize: 18,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                                 color: AppTheme.textPrimary,
                               ),
                             ),
@@ -368,13 +371,13 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       // Outbound / Return toggle
                       Container(
                         padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
                           color: AppTheme.canvasBg,
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: AppTheme.borderSlate),
                         ),
                         child: Row(
@@ -404,15 +407,15 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
+                          horizontal: 14,
+                          vertical: 12,
                         ),
                         decoration: BoxDecoration(
                           color: AppTheme.elevatedSurface,
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: AppTheme.borderSlate),
                         ),
                         child: Column(
@@ -422,11 +425,11 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                               '${direction.origin} → ${direction.destination}',
                               style: const TextStyle(
                                 fontSize: 15,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                                 color: AppTheme.textPrimary,
                               ),
                             ),
-                            const SizedBox(height: 2),
+                            const SizedBox(height: 4),
                             Text(
                               eligibleVehicles.length == 1
                                   ? '${_tr('station_label')}: ${direction.originStationName} • ${selectedVehicle.plateNo} (${selectedVehicle.seatCapacity} ${_tr('seats_word')})'
@@ -440,7 +443,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                         ),
                       ),
                       if (eligibleVehicles.length > 1) ...[
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
                         DropdownButtonFormField<String>(
                           key: const Key('announce_vehicle_dropdown'),
                           isExpanded: true,
@@ -475,7 +478,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                                 },
                         ),
                       ],
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -484,7 +487,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                               _tr('departure_time_label'),
                               style: const TextStyle(
                                 fontSize: 12,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w500,
                                 color: AppTheme.textMuted,
                               ),
                             ),
@@ -493,14 +496,14 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                           Text(
                             _tr('ethiopian_time_label'),
                             style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
                               color: AppTheme.primaryTeal,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 8),
                       Row(
                         children: [
                           Expanded(
@@ -510,8 +513,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                               style: OutlinedButton.styleFrom(
                                 minimumSize: const Size(0, 48),
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 10,
+                                  horizontal: 12,
+                                  vertical: 12,
                                 ),
                                 backgroundColor: AppTheme.elevatedSurface,
                                 foregroundColor: AppTheme.textPrimary,
@@ -519,7 +522,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                                   color: AppTheme.borderSlate,
                                 ),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(16),
                                 ),
                               ),
                               onPressed: isPublishing ? null : pickDate,
@@ -545,8 +548,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                               style: OutlinedButton.styleFrom(
                                 minimumSize: const Size(0, 48),
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 10,
+                                  horizontal: 12,
+                                  vertical: 12,
                                 ),
                                 backgroundColor: AppTheme.elevatedSurface,
                                 foregroundColor: AppTheme.textPrimary,
@@ -554,7 +557,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                                   color: AppTheme.borderSlate,
                                 ),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(16),
                                 ),
                               ),
                               onPressed: isPublishing ? null : pickTime,
@@ -575,7 +578,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
                       KeyedSubtree(
                         key: const Key('announce_seats_dropdown'),
                         child: DropdownButtonFormField<int>(
@@ -603,15 +606,15 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                                   ),
                         ),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
+                          horizontal: 16,
+                          vertical: 12,
                         ),
                         decoration: BoxDecoration(
                           color: AppTheme.mintSurface,
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: AppTheme.mintBorder),
                         ),
                         child: Row(
@@ -622,7 +625,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                                 _tr('official_mol_fare'),
                                 style: const TextStyle(
                                   color: AppTheme.primaryTeal,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w500,
                                   fontSize: 13,
                                 ),
                               ),
@@ -632,7 +635,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                               '${direction.officialFareEtb.toStringAsFixed(2)} ETB',
                               style: const TextStyle(
                                 color: AppTheme.primaryTeal,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 15,
                               ),
                             ),
@@ -640,7 +643,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                         ),
                       ),
                       if (displayError != null) ...[
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 10),
                         Text(
                           displayError,
                           key: const Key('announce_sheet_error'),
@@ -651,7 +654,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                           ),
                         ),
                       ],
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
                       ListenableBuilder(
                         listenable: Listenable.merge(<Listenable?>[
                           widget.languageController,
@@ -769,7 +772,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             const SizedBox(height: 12),
             Text(
               _tr('trip_announced_title'),
-              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 6),
             Text(
@@ -866,193 +869,156 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                 const SizedBox(height: 12),
               ],
               if (displayError != null) ...[
-            Card(
-              color: AppTheme.warningBg,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(
-                  displayError,
-                  style: const TextStyle(color: AppTheme.warningFg, fontSize: 12),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
-          if (profile != null) _buildDriverBanner(profile),
-          const SizedBox(height: 12),
-          _buildDateSelectorRow(),
-          const SizedBox(height: 10),
-          if (corridors.isNotEmpty) ...[
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: corridors.asMap().entries.map((entry) {
-                  final selected = entry.key == _selectedCorridorIndex;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: _CorridorChip(
-                      label: entry.value.label,
-                      selected: selected,
-                      onTap: () => setState(() => _selectedCorridorIndex = entry.key),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-            const SizedBox(height: 14),
-          ],
-          if (_isLoading && demand == null)
-            Card(
-              key: const Key('loading_demand_card'),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
-                child: Column(
-                  children: [
-                    const SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2.4),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      _tr('loading_demand_msg'),
-                      style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          else if (!_isLoading && demand == null && displayError != null)
-            Card(
-              key: const Key('demand_error_card'),
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  children: [
-                    const Icon(Icons.cloud_off_outlined, color: AppTheme.warningFg, size: 28),
-                    const SizedBox(height: 8),
-                    Text(
-                      displayError,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
-                    ),
-                    const SizedBox(height: 12),
-                    PrimaryButton(
-                      label: _tr('retry_btn'),
-                      variant: PrimaryButtonVariant.outlined,
-                      onPressed: _loadDashboard,
-                    ),
-                  ],
-                ),
-              ),
-            )
-          else if (selectedCorridor == null || selectedCorridor.totalWaiting == 0)
-            _buildEmptyDemandCard(corridors)
-          else ...[
-            SizedBox(
-              width: double.infinity,
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    _isSameCalendarDay(_selectedDate, DateTime.now())
-                        ? _tr('corridor_demand_today')
-                        : '${_tr('corridor_demand_today').split('·').first.trim()} · ${_formatApiDate(_selectedDate)}',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.6,
-                      color: AppTheme.textMuted,
-                    ),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppTheme.warningBg,
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                  Text(
-                    '${selectedCorridor.officialFareEtb.toStringAsFixed(0)} ETB ${_tr('mol_short')}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.primaryTeal,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: _DirectionDemandCard(
-                    badgeLabel: '↗ ${_tr('outbound')}',
-                    isOutbound: true,
-                    waitingLabel: _tr('waiting'),
-                    reservedLabel: _tr('reserved_word'),
-                    openLabel: _tr('open_word'),
-                    direction: selectedCorridor.outbound,
-                    seatCapacity: _profile?.primaryVehicle?.seatCapacity ?? 0,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _DirectionDemandCard(
-                    badgeLabel: '↘ ${_tr('return_dir')}',
-                    isOutbound: false,
-                    waitingLabel: _tr('waiting'),
-                    reservedLabel: _tr('reserved_word'),
-                    openLabel: _tr('open_word'),
-                    direction: selectedCorridor.returnDirection,
-                    seatCapacity: _profile?.primaryVehicle?.seatCapacity ?? 0,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            _buildPeakWindowCard(selectedCorridor),
-          ],
-          const SizedBox(height: 14),
-          Text(
-            _tr('info_only_notice'),
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
-          ),
-          const SizedBox(height: 8),
-          PrimaryButton(
-            key: const Key('open_announce_trip_btn'),
-            label: _tr('announce_trip_btn'),
-            onPressed: selectedCorridor == null || actionsDisabled
-                ? null
-                : () => _openAnnounceSheet(selectedCorridor),
-          ),
-          if (disableReason != null) ...[
-            const SizedBox(height: 6),
-            Row(
-              key: const Key('announce_disabled_reason'),
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(
-                  Icons.info_outline_rounded,
-                  size: 14,
-                  color: AppTheme.warningFg,
-                ),
-                const SizedBox(width: 6),
-                Flexible(
                   child: Text(
-                    disableReason,
-                    textAlign: TextAlign.center,
+                    displayError,
                     style: const TextStyle(
-                      fontSize: 12,
                       color: AppTheme.warningFg,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ),
+                const SizedBox(height: 12),
               ],
-            ),
-          ],
-        ],
-      ),
-    );
+              if (profile != null) ...[
+                _buildDriverBanner(profile),
+                const SizedBox(height: 14),
+              ],
+              _buildDateSelectorRow(),
+              const SizedBox(height: 10),
+              if (corridors.isNotEmpty) ...[
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: corridors.asMap().entries.map((entry) {
+                      final selected = entry.key == _selectedCorridorIndex;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: _CorridorChip(
+                          label: entry.value.label,
+                          selected: selected,
+                          onTap: () =>
+                              setState(() => _selectedCorridorIndex = entry.key),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
+              if (_isLoading && demand == null)
+                _SoftCard(
+                  key: const Key('loading_demand_card'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 32,
+                  ),
+                  child: Column(
+                    children: [
+                      const SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(strokeWidth: 2.4),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        _tr('loading_demand_msg'),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppTheme.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else if (!_isLoading && demand == null && displayError != null)
+                _SoftCard(
+                  key: const Key('demand_error_card'),
+                  child: Column(
+                    children: [
+                      const Icon(
+                        Icons.cloud_off_outlined,
+                        color: AppTheme.warningFg,
+                        size: 28,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        displayError,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppTheme.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      PrimaryButton(
+                        label: _tr('retry_btn'),
+                        variant: PrimaryButtonVariant.outlined,
+                        onPressed: _loadDashboard,
+                      ),
+                    ],
+                  ),
+                )
+              else if (selectedCorridor == null ||
+                  selectedCorridor.totalWaiting == 0)
+                _buildEmptyDemandCard(corridors)
+              else ...[
+                _buildDemandRoadCard(selectedCorridor),
+              ],
+              const SizedBox(height: 16),
+              PrimaryButton(
+                key: const Key('open_announce_trip_btn'),
+                label: _tr('announce_trip_btn'),
+                onPressed: selectedCorridor == null || actionsDisabled
+                    ? null
+                    : () => _openAnnounceSheet(selectedCorridor),
+              ),
+              if (disableReason != null) ...[
+                const SizedBox(height: 8),
+                Row(
+                  key: const Key('announce_disabled_reason'),
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.info_outline_rounded,
+                      size: 14,
+                      color: AppTheme.warningFg,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        disableReason,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.warningFg,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              if (selectedCorridor != null &&
+                  selectedCorridor.totalWaiting > 0) ...[
+                const SizedBox(height: 16),
+                _buildPeakWindowCard(selectedCorridor),
+              ],
+              const SizedBox(height: 14),
+              Text(
+                _tr('info_only_notice'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+              ),
+            ],
+          ),
+        );
       },
     );
   }
@@ -1075,11 +1041,13 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             showCheckmark: false,
             selectedColor: AppTheme.brandTeal,
             backgroundColor: AppTheme.surfaceWhite,
-            side: BorderSide(color: isToday ? AppTheme.brandTeal : AppTheme.borderSlate),
+            side: BorderSide(
+              color: isToday ? AppTheme.brandTeal : AppTheme.borderSlate,
+            ),
             labelStyle: TextStyle(
-              color: isToday ? AppTheme.onAccent : AppTheme.textPrimary,
-              fontWeight: FontWeight.w800,
-              fontSize: 12,
+              color: isToday ? Colors.white : AppTheme.textPrimary,
+              fontWeight: FontWeight.w500,
+              fontSize: 13,
             ),
             onSelected: (_) => _selectDemandDate(now),
           ),
@@ -1091,11 +1059,13 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             showCheckmark: false,
             selectedColor: AppTheme.brandTeal,
             backgroundColor: AppTheme.surfaceWhite,
-            side: BorderSide(color: isTomorrow ? AppTheme.brandTeal : AppTheme.borderSlate),
+            side: BorderSide(
+              color: isTomorrow ? AppTheme.brandTeal : AppTheme.borderSlate,
+            ),
             labelStyle: TextStyle(
-              color: isTomorrow ? AppTheme.onAccent : AppTheme.textPrimary,
-              fontWeight: FontWeight.w800,
-              fontSize: 12,
+              color: isTomorrow ? Colors.white : AppTheme.textPrimary,
+              fontWeight: FontWeight.w500,
+              fontSize: 13,
             ),
             onSelected: (_) => _selectDemandDate(tomorrow),
           ),
@@ -1105,16 +1075,19 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             avatar: Icon(
               Icons.calendar_today_outlined,
               size: 14,
-              color: isCustom ? AppTheme.onAccent : AppTheme.brandTeal,
+              color: isCustom ? Colors.white : AppTheme.brandTeal,
             ),
-            backgroundColor: isCustom ? AppTheme.brandTeal : AppTheme.surfaceWhite,
-            side: BorderSide(color: isCustom ? AppTheme.brandTeal : AppTheme.borderSlate),
+            backgroundColor:
+                isCustom ? AppTheme.brandTeal : AppTheme.surfaceWhite,
+            side: BorderSide(
+              color: isCustom ? AppTheme.brandTeal : AppTheme.borderSlate,
+            ),
             label: Text(
               isCustom ? _formatApiDate(_selectedDate) : _tr('pick_date_label'),
               style: TextStyle(
-                color: isCustom ? AppTheme.onAccent : AppTheme.textPrimary,
-                fontWeight: FontWeight.w700,
-                fontSize: 12,
+                color: isCustom ? Colors.white : AppTheme.textPrimary,
+                fontWeight: FontWeight.w500,
+                fontSize: 13,
               ),
             ),
             onPressed: _pickDemandDate,
@@ -1134,234 +1107,457 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
           : _tr('flagged_status'),
       tone: profile.canAnnounceTrip ? StatusTone.success : StatusTone.danger,
     );
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // Large text or a narrow page leaves no room beside the name.
-            final textScale = MediaQuery.textScalerOf(context).scale(12) / 12;
-            final badgeBesideName = constraints.maxWidth / textScale >= 350;
-            final identity = Row(
-              children: [
-                CircleAvatar(
-                  radius: 20,
-                  backgroundColor: AppTheme.mintSurface,
-                  child: Text(
-                    profile.driver.initials,
-                    style: const TextStyle(
-                      color: AppTheme.primaryTeal,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Large text or a narrow page leaves no room beside the name.
+          final textScale = MediaQuery.textScalerOf(context).scale(12) / 12;
+          final badgeBesideName = constraints.maxWidth / textScale >= 350;
+          final identity = Row(
+            children: [
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: AppTheme.pale,
+                child: Text(
+                  profile.driver.initials,
+                  style: const TextStyle(
+                    color: AppTheme.brandTeal,
+                    fontWeight: FontWeight.w500,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      profile.driver.name,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w500,
+                        fontSize: 16,
+                        color: AppTheme.textPrimary,
+                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        profile.driver.name,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                          color: AppTheme.textPrimary,
-                        ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w400,
+                        color: AppTheme.textMuted,
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                if (badgeBesideName) ...[
-                  const SizedBox(width: 8),
-                  badge,
-                ],
-              ],
-            );
-            if (badgeBesideName) return identity;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                identity,
-                const SizedBox(height: 10),
+              ),
+              if (badgeBesideName) ...[
+                const SizedBox(width: 8),
                 badge,
               ],
-            );
-          },
-        ),
+            ],
+          );
+          if (badgeBesideName) return identity;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              identity,
+              const SizedBox(height: 10),
+              badge,
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildDemandRoadCard(CorridorDemand corridor) {
+    final outbound = corridor.outbound;
+    final returnDir = corridor.returnDirection;
+    final seatCapacity = _profile?.primaryVehicle?.seatCapacity ?? 0;
+    final headingText = _isSameCalendarDay(_selectedDate, DateTime.now())
+        ? _tr('corridor_demand_today')
+        : '${_tr('corridor_demand_today').split('·').first.trim()} · ${_formatApiDate(_selectedDate)}';
+    final fareText =
+        '${corridor.officialFareEtb.toStringAsFixed(0)} ETB ${_tr('mol_short')}';
+    final roadLabel = _tr('demand_road_label')
+        .replaceAll('{a}', '${outbound.totalWaiting}')
+        .replaceAll('{from}', outbound.origin)
+        .replaceAll('{b}', '${returnDir.totalWaiting}')
+        .replaceAll('{to}', returnDir.origin);
+
+    return _SoftCard(
+      key: const Key('demand_road_card'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 3,
+                child: Text(
+                  headingText,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: AppTheme.textMuted,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: Text(
+                  fareText,
+                  textAlign: TextAlign.end,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: AppTheme.brandTeal,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _DemandDirectionColumn(
+                  badgeLabel: '↗ ${_tr('outbound')}',
+                  isOutbound: true,
+                  waitingLabel: _tr('waiting'),
+                  reservedLabel: _tr('reserved_word'),
+                  openLabel: _tr('open_word'),
+                  direction: outbound,
+                  seatCapacity: seatCapacity,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _DemandDirectionColumn(
+                  badgeLabel: '↘ ${_tr('return_dir')}',
+                  isOutbound: false,
+                  waitingLabel: _tr('waiting'),
+                  reservedLabel: _tr('reserved_word'),
+                  openLabel: _tr('open_word'),
+                  direction: returnDir,
+                  seatCapacity: seatCapacity,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          DemandRoad(
+            outboundWaiting: outbound.totalWaiting,
+            returnWaiting: returnDir.totalWaiting,
+            semanticLabel: roadLabel,
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 12,
+            runSpacing: 4,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              Text(
+                '${outbound.origin} → ${outbound.destination}',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w400,
+                  color: AppTheme.textMuted,
+                ),
+              ),
+              Text(
+                '${returnDir.origin} → ${returnDir.destination}',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w400,
+                  color: AppTheme.textMuted,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildEmptyDemandCard(List<CorridorDemand> corridors) {
-    return Card(
+    return _SoftCard(
       key: const Key('empty_demand_card'),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
-        child: Column(
-          children: [
-            Container(
-              width: 50,
-              height: 50,
-              decoration: const BoxDecoration(
-                color: AppTheme.mintSurface,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.search_off_rounded, color: AppTheme.primaryTeal),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+      child: Column(
+        children: [
+          Container(
+            width: 50,
+            height: 50,
+            decoration: const BoxDecoration(
+              color: AppTheme.mintSurface,
+              shape: BoxShape.circle,
             ),
-            const SizedBox(height: 12),
-            Text(
-              _tr('empty_demand_title'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: AppTheme.textPrimary,
-              ),
+            child: const Icon(Icons.search_off_rounded, color: AppTheme.primaryTeal),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            _tr('empty_demand_title'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.textPrimary,
             ),
-            const SizedBox(height: 6),
-            Text(
-              _tr('empty_demand_body'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
-            ),
-            const SizedBox(height: 16),
-            PrimaryButton(
-              label: _tr('refresh_demand_btn'),
-              variant: PrimaryButtonVariant.outlined,
-              onPressed: _loadDashboard,
-            ),
-            if (corridors.length > 1) ...[
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: () {
-                  setState(() {
-                    _selectedCorridorIndex = (_selectedCorridorIndex + 1) % corridors.length;
-                  });
-                },
-                child: Text(
-                  '${_tr('switch_to_prefix')} ${corridors[(_selectedCorridorIndex + 1) % corridors.length].label} →',
-                  style: const TextStyle(
-                    color: AppTheme.primaryTeal,
-                    fontWeight: FontWeight.w700,
-                  ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            _tr('empty_demand_body'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+          ),
+          const SizedBox(height: 16),
+          PrimaryButton(
+            label: _tr('refresh_demand_btn'),
+            variant: PrimaryButtonVariant.outlined,
+            onPressed: _loadDashboard,
+          ),
+          if (corridors.length > 1) ...[
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () {
+                setState(() {
+                  _selectedCorridorIndex =
+                      (_selectedCorridorIndex + 1) % corridors.length;
+                });
+              },
+              child: Text(
+                '${_tr('switch_to_prefix')} ${corridors[(_selectedCorridorIndex + 1) % corridors.length].label} →',
+                style: const TextStyle(
+                  color: AppTheme.primaryTeal,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
-            ],
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
 
   Widget _buildPeakWindowCard(CorridorDemand corridor) {
-    final peakSlot = corridor.outbound.timeWindows.isNotEmpty
-        ? corridor.outbound.timeWindows.first
-        : null;
+    final windows = corridor.outbound.timeWindows;
     final capacity = _profile?.primaryVehicle?.seatCapacity;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: double.infinity,
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    _tr('next_peak_window'),
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.5,
-                      color: AppTheme.textMuted,
-                    ),
-                  ),
-                  StatusBadge(
-                    label: corridor.totalWaiting >= 20
-                        ? _tr('high_demand')
-                        : _tr('moderate_demand'),
-                    tone: corridor.totalWaiting >= 20
-                        ? StatusTone.info
-                        : StatusTone.neutral,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    var maxWaiting = 0;
+    var peakIndex = 0;
+    for (var i = 0; i < windows.length; i++) {
+      if (windows[i].totalWaiting > maxWaiting) {
+        maxWaiting = windows[i].totalWaiting;
+        peakIndex = i;
+      }
+    }
+    // The named window and the highlighted bar must be the same one.
+    final peakSlot = windows.isNotEmpty ? windows[peakIndex] : null;
+
+    return _SoftCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Flexible(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        (peakSlot != null && peakSlot.label.trim().isNotEmpty)
-                            ? peakSlot.label
-                            : '—',
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                      ),
-                      Text(
-                        corridor.outbound.origin,
-                        style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
-                      ),
-                    ],
+                Text(
+                  _tr('next_peak_window'),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: AppTheme.textMuted,
                   ),
                 ),
-                if (capacity != null && capacity > 0) ...[
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      '$capacity ${_tr('seats_word')}',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-                    ),
-                  ),
-                ],
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        '${corridor.officialFareEtb.toStringAsFixed(0)} ETB',
-                        textAlign: TextAlign.end,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                          color: AppTheme.primaryTeal,
-                        ),
-                      ),
-                      Text(
-                        corridor.outbound.destination,
-                        textAlign: TextAlign.end,
-                        style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
-                      ),
-                    ],
-                  ),
+                StatusBadge(
+                  label: corridor.totalWaiting >= 20
+                      ? _tr('high_demand')
+                      : _tr('moderate_demand'),
+                  tone: corridor.totalWaiting >= 20
+                      ? StatusTone.info
+                      : StatusTone.neutral,
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      (peakSlot != null && peakSlot.label.trim().isNotEmpty)
+                          ? peakSlot.label
+                          : '—',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w500,
+                        fontSize: 16,
+                        color: AppTheme.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      corridor.outbound.origin,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (capacity != null && capacity > 0) ...[
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    '$capacity ${_tr('seats_word')}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(width: 8),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      '${corridor.officialFareEtb.toStringAsFixed(0)} ETB',
+                      textAlign: TextAlign.end,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 15,
+                        color: AppTheme.primaryTeal,
+                      ),
+                    ),
+                    Text(
+                      corridor.outbound.destination,
+                      textAlign: TextAlign.end,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (windows.length >= 2) ...[
+            const SizedBox(height: 14),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (var i = 0; i < windows.length; i++)
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        left: i == 0 ? 0 : 3,
+                        right: i == windows.length - 1 ? 0 : 3,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            height: 58,
+                            child: Align(
+                              alignment: Alignment.bottomCenter,
+                              child: FractionallySizedBox(
+                                heightFactor: maxWaiting > 0
+                                    ? math.max(
+                                        0.06,
+                                        math.min(
+                                          1.0,
+                                          windows[i].totalWaiting / maxWaiting,
+                                        ),
+                                      )
+                                    : 0.06,
+                                widthFactor: 1.0,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: (maxWaiting > 0 && i == peakIndex)
+                                        ? AppTheme.accentAmber
+                                        : AppTheme.pale,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              windows[i].label,
+                              maxLines: 1,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w400,
+                                color: AppTheme.textMuted,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
 }
 
-class _DirectionDemandCard extends StatelessWidget {
+class _SoftCard extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  const _SoftCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(20),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceWhite,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.heroDarkTeal.withValues(alpha: 0.10),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
+class _DemandDirectionColumn extends StatelessWidget {
   final String badgeLabel;
   final bool isOutbound;
   final String waitingLabel;
@@ -1370,7 +1566,7 @@ class _DirectionDemandCard extends StatelessWidget {
   final DirectionDemand direction;
   final int seatCapacity;
 
-  const _DirectionDemandCard({
+  const _DemandDirectionColumn({
     required this.badgeLabel,
     required this.isOutbound,
     required this.waitingLabel,
@@ -1382,89 +1578,93 @@ class _DirectionDemandCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accentColor = isOutbound ? AppTheme.brandTeal : AppTheme.warningFg;
+    final badgeFg = isOutbound ? AppTheme.brandTeal : AppTheme.warningFg;
     final badgeBg = isOutbound ? AppTheme.mintSurface : AppTheme.warningBg;
+    final crossAxis =
+        isOutbound ? CrossAxisAlignment.start : CrossAxisAlignment.end;
+    final textAlign = isOutbound ? TextAlign.start : TextAlign.end;
+    final boxAlign = isOutbound
+        ? AlignmentDirectional.centerStart
+        : AlignmentDirectional.centerEnd;
 
-    return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: isOutbound ? AppTheme.mintBorder : AppTheme.borderSlate,
+    return Column(
+      crossAxisAlignment: crossAxis,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: badgeBg,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            badgeLabel,
+            textAlign: textAlign,
+            style: TextStyle(
+              color: badgeFg,
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
         ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: badgeBg,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                badgeLabel,
-                style: TextStyle(
-                  color: accentColor,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
+        const SizedBox(height: 10),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: boxAlign,
+          child: Text(
+            '${direction.totalWaiting}',
+            style: TextStyle(
+              fontSize: 60,
+              fontWeight: FontWeight.w300,
+              height: 1.0,
+              color: isOutbound ? AppTheme.textPrimary : AppTheme.textMuted,
             ),
-            const SizedBox(height: 8),
-            Text(
-              '${direction.origin} → ${direction.destination}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(
-                  '${direction.totalWaiting}',
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.textPrimary,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(
-                    waitingLabel,
-                    style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
-                  ),
-                ),
-              ],
-            ),
-            if (seatCapacity > 0) ...[
-              const SizedBox(height: 6),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(999),
-                child: LinearProgressIndicator(
-                  value: (direction.totalWaiting / seatCapacity).clamp(0.0, 1.0),
-                  minHeight: 5,
-                  backgroundColor: AppTheme.elevatedSurface,
-                  valueColor: AlwaysStoppedAnimation<Color>(accentColor),
-                ),
-              ),
-            ],
-            const SizedBox(height: 8),
-            Text(
-              '${direction.reservedSeats} $reservedLabel · ${direction.requestedSeats} $openLabel',
-              style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
-            ),
-          ],
+          ),
         ),
-      ),
+        const SizedBox(height: 4),
+        Text(
+          waitingLabel,
+          textAlign: textAlign,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w400,
+            color: AppTheme.textMuted,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          direction.origin,
+          textAlign: textAlign,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w500,
+            color: AppTheme.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          '${direction.reservedSeats} $reservedLabel · ${direction.requestedSeats} $openLabel',
+          textAlign: textAlign,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w400,
+            color: AppTheme.textMuted,
+          ),
+        ),
+        if (seatCapacity > 0) ...[
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              value: (direction.totalWaiting / seatCapacity).clamp(0.0, 1.0),
+              minHeight: 5,
+              backgroundColor: AppTheme.elevatedSurface,
+              valueColor: AlwaysStoppedAnimation<Color>(
+                isOutbound ? AppTheme.brandTeal : AppTheme.textMuted,
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -1485,10 +1685,10 @@ class _DirectionTab extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 9),
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
         decoration: BoxDecoration(
           color: selected ? AppTheme.brandTeal : Colors.transparent,
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Text(
           label,
@@ -1497,8 +1697,8 @@ class _DirectionTab extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 13,
-            fontWeight: FontWeight.w800,
-            color: selected ? AppTheme.onAccent : AppTheme.textSecondary,
+            fontWeight: FontWeight.w500,
+            color: selected ? Colors.white : AppTheme.textSecondary,
           ),
         ),
       ),
@@ -1540,9 +1740,9 @@ class _CorridorChip extends StatelessWidget {
             child: Text(
               label,
               style: TextStyle(
-                color: selected ? AppTheme.onAccent : AppTheme.textPrimary,
-                fontWeight: FontWeight.w800,
-                fontSize: 12,
+                color: selected ? Colors.white : AppTheme.textPrimary,
+                fontWeight: FontWeight.w500,
+                fontSize: 13,
               ),
             ),
           ),
