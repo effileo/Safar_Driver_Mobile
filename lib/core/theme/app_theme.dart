@@ -11,7 +11,14 @@ class AppTheme {
   static const Color heroDarkTeal = Color(0xFF0B3D37);
   static const Color heroTealAccent = Color(0xFFCFE7E0);
   static const Color accentAmber = Color(0xFFF2A531);
-  static const Color canvasBg = Color(0xFFF5FAF8);
+  static const Color canvasBg = Color(0xFFFBF6EC);
+  static const Color sand = Color(0xFFEFE6D3);
+  static const Color sandLine = Color(0xFFD8CDB6);
+  static const Color coral = Color(0xFFD9583B);
+  /// Coral dark enough for small text on cream or white.
+  static const Color coralText = Color(0xFFAF3E24);
+  /// Small text on amber.
+  static const Color onAmber = Color(0xFF4F3104);
   static const Color surfaceWhite = Colors.white;
   static const Color elevatedSurface = Color(0xFFEAF4F1);
   static const Color mintSurface = Color(0xFFE6F3EF);

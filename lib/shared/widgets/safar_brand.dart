@@ -307,6 +307,7 @@ class SafarLogo extends StatelessWidget {
   final String semanticLabel;
   final double height;
   final Color dash;
+  final Color color;
 
   const SafarLogo({
     super.key,
@@ -314,6 +315,7 @@ class SafarLogo extends StatelessWidget {
     required this.semanticLabel,
     this.height = 34,
     this.dash = AppTheme.mist,
+    this.color = AppTheme.brandTeal,
   });
 
   @override
@@ -330,7 +332,7 @@ class SafarLogo extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: AppTheme.brandTeal,
+                    color: color,
                     fontSize: height * 0.62,
                     fontWeight: FontWeight.w600,
                     height: 1.0,
@@ -339,7 +341,7 @@ class SafarLogo extends StatelessWidget {
               ),
             ],
           )
-        : SafarWordmark(height: height, dash: dash);
+        : SafarWordmark(height: height, color: color, dash: dash);
 
     return Semantics(
       label: semanticLabel,
