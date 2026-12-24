@@ -1103,6 +1103,8 @@ void main() {
         ),
         findsOneWidget,
       );
+      // White text needs the dark message background from the theme.
+      expect(tester.widget<SnackBar>(find.byType(SnackBar)).backgroundColor, isNull);
       expect(
         find.text('Total delay: +75 min • New departure: Dec 24, 03:06'),
         findsOneWidget,

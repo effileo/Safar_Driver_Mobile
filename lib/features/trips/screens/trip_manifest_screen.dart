@@ -153,7 +153,6 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        backgroundColor: AppTheme.elevatedSurface,
         content: Text(message),
       ),
     );
