@@ -382,6 +382,7 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
   void Function(bool isReachable)? _previousOnServerReachabilityChanged;
   final List<int> _tabRefreshSignals = <int>[0, 0, 0, 0];
   final Set<int> _dirtyTabs = <int>{};
+  final ValueNotifier<int> _liveTick = ValueNotifier<int>(0);
   final ValueNotifier<int> _announceSignal = ValueNotifier<int>(0);
   final ValueNotifier<DemandFocus?> _demandFocus =
       ValueNotifier<DemandFocus?>(null);
@@ -436,7 +437,7 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
         lifecycle == null || lifecycle == AppLifecycleState.resumed;
     unawaited(_alertsController.refresh());
     if (_isInForeground) {
-      _startAlertsTimer();
+      _startForegroundRefreshTimer();
     }
 
     if (widget.forceOffline == null) {
@@ -494,13 +495,7 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
     _isServerUnreachable = false;
     _isServerUnreachableNotifier.value = false;
     unawaited(_alertsController.refresh());
-    setState(() {
-      for (var i = 0; i < _tabRefreshSignals.length; i++) {
-        if (i != _tab) {
-          _dirtyTabs.add(i);
-        }
-      }
-    });
+    _tickLiveRefresh();
   }
 
   /// Applies a connectivity state change and, on an offline → online
@@ -538,18 +533,29 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
     unawaited(_warmCachesInBackground());
   }
 
-  void _startAlertsTimer() {
+  void _tickLiveRefresh() {
+    if (!mounted || _isOffline || _isServerUnreachable) return;
+    _liveTick.value++;
+    for (var i = 0; i < _tabRefreshSignals.length; i++) {
+      if (i != _tab) {
+        _dirtyTabs.add(i);
+      }
+    }
+  }
+
+  void _startForegroundRefreshTimer() {
     _alertsTimer?.cancel();
     _alertsTimer = Timer.periodic(
       const Duration(seconds: 60),
       (_) {
-        if (!mounted || !_isInForeground) return;
+        if (!mounted || !_isInForeground || _isOffline) return;
         unawaited(_alertsController.refresh());
+        _tickLiveRefresh();
       },
     );
   }
 
-  void _stopAlertsTimer() {
+  void _stopForegroundRefreshTimer() {
     _alertsTimer?.cancel();
     _alertsTimer = null;
   }
@@ -559,13 +565,14 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       final cameFromBackground = !_isInForeground;
       _isInForeground = true;
-      _startAlertsTimer();
-      if (cameFromBackground) {
+      _startForegroundRefreshTimer();
+      if (cameFromBackground && !_isOffline) {
         unawaited(_alertsController.refresh());
+        _tickLiveRefresh();
       }
     } else {
       _isInForeground = false;
-      _stopAlertsTimer();
+      _stopForegroundRefreshTimer();
     }
   }
 
@@ -652,11 +659,12 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _stopAlertsTimer();
+    _stopForegroundRefreshTimer();
     _alertsController.dispose();
     widget.apiClient.onServerReachabilityChanged =
         _previousOnServerReachabilityChanged;
     _connectivitySub?.cancel();
+    _liveTick.dispose();
     _announceSignal.dispose();
     _demandFocus.dispose();
     _isOfflineNotifier.dispose();
@@ -743,6 +751,8 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
         onOpenUssdSimulator: _openUssdSimulator,
         isOffline: _isOffline,
         isOfflineListenable: _isOfflineNotifier,
+        isServerUnreachableListenable: _isServerUnreachableNotifier,
+        liveTick: _liveTick,
       ),
       routeName: AppRoutes.tripManifest,
     );
@@ -795,6 +805,9 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
         focusListenable: _demandFocus,
         isOffline: _isOffline,
         isOfflineListenable: _isOfflineNotifier,
+        isServerUnreachableListenable: _isServerUnreachableNotifier,
+        liveTick: _liveTick,
+        isActiveTab: _tab == 0,
       ),
       AssignedTripsScreen(
         tripService: _tripService,
@@ -805,6 +818,8 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
         isOffline: _isOffline,
         isOfflineListenable: _isOfflineNotifier,
         isServerUnreachableListenable: _isServerUnreachableNotifier,
+        liveTick: _liveTick,
+        isActiveTab: _tab == 1,
       ),
       CheckoutSummaryScreen(
         earningsService: _earningsService,
@@ -813,6 +828,8 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
         isOffline: _isOffline,
         isOfflineListenable: _isOfflineNotifier,
         isServerUnreachableListenable: _isServerUnreachableNotifier,
+        liveTick: _liveTick,
+        isActiveTab: _tab == 2,
       ),
       VehicleStatusScreen(
         vehicleService: _vehicleService,
@@ -822,6 +839,8 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
         isOffline: _isOffline,
         isOfflineListenable: _isOfflineNotifier,
         isServerUnreachableListenable: _isServerUnreachableNotifier,
+        liveTick: _liveTick,
+        isActiveTab: _tab == 3,
       ),
     ];
 

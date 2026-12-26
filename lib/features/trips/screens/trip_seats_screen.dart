@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/ethiopian_time.dart';
+import '../../../shared/live_refresh.dart';
 import '../../../shared/widgets/highland.dart';
 import '../../../shared/widgets/language_switcher.dart';
 import '../../../shared/widgets/saved_data_notice.dart';
@@ -23,7 +25,10 @@ class TripSeatsScreen extends StatefulWidget {
   final DateTime? cachedAt;
   final LanguageController languageController;
   final Future<TripManifestResponse?> Function()? onRefresh;
+  final Future<TripManifestResponse?> Function()? onSilentRefresh;
   final DateTime Function()? clock;
+  final ValueListenable<int>? liveTick;
+  final ValueListenable<bool>? isServerUnreachableListenable;
 
   const TripSeatsScreen({
     super.key,
@@ -33,21 +38,34 @@ class TripSeatsScreen extends StatefulWidget {
     this.cachedAt,
     required this.languageController,
     this.onRefresh,
+    this.onSilentRefresh,
     this.clock,
+    this.liveTick,
+    this.isServerUnreachableListenable,
   });
 
   @override
   State<TripSeatsScreen> createState() => _TripSeatsScreenState();
 }
 
-class _TripSeatsScreenState extends State<TripSeatsScreen> {
+class _TripSeatsScreenState extends State<TripSeatsScreen>
+    with LiveRefreshMixin<TripSeatsScreen> {
   late DriverTripModel _trip;
   late List<ManifestPassengerItem> _manifest;
   late bool _isFromCache;
   DateTime? _cachedAt;
+  DateTime? _liveLoadedAt;
+  bool _staleDueToUnreachable = false;
   bool _isRefreshing = false;
   int? _selectedSeat;
+  int _loadToken = 0;
   final GlobalKey _detailKey = GlobalKey();
+
+  @override
+  ValueListenable<int>? get liveTickListenable => widget.liveTick;
+
+  @override
+  bool get isLoadingData => _isRefreshing;
 
   @override
   void initState() {
@@ -56,24 +74,93 @@ class _TripSeatsScreenState extends State<TripSeatsScreen> {
     _manifest = widget.manifest;
     _isFromCache = widget.isFromCache;
     _cachedAt = widget.cachedAt;
+    if (!_isFromCache) {
+      _liveLoadedAt = DateTime.now();
+    }
+    widget.isServerUnreachableListenable
+        ?.addListener(_onServerReachabilityChanged);
+    if ((widget.isServerUnreachableListenable?.value ?? false) &&
+        _liveLoadedAt != null &&
+        !_isFromCache) {
+      _staleDueToUnreachable = true;
+    }
   }
 
   @override
   void didUpdateWidget(covariant TripSeatsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.isServerUnreachableListenable !=
+        widget.isServerUnreachableListenable) {
+      oldWidget.isServerUnreachableListenable
+          ?.removeListener(_onServerReachabilityChanged);
+      widget.isServerUnreachableListenable
+          ?.addListener(_onServerReachabilityChanged);
+      if ((widget.isServerUnreachableListenable?.value ?? false) &&
+          _liveLoadedAt != null &&
+          !_isFromCache) {
+        _staleDueToUnreachable = true;
+      }
+    }
     if (widget.trip != oldWidget.trip ||
         widget.manifest != oldWidget.manifest ||
         widget.isFromCache != oldWidget.isFromCache ||
         widget.cachedAt != oldWidget.cachedAt) {
+      final previousSelected = _selectedSeat;
+      final wasOccupied = previousSelected != null &&
+          _manifest.any((item) => item.seatNo == previousSelected);
       _trip = widget.trip;
       _manifest = widget.manifest;
       _isFromCache = widget.isFromCache;
       _cachedAt = widget.cachedAt;
-      if (_selectedSeat != null &&
-          (_selectedSeat! < 1 || _selectedSeat! > _trip.capacity)) {
-        _selectedSeat = null;
+      if (!_isFromCache) {
+        _liveLoadedAt = DateTime.now();
+        _staleDueToUnreachable = false;
       }
+      _clearSelectedSeatIfNeeded(previousSelected, wasOccupied);
     }
+  }
+
+  void _onServerReachabilityChanged() {
+    if (!mounted) return;
+    if ((widget.isServerUnreachableListenable?.value ?? false) &&
+        _liveLoadedAt != null &&
+        !_isFromCache) {
+      setState(() => _staleDueToUnreachable = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.isServerUnreachableListenable
+        ?.removeListener(_onServerReachabilityChanged);
+    super.dispose();
+  }
+
+  void _clearSelectedSeatIfNeeded(int? previousSelected, bool wasOccupied) {
+    if (previousSelected == null) return;
+    final outOfRange =
+        previousSelected < 1 || previousSelected > _trip.capacity;
+    final isNowFree = !_manifest.any((item) => item.seatNo == previousSelected);
+    if (outOfRange || (wasOccupied && isNowFree)) {
+      _selectedSeat = null;
+    }
+  }
+
+  void _applyManifestUpdate(TripManifestResponse updated) {
+    final previousSelected = _selectedSeat;
+    final wasOccupied = previousSelected != null &&
+        _manifest.any((item) => item.seatNo == previousSelected);
+    setState(() {
+      _trip = updated.trip;
+      _manifest = updated.manifest;
+      _isFromCache = updated.isFromCache;
+      _cachedAt = updated.cachedAt;
+      if (!updated.isFromCache) {
+        _liveLoadedAt = DateTime.now();
+      }
+      _staleDueToUnreachable = false;
+      _clearSelectedSeatIfNeeded(previousSelected, wasOccupied);
+    });
   }
 
   DateTime _now() => widget.clock?.call() ?? DateTime.now();
@@ -94,26 +181,34 @@ class _TripSeatsScreenState extends State<TripSeatsScreen> {
   Future<void> _handleRefresh() async {
     final refresh = widget.onRefresh;
     if (refresh == null || _isRefreshing) return;
+    final token = ++_loadToken;
     setState(() => _isRefreshing = true);
     try {
       final updated = await refresh();
-      if (!mounted) return;
+      if (!mounted || token != _loadToken) return;
       if (updated != null) {
-        setState(() {
-          _trip = updated.trip;
-          _manifest = updated.manifest;
-          _isFromCache = updated.isFromCache;
-          _cachedAt = updated.cachedAt;
-          if (_selectedSeat != null &&
-              (_selectedSeat! < 1 || _selectedSeat! > _trip.capacity)) {
-            _selectedSeat = null;
-          }
-        });
+        _applyManifestUpdate(updated);
       }
     } finally {
-      if (mounted) {
+      if (mounted && token == _loadToken) {
         setState(() => _isRefreshing = false);
       }
+    }
+  }
+
+  @override
+  Future<void> refreshSilently() async {
+    final silentRefresh = widget.onSilentRefresh ?? widget.onRefresh;
+    if (silentRefresh == null || !mounted) return;
+    final token = _loadToken;
+    try {
+      final updated = await silentRefresh();
+      if (!mounted || token != _loadToken || updated == null) return;
+      final hasLiveOnScreen = _liveLoadedAt != null && !_isFromCache;
+      if (updated.isFromCache && hasLiveOnScreen) return;
+      _applyManifestUpdate(updated);
+    } catch (_) {
+      // Silent refresh preserves existing screen state without showing errors.
     }
   }
 
@@ -268,10 +363,10 @@ class _TripSeatsScreenState extends State<TripSeatsScreen> {
                   padding: EdgeInsets.only(bottom: 12),
                   child: LinearProgressIndicator(minHeight: 2),
                 ),
-              if (_isFromCache) ...[
+              if (_isFromCache || _staleDueToUnreachable) ...[
                 SavedDataNotice(
                   key: const Key('seats_saved_data_notice'),
-                  cachedAt: _cachedAt,
+                  cachedAt: _isFromCache ? _cachedAt : _liveLoadedAt,
                   languageController: widget.languageController,
                   onRefresh: widget.onRefresh == null ? null : _handleRefresh,
                   isLoading: _isRefreshing,

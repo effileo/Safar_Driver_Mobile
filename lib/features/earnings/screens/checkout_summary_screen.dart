@@ -7,6 +7,7 @@ import '../../../core/l10n/app_localizations.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/ethiopian_time.dart';
+import '../../../shared/live_refresh.dart';
 import '../../../shared/widgets/highland.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/saved_data_notice.dart';
@@ -28,6 +29,10 @@ class CheckoutSummaryScreen extends StatefulWidget {
   final ValueListenable<bool>? isOfflineListenable;
   final ValueListenable<bool>? isServerUnreachableListenable;
 
+  /// Shell foreground/resume tick and whether this tab is currently visible.
+  final ValueListenable<int>? liveTick;
+  final bool isActiveTab;
+
   const CheckoutSummaryScreen({
     super.key,
     this.earningsService,
@@ -37,18 +42,22 @@ class CheckoutSummaryScreen extends StatefulWidget {
     this.isOffline = false,
     this.isOfflineListenable,
     this.isServerUnreachableListenable,
+    this.liveTick,
+    this.isActiveTab = true,
   });
 
   @override
   State<CheckoutSummaryScreen> createState() => _CheckoutSummaryScreenState();
 }
 
-class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
+class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen>
+    with LiveRefreshMixin<CheckoutSummaryScreen> {
   static final NumberFormat _etbFormat = NumberFormat('#,##0.00');
   static final NumberFormat _etbCompactFormat = NumberFormat('#,##0');
 
   late SettlementsResponse _data;
   int _selectedIndex = 0;
+  String? _selectedTripId;
   bool _userPickedTrip = false;
   bool _hasLoadedLiveOnce = false;
   DateTime? _liveLoadedAt;
@@ -56,12 +65,22 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
   bool _isLoading = false;
   String? _errorMessage;
 
+  @override
+  ValueListenable<int>? get liveTickListenable => widget.liveTick;
+
+  @override
+  bool get isActiveTab => widget.isActiveTab;
+
+  @override
+  bool get isLoadingData => _isLoading;
+
   String get _lang => widget.languageController?.lang ?? 'EN';
 
   String _tr(String key) =>
       widget.languageController?.tr(key) ?? AppLocalizations.translate('EN', key);
 
   int _lastRefreshSignal = 0;
+  int _loadToken = 0;
 
   static const SettlementsResponse _emptySettlements = SettlementsResponse(
     totalNetPayoutEtb: 0,
@@ -83,6 +102,9 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
     } else {
       _data = widget.initialData ?? _emptySettlements;
       _selectedIndex = _defaultIndexFor(_data.settlements);
+      if (_data.settlements.isNotEmpty) {
+        _selectedTripId = _data.settlements[_selectedIndex].tripId;
+      }
       _hasLoadedLiveOnce = true;
       if (widget.initialData != null && !widget.initialData!.isFromCache) {
         _liveLoadedAt = DateTime.now();
@@ -171,9 +193,22 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
     super.dispose();
   }
 
+  int _resolveSelectedIndex(List<TripSettlementModel> list) {
+    if (list.isEmpty) return 0;
+    if (_userPickedTrip) {
+      if (_selectedTripId != null) {
+        final matched = list.indexWhere((s) => s.tripId == _selectedTripId);
+        if (matched >= 0) return matched;
+      }
+      if (_selectedIndex < list.length) return _selectedIndex;
+    }
+    return _defaultIndexFor(list);
+  }
+
   Future<void> _loadSettlements() async {
     final service = widget.earningsService;
     if (service == null) return;
+    final token = ++_loadToken;
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -181,7 +216,7 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
 
     try {
       final result = await service.fetchSettlements();
-      if (!mounted) return;
+      if (!mounted || token != _loadToken) return;
       setState(() {
         _data = result;
         _hasLoadedLiveOnce = true;
@@ -189,17 +224,45 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
           _liveLoadedAt = DateTime.now();
         }
         _staleDueToUnreachable = false;
-        if (!_userPickedTrip || _selectedIndex >= result.settlements.length) {
-          _selectedIndex = _defaultIndexFor(result.settlements);
+        _selectedIndex = _resolveSelectedIndex(result.settlements);
+        if (result.settlements.isNotEmpty) {
+          _selectedTripId = result.settlements[_selectedIndex].tripId;
         }
       });
     } on ApiException catch (e) {
-      if (!mounted) return;
+      if (!mounted || token != _loadToken) return;
       setState(() => _errorMessage = AppLocalizations.formatApiError(e, _tr));
     } finally {
-      if (mounted) {
+      if (mounted && token == _loadToken) {
         setState(() => _isLoading = false);
       }
+    }
+  }
+
+  @override
+  Future<void> refreshSilently() async {
+    final service = widget.earningsService;
+    if (service == null || !mounted) return;
+    final token = _loadToken;
+    try {
+      final result = await service.fetchSettlements();
+      if (!mounted || token != _loadToken) return;
+      final hasLiveOnScreen = _liveLoadedAt != null && !_data.isFromCache;
+      if (result.isFromCache && hasLiveOnScreen) return;
+      setState(() {
+        _data = result;
+        _hasLoadedLiveOnce = true;
+        if (!result.isFromCache) {
+          _liveLoadedAt = DateTime.now();
+        }
+        _staleDueToUnreachable = false;
+        _selectedIndex = _resolveSelectedIndex(result.settlements);
+        if (result.settlements.isNotEmpty) {
+          _selectedTripId = result.settlements[_selectedIndex].tripId;
+        }
+      });
+    } catch (_) {
+      // Silent refresh preserves existing screen state without showing errors.
     }
   }
 
@@ -419,6 +482,7 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen> {
                     ),
                     onSelected: (_) => setState(() {
                       _selectedIndex = entry.key;
+                      _selectedTripId = entry.value.tripId;
                       _userPickedTrip = true;
                     }),
                   ),

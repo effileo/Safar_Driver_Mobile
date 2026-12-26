@@ -6,6 +6,7 @@ import '../../../core/l10n/app_localizations.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/ethiopian_time.dart';
+import '../../../shared/live_refresh.dart';
 import '../../../shared/widgets/highland.dart';
 import '../../../shared/widgets/saved_data_notice.dart';
 import '../../../shared/widgets/status_badge.dart';
@@ -31,6 +32,10 @@ class AssignedTripsScreen extends StatefulWidget {
   final ValueListenable<bool>? isOfflineListenable;
   final ValueListenable<bool>? isServerUnreachableListenable;
 
+  /// Shell foreground/resume tick and whether this tab is currently visible.
+  final ValueListenable<int>? liveTick;
+  final bool isActiveTab;
+
   const AssignedTripsScreen({
     super.key,
     this.trips = const [],
@@ -43,13 +48,16 @@ class AssignedTripsScreen extends StatefulWidget {
     this.isOffline = false,
     this.isOfflineListenable,
     this.isServerUnreachableListenable,
+    this.liveTick,
+    this.isActiveTab = true,
   });
 
   @override
   State<AssignedTripsScreen> createState() => _AssignedTripsScreenState();
 }
 
-class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
+class _AssignedTripsScreenState extends State<AssignedTripsScreen>
+    with LiveRefreshMixin<AssignedTripsScreen> {
   static const List<String> _filters = [
     'All',
     'Announced',
@@ -118,6 +126,16 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
   }
 
   int _lastRefreshSignal = 0;
+  int _loadToken = 0;
+
+  @override
+  ValueListenable<int>? get liveTickListenable => widget.liveTick;
+
+  @override
+  bool get isActiveTab => widget.isActiveTab;
+
+  @override
+  bool get isLoadingData => _isLoading;
 
   @override
   void didUpdateWidget(covariant AssignedTripsScreen oldWidget) {
@@ -167,6 +185,7 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
   Future<void> _loadTrips() async {
     final service = widget.tripService;
     if (service == null) return;
+    final token = ++_loadToken;
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -174,7 +193,7 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
 
     try {
       final result = await service.fetchDriverTrips();
-      if (!mounted) return;
+      if (!mounted || token != _loadToken) return;
       setState(() {
         _trips = result.trips;
         _isFromCache = result.isFromCache;
@@ -186,12 +205,37 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
       });
       widget.onTripsLoaded?.call(result.trips);
     } on ApiException catch (e) {
-      if (!mounted) return;
+      if (!mounted || token != _loadToken) return;
       setState(() => _errorMessage = AppLocalizations.formatApiError(e, _tr));
     } finally {
-      if (mounted) {
+      if (mounted && token == _loadToken) {
         setState(() => _isLoading = false);
       }
+    }
+  }
+
+  @override
+  Future<void> refreshSilently() async {
+    final service = widget.tripService;
+    if (service == null || !mounted) return;
+    final token = _loadToken;
+    try {
+      final result = await service.fetchDriverTrips();
+      if (!mounted || token != _loadToken) return;
+      final hasLiveOnScreen = _liveLoadedAt != null && !_isFromCache;
+      if (result.isFromCache && hasLiveOnScreen) return;
+      setState(() {
+        _trips = result.trips;
+        _isFromCache = result.isFromCache;
+        _cachedAt = result.cachedAt;
+        if (!result.isFromCache) {
+          _liveLoadedAt = DateTime.now();
+        }
+        _staleDueToUnreachable = false;
+      });
+      widget.onTripsLoaded?.call(result.trips);
+    } catch (_) {
+      // Silent refresh preserves existing screen state without showing errors.
     }
   }
 

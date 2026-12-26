@@ -4,6 +4,7 @@ import '../../../core/l10n/app_localizations.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/ethiopian_time.dart';
+import '../../../shared/live_refresh.dart';
 import '../../../shared/widgets/highland.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/saved_data_notice.dart';
@@ -36,6 +37,11 @@ class DriverHomeScreen extends StatefulWidget {
   /// Current shell offline state and reactive updates.
   final bool isOffline;
   final ValueListenable<bool>? isOfflineListenable;
+  final ValueListenable<bool>? isServerUnreachableListenable;
+
+  /// Shell foreground/resume tick and whether this tab is currently visible.
+  final ValueListenable<int>? liveTick;
+  final bool isActiveTab;
 
   const DriverHomeScreen({
     super.key,
@@ -51,6 +57,9 @@ class DriverHomeScreen extends StatefulWidget {
     this.focusListenable,
     this.isOffline = false,
     this.isOfflineListenable,
+    this.isServerUnreachableListenable,
+    this.liveTick,
+    this.isActiveTab = true,
   });
 
   @override
@@ -70,7 +79,8 @@ class DemandFocus {
   });
 }
 
-class _DriverHomeScreenState extends State<DriverHomeScreen> {
+class _DriverHomeScreenState extends State<DriverHomeScreen>
+    with LiveRefreshMixin<DriverHomeScreen> {
   DriverComplianceProfile? _profile;
   DemandResponse? _demand;
   DemandResponse? _returnDemand;
@@ -80,8 +90,19 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
 
   /// Return day being loaded; the page keeps the old day until it arrives.
   DateTime? _pendingReturnDate;
+  DateTime? _liveLoadedAt;
+  bool _staleDueToUnreachable = false;
   bool _isLoading = false;
   String? _errorMessage;
+
+  @override
+  ValueListenable<int>? get liveTickListenable => widget.liveTick;
+
+  @override
+  bool get isActiveTab => widget.isActiveTab;
+
+  @override
+  bool get isLoadingData => _isLoading;
 
   String get _lang => widget.languageController?.lang ?? 'EN';
 
@@ -95,17 +116,20 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   bool get _isShowingSavedData =>
       (_demand?.isFromCache ?? false) ||
       (_returnDemand?.isFromCache ?? false) ||
-      (_profile?.isFromCache ?? false);
+      (_demand == null && (_profile?.isFromCache ?? false));
 
   DateTime? get _savedCachedAt {
     if (_demand?.isFromCache ?? false) return _demand?.cachedAt;
     if (_returnDemand?.isFromCache ?? false) return _returnDemand?.cachedAt;
-    if (_profile?.isFromCache ?? false) return _profile?.cachedAt;
+    if (_demand == null && (_profile?.isFromCache ?? false)) {
+      return _profile?.cachedAt;
+    }
     return null;
   }
 
   int _lastRefreshSignal = 0;
   int _loadToken = 0;
+  int _routeSelectionToken = 0;
   bool _isAnnounceSheetOpen = false;
 
   @override
@@ -116,6 +140,16 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     _lastRefreshSignal = widget.refreshSignal;
     _profile = widget.initialProfile;
     _demand = widget.initialDemand;
+    if (widget.initialDemand != null && !widget.initialDemand!.isFromCache) {
+      _liveLoadedAt = _now();
+    }
+    widget.isServerUnreachableListenable
+        ?.addListener(_onServerReachabilityChanged);
+    if ((widget.isServerUnreachableListenable?.value ?? false) &&
+        _liveLoadedAt != null &&
+        !_isShowingSavedData) {
+      _staleDueToUnreachable = true;
+    }
     widget.announceSignal?.addListener(_onAnnounceSignal);
     widget.focusListenable?.addListener(_onFocusRequested);
     if (widget.dashboardService != null && widget.initialDemand == null) {
@@ -218,6 +252,18 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   @override
   void didUpdateWidget(covariant DriverHomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.isServerUnreachableListenable !=
+        widget.isServerUnreachableListenable) {
+      oldWidget.isServerUnreachableListenable
+          ?.removeListener(_onServerReachabilityChanged);
+      widget.isServerUnreachableListenable
+          ?.addListener(_onServerReachabilityChanged);
+      if ((widget.isServerUnreachableListenable?.value ?? false) &&
+          _liveLoadedAt != null &&
+          !_isShowingSavedData) {
+        _staleDueToUnreachable = true;
+      }
+    }
     if (oldWidget.announceSignal != widget.announceSignal) {
       oldWidget.announceSignal?.removeListener(_onAnnounceSignal);
       widget.announceSignal?.addListener(_onAnnounceSignal);
@@ -234,8 +280,19 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     }
   }
 
+  void _onServerReachabilityChanged() {
+    if (!mounted) return;
+    if ((widget.isServerUnreachableListenable?.value ?? false) &&
+        _liveLoadedAt != null &&
+        !_isShowingSavedData) {
+      setState(() => _staleDueToUnreachable = true);
+    }
+  }
+
   @override
   void dispose() {
+    widget.isServerUnreachableListenable
+        ?.removeListener(_onServerReachabilityChanged);
     widget.announceSignal?.removeListener(_onAnnounceSignal);
     widget.focusListenable?.removeListener(_onFocusRequested);
     super.dispose();
@@ -290,6 +347,31 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     _openAnnounceSheet(selectedCorridor);
   }
 
+  String? _selectedCorridorKey() {
+    final corridors = _demand?.corridors;
+    if (corridors == null ||
+        _selectedCorridorIndex < 0 ||
+        _selectedCorridorIndex >= corridors.length) {
+      return null;
+    }
+    return corridors[_selectedCorridorIndex].corridorKey;
+  }
+
+  int _resolveCorridorIndex(
+    List<CorridorDemand> corridors,
+    String? previousKey,
+  ) {
+    if (corridors.isEmpty) return 0;
+    if (previousKey != null) {
+      final matched = corridors.indexWhere((c) => c.corridorKey == previousKey);
+      if (matched >= 0) return matched;
+      return 0;
+    }
+    return _selectedCorridorIndex < corridors.length
+        ? _selectedCorridorIndex
+        : 0;
+  }
+
   Future<void> _loadDashboard() async {
     final service = widget.dashboardService;
     if (service == null || !mounted) return;
@@ -313,12 +395,19 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
         returnDemand = await service.fetchDemand(date: requestedReturnDate);
         if (!mounted || token != _loadToken) return;
       }
+      final previousKey = _selectedCorridorKey();
       setState(() {
         _profile = profile;
         _demand = demand;
         _returnDemand = sameReturnDay ? null : returnDemand;
-        if (_selectedCorridorIndex >= demand.corridors.length) {
-          _selectedCorridorIndex = 0;
+        _selectedCorridorIndex = _resolveCorridorIndex(
+          demand.corridors,
+          previousKey,
+        );
+        if (!demand.isFromCache &&
+            (sameReturnDay || !(returnDemand?.isFromCache ?? false))) {
+          _liveLoadedAt = _now();
+          _staleDueToUnreachable = false;
         }
       });
     } on ApiException catch (e) {
@@ -340,6 +429,58 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
       if (mounted && token == _loadToken) {
         setState(() => _isLoading = false);
       }
+    }
+  }
+
+  @override
+  Future<void> refreshSilently() async {
+    final service = widget.dashboardService;
+    if (service == null || !mounted) return;
+    final token = _loadToken;
+    final routeToken = _routeSelectionToken;
+    final requestedDate = _formatApiDate(_selectedDate);
+    final sameReturnDay = _isSameCalendarDay(_selectedDate, _returnDate);
+    final requestedReturnDate = _formatApiDate(_returnDate);
+
+    try {
+      final demand = await service.fetchDemand(date: requestedDate);
+      if (!mounted ||
+          token != _loadToken ||
+          routeToken != _routeSelectionToken) {
+        return;
+      }
+      final hasLiveDemand = _demand != null && !_demand!.isFromCache;
+      if (demand.isFromCache && hasLiveDemand) return;
+
+      DemandResponse? returnDemand;
+      if (!sameReturnDay) {
+        returnDemand = await service.fetchDemand(date: requestedReturnDate);
+        if (!mounted ||
+            token != _loadToken ||
+            routeToken != _routeSelectionToken) {
+          return;
+        }
+        final hasLiveReturn =
+            _returnDemand != null && !_returnDemand!.isFromCache;
+        if (returnDemand.isFromCache && hasLiveReturn) return;
+      }
+
+      final previousKey = _selectedCorridorKey();
+      setState(() {
+        _demand = demand;
+        _returnDemand = sameReturnDay ? null : returnDemand;
+        _selectedCorridorIndex = _resolveCorridorIndex(
+          demand.corridors,
+          previousKey,
+        );
+        if (!demand.isFromCache &&
+            (sameReturnDay || !(returnDemand?.isFromCache ?? false))) {
+          _liveLoadedAt = _now();
+          _staleDueToUnreachable = false;
+        }
+      });
+    } catch (_) {
+      // Silent refresh preserves existing screen state without showing errors.
     }
   }
 
@@ -367,6 +508,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
       setState(() {
         _returnDate = day;
         _returnDemand = returnDemand;
+        if (!returnDemand.isFromCache && !(_demand?.isFromCache ?? false)) {
+          _liveLoadedAt = _now();
+          _staleDueToUnreachable = false;
+        }
       });
     } on ApiException catch (e) {
       if (!mounted || token != _loadToken) return;
@@ -1235,7 +1380,12 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                                                     returnDeparture: addReturn ? retUtc : null,
                                                     offeredSeats: offeredSeats,
                                                   );
-                                                  if (!ctx.mounted) return;
+                                                  _loadToken++;
+                                                  if (!ctx.mounted) {
+                                                    // The form was closed while saving: still show the new trip.
+                                                    if (mounted) await _loadDashboard();
+                                                    return;
+                                                  }
                                                   Navigator.of(ctx).pop();
                                                   widget.onTripPublished?.call(created.trip);
                                                   if (created.returnTrip != null) {
@@ -1472,10 +1622,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
               const LinearProgressIndicator(minHeight: 2),
               const SizedBox(height: 12),
             ],
-            if (isSavedData) ...[
+            if (isSavedData || _staleDueToUnreachable) ...[
               SavedDataNotice(
                 key: const Key('demand_saved_data_notice'),
-                cachedAt: _savedCachedAt,
+                cachedAt: isSavedData ? _savedCachedAt : _liveLoadedAt,
                 languageController: widget.languageController,
                 onRefresh: _loadDashboard,
                 isLoading: _isLoading,
@@ -1513,8 +1663,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                       child: _CorridorChip(
                         label: entry.value.label,
                         selected: selected,
-                        onTap: () =>
-                            setState(() => _selectedCorridorIndex = entry.key),
+                        onTap: () => setState(() {
+                          _routeSelectionToken++;
+                          _selectedCorridorIndex = entry.key;
+                        }),
                       ),
                     );
                   }).toList(),
@@ -1952,6 +2104,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             TextButton(
               onPressed: () {
                 setState(() {
+                  _routeSelectionToken++;
                   _selectedCorridorIndex =
                       (_selectedCorridorIndex + 1) % corridors.length;
                 });

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/live_refresh.dart';
 import '../../../shared/widgets/highland.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/saved_data_notice.dart';
@@ -30,6 +31,10 @@ class VehicleStatusScreen extends StatefulWidget {
   final ValueListenable<bool>? isOfflineListenable;
   final ValueListenable<bool>? isServerUnreachableListenable;
 
+  /// Shell foreground/resume tick and whether this tab is currently visible.
+  final ValueListenable<int>? liveTick;
+  final bool isActiveTab;
+
   const VehicleStatusScreen({
     super.key,
     this.vehicleService,
@@ -40,13 +45,16 @@ class VehicleStatusScreen extends StatefulWidget {
     this.isOffline = false,
     this.isOfflineListenable,
     this.isServerUnreachableListenable,
+    this.liveTick,
+    this.isActiveTab = true,
   });
 
   @override
   State<VehicleStatusScreen> createState() => _VehicleStatusScreenState();
 }
 
-class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
+class _VehicleStatusScreenState extends State<VehicleStatusScreen>
+    with LiveRefreshMixin<VehicleStatusScreen> {
   VehicleComplianceState? _state;
   int _selectedVehicleIndex = 0;
   DateTime? _liveLoadedAt;
@@ -55,6 +63,16 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
   String? _errorMessage;
 
   int _lastRefreshSignal = 0;
+  int _loadToken = 0;
+
+  @override
+  ValueListenable<int>? get liveTickListenable => widget.liveTick;
+
+  @override
+  bool get isActiveTab => widget.isActiveTab;
+
+  @override
+  bool get isLoadingData => _isLoading;
 
   @override
   void initState() {
@@ -115,9 +133,27 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
     super.dispose();
   }
 
+  int _resolveVehicleIndex(
+    DriverComplianceProfile profile,
+    String? previousVehicleId,
+  ) {
+    if (profile.vehicles.isEmpty) return 0;
+    if (previousVehicleId != null) {
+      final matched = profile.vehicles.indexWhere(
+        (v) => v.id == previousVehicleId,
+      );
+      if (matched >= 0) return matched;
+      return 0;
+    }
+    return _selectedVehicleIndex < profile.vehicles.length
+        ? _selectedVehicleIndex
+        : 0;
+  }
+
   Future<void> _loadCompliance() async {
     final service = widget.vehicleService;
     if (service == null) return;
+    final token = ++_loadToken;
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -125,16 +161,22 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
 
     try {
       final result = await service.fetchVehicleCompliance();
-      if (!mounted) return;
+      if (!mounted || token != _loadToken) return;
+      final prevVehicleId =
+          _state == null ? null : _selectedVehicle(_state!.profile)?.id;
       setState(() {
         _state = result;
         if (!result.isFromCache) {
           _liveLoadedAt = DateTime.now();
         }
         _staleDueToUnreachable = false;
+        _selectedVehicleIndex = _resolveVehicleIndex(
+          result.profile,
+          prevVehicleId,
+        );
       });
     } on ApiException catch (e) {
-      if (!mounted) return;
+      if (!mounted || token != _loadToken) return;
       setState(
         () => _errorMessage = AppLocalizations.formatApiError(
           e,
@@ -142,9 +184,38 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
         ),
       );
     } finally {
-      if (mounted) {
+      if (mounted && token == _loadToken) {
         setState(() => _isLoading = false);
       }
+    }
+  }
+
+  @override
+  Future<void> refreshSilently() async {
+    final service = widget.vehicleService;
+    if (service == null || !mounted) return;
+    final token = _loadToken;
+    try {
+      final result = await service.fetchVehicleCompliance();
+      if (!mounted || token != _loadToken) return;
+      final hasLiveOnScreen =
+          _liveLoadedAt != null && !(_state?.isFromCache ?? false);
+      if (result.isFromCache && hasLiveOnScreen) return;
+      final prevVehicleId =
+          _state == null ? null : _selectedVehicle(_state!.profile)?.id;
+      setState(() {
+        _state = result;
+        if (!result.isFromCache) {
+          _liveLoadedAt = DateTime.now();
+        }
+        _staleDueToUnreachable = false;
+        _selectedVehicleIndex = _resolveVehicleIndex(
+          result.profile,
+          prevVehicleId,
+        );
+      });
+    } catch (_) {
+      // Silent refresh preserves existing screen state without showing errors.
     }
   }
 

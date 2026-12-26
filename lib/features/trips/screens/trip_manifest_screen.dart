@@ -4,6 +4,7 @@ import '../../../core/l10n/app_localizations.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/ethiopian_time.dart';
+import '../../../shared/live_refresh.dart';
 import '../../../shared/widgets/highland.dart';
 import '../../../shared/widgets/language_switcher.dart';
 import '../../../shared/widgets/primary_button.dart';
@@ -25,6 +26,8 @@ class TripManifestScreen extends StatefulWidget {
   final DateTime Function()? clock;
   final bool isOffline;
   final ValueListenable<bool>? isOfflineListenable;
+  final ValueListenable<bool>? isServerUnreachableListenable;
+  final ValueListenable<int>? liveTick;
 
   const TripManifestScreen({
     super.key,
@@ -37,29 +40,85 @@ class TripManifestScreen extends StatefulWidget {
     this.clock,
     this.isOffline = false,
     this.isOfflineListenable,
+    this.isServerUnreachableListenable,
+    this.liveTick,
   });
 
   @override
   State<TripManifestScreen> createState() => _TripManifestScreenState();
 }
 
-class _TripManifestScreenState extends State<TripManifestScreen> {
+class _TripManifestScreenState extends State<TripManifestScreen>
+    with LiveRefreshMixin<TripManifestScreen> {
   TripManifestResponse? _manifestData;
+  DateTime? _liveLoadedAt;
+  bool _staleDueToUnreachable = false;
   bool _isLoading = false;
   String? _errorMessage;
+  int _loadToken = 0;
+
+  @override
+  ValueListenable<int>? get liveTickListenable => widget.liveTick;
+
+  @override
+  bool get isLoadingData => _isLoading;
 
   @override
   void initState() {
     super.initState();
     _manifestData = widget.initialManifest;
+    if (widget.initialManifest != null && !widget.initialManifest!.isFromCache) {
+      _liveLoadedAt = DateTime.now();
+    }
+    widget.isServerUnreachableListenable
+        ?.addListener(_onServerReachabilityChanged);
+    if ((widget.isServerUnreachableListenable?.value ?? false) &&
+        _liveLoadedAt != null &&
+        !(_manifestData?.isFromCache ?? false)) {
+      _staleDueToUnreachable = true;
+    }
     if (widget.tripService != null && widget.initialManifest == null) {
       _loadManifest();
     }
   }
 
+  @override
+  void didUpdateWidget(covariant TripManifestScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isServerUnreachableListenable !=
+        widget.isServerUnreachableListenable) {
+      oldWidget.isServerUnreachableListenable
+          ?.removeListener(_onServerReachabilityChanged);
+      widget.isServerUnreachableListenable
+          ?.addListener(_onServerReachabilityChanged);
+      if ((widget.isServerUnreachableListenable?.value ?? false) &&
+          _liveLoadedAt != null &&
+          !(_manifestData?.isFromCache ?? false)) {
+        _staleDueToUnreachable = true;
+      }
+    }
+  }
+
+  void _onServerReachabilityChanged() {
+    if (!mounted) return;
+    if ((widget.isServerUnreachableListenable?.value ?? false) &&
+        _liveLoadedAt != null &&
+        !(_manifestData?.isFromCache ?? false)) {
+      setState(() => _staleDueToUnreachable = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.isServerUnreachableListenable
+        ?.removeListener(_onServerReachabilityChanged);
+    super.dispose();
+  }
+
   Future<void> _loadManifest() async {
     final service = widget.tripService;
     if (service == null) return;
+    final token = ++_loadToken;
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -67,10 +126,16 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
 
     try {
       final result = await service.fetchTripManifest(widget.tripId);
-      if (!mounted) return;
-      setState(() => _manifestData = result);
+      if (!mounted || token != _loadToken) return;
+      setState(() {
+        _manifestData = result;
+        if (!result.isFromCache) {
+          _liveLoadedAt = DateTime.now();
+        }
+        _staleDueToUnreachable = false;
+      });
     } on ApiException catch (e) {
-      if (!mounted) return;
+      if (!mounted || token != _loadToken) return;
       setState(
         () => _errorMessage = AppLocalizations.formatApiError(
           e,
@@ -78,11 +143,37 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
         ),
       );
     } finally {
-      if (mounted) {
+      if (mounted && token == _loadToken) {
         setState(() => _isLoading = false);
       }
     }
   }
+
+  Future<TripManifestResponse?> _fetchManifestSilently() async {
+    final service = widget.tripService;
+    if (service == null || !mounted) return null;
+    final token = _loadToken;
+    try {
+      final result = await service.fetchTripManifest(widget.tripId);
+      if (!mounted || token != _loadToken) return null;
+      final hasLiveOnScreen =
+          _liveLoadedAt != null && !(_manifestData?.isFromCache ?? false);
+      if (result.isFromCache && hasLiveOnScreen) return null;
+      setState(() {
+        _manifestData = result;
+        if (!result.isFromCache) {
+          _liveLoadedAt = DateTime.now();
+        }
+        _staleDueToUnreachable = false;
+      });
+      return result;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> refreshSilently() => _fetchManifestSilently();
 
   bool get _isOffline => widget.isOfflineListenable?.value ?? widget.isOffline;
 
@@ -125,6 +216,7 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
     );
 
     if (updated == null || !mounted) return;
+    _loadToken++;
     widget.onTripUpdated?.call();
     final tr = widget.languageController.tr;
     final String message;
@@ -265,10 +357,10 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
                   padding: EdgeInsets.only(bottom: 12),
                   child: LinearProgressIndicator(minHeight: 2),
                 ),
-              if (isSavedData) ...[
+              if (isSavedData || _staleDueToUnreachable) ...[
                 SavedDataNotice(
                   key: const Key('manifest_saved_data_notice'),
-                  cachedAt: data?.cachedAt,
+                  cachedAt: isSavedData ? data?.cachedAt : _liveLoadedAt,
                   languageController: widget.languageController,
                   onRefresh: _loadManifest,
                   isLoading: _isLoading,
@@ -345,12 +437,18 @@ class _TripManifestScreenState extends State<TripManifestScreen> {
                             cachedAt: currentData.cachedAt,
                             languageController: widget.languageController,
                             clock: widget.clock,
+                            liveTick: widget.liveTick,
+                            isServerUnreachableListenable:
+                                widget.isServerUnreachableListenable,
                             onRefresh: widget.tripService == null
                                 ? null
                                 : () async {
                                     await _loadManifest();
                                     return _manifestData;
                                   },
+                            onSilentRefresh: widget.tripService == null
+                                ? null
+                                : _fetchManifestSilently,
                           ),
                         ),
                       );
