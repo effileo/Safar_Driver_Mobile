@@ -8,22 +8,27 @@ Built to align with the Safar SRS/SDS specifications and the `Fita Alemayehu —
 
 ## Implemented Features
 
-- **Driver Sign-In & Security Lockout (`FR-02`, `FR-18`)**
-  - Station-Operator-onboarded login (`+251...` / `09...` phone normalization + 6-digit PIN), session restoration via `SharedPreferences`, and a 15-minute cooldown view after 5 failed attempts (`ACCOUNT_LOCKED`).
-  - Live **EN / AM / AO** language selector (`English`, `አማርኛ`, `Afaan Oromo`).
-- **Corridor Demand & Intended Trip Announcement (`FR-06`, `FR-07`)**
-  - Read-only **Outbound vs. Return** passenger demand split (`Reserved` vs `Requests`, time windows, official locked MoL fare) plus empty-demand handling.
-  - **Announce Intended Trip** modal bottom sheet (`POST /api/trips`) gated by APR & compliance readiness.
-- **Trips, Manifest Privacy & Delay/Cancel Alerts (`FR-08`, `SRS 3.5 #4`)**
-  - Filterable driver trips (`All`, `Announced`, `Boarding`, `Delayed`, `Flagged`) with `APR` badges.
-  - Passenger manifest showing seat number, passenger name, booking code, and channel (`Mobile` / `*842# USSD`) while **never exposing Chapa/Telebirr payment credentials**.
-  - Delay (`Delayed`) and Cancellation (`Cancelled`) alert sheet triggering `PATCH /api/trips/:id/status`.
-- **Cash Settlement & Vehicle APR Compliance (`FR-05`, `FR-10`)**
-  - Trip-by-trip **Cash Settlement Ledger** (Gross Fares, Cash Handover, Net Driver Payout) and settlement receipt dialog.
-  - **Vehicle & APR Status** screen with valid APR capability slip and expired-license/permit compliance guard blocking new trip announcements.
-- **Offline Cache & In-App `*842#` USSD Simulator (`FR-17`, `US-17`)**
-  - Automatic connectivity monitoring (`connectivity_plus`) with `Offline Mode — Cached Data` banner showing cached snapshots (`LocalCache`).
-  - Interactive in-app `*842#` / `*842*4#` dialer wired to `POST /api/ussd/session` with an automatic local mock GSM fallback.
+Requirement numbers are those of the Safar SRS (D5).
+
+- **Sign-in (`FR-01`, `US-00`)**
+  - Phone and PIN sign-in for drivers registered by a Station Operator, with a 15-minute lockout after 5 wrong attempts.
+  - The sign-in token is kept in the device's secure storage. The National ID is never saved on the device. With "Keep shift active" off, nothing about the driver or passengers is saved.
+- **Demand (`FR-04`, `US-03`)**
+  - Read-only outbound and return demand per route and day, with a separate day for the return direction. Safar never assigns trips.
+- **Announce a trip (`FR-03`, `US-02`)**
+  - Any date and time up to 60 days ahead, vehicle choice and an **optional return trip** with its own time. Going and return are saved together or not at all (`POST /api/trips`, `POST /api/trips/round-trip`).
+  - Blocked when the licence or permit expires before departure, or when trips overlap.
+- **Trips, passenger list and seats (`FR-14`, `US-12`)**
+  - Trip list with status filters, passenger list without payment credentials, and a seat map drawn from the vehicle's own seat count.
+  - Delay and cancellation, which notify booked passengers in their own language (simulated SMS).
+- **Settlement (`FR-10`, `US-08`)**
+  - Fares paid by passengers, money received from the station and money still owed. No fee is deducted.
+- **Vehicle and approval (`FR-02`, `FR-11`)**
+  - Licence, permit and the station's inspection result and approval code. A failed inspection blocks only that trip.
+- **Languages and offline use (`FR-18`, `US-16`, `US-17`)**
+  - English, Amharic and Afaan Oromo. Saved data is labelled with its time, and changes are disabled while offline.
+- **USSD `*842#` (`FR-15`, `US-13`)**
+  - A signed-in screen that runs the real USSD menu through `POST /api/ussd/simulator`. It needs a connection and never pretends that a request succeeded.
 
 ---
 
@@ -37,14 +42,14 @@ lib/
 │   ├── l10n/app_localizations.dart
 │   ├── network/api_client.dart
 │   ├── router/app_router.dart
-│   ├── storage/local_cache.dart
+│   ├── storage/       # LocalCache, SecureTokenStore
 │   └── theme/app_theme.dart
 ├── features/
 │   ├── auth/          # LoginScreen, AuthService
 │   ├── dashboard/     # DriverHomeScreen, DashboardService
 │   ├── earnings/      # CheckoutSummaryScreen, EarningsService
 │   ├── profile/       # ProfileScreen
-│   ├── trips/         # AssignedTripsScreen, TripManifestScreen, TripService
+│   ├── trips/         # AssignedTripsScreen, TripManifestScreen, TripSeatsScreen, TripService
 │   ├── ussd/          # UssdSimulatorScreen, UssdService
 │   └── vehicle/       # VehicleStatusScreen, VehicleService
 └── shared/

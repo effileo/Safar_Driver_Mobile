@@ -156,8 +156,6 @@ class AppLocalizations {
       'starting_from': 'From {city}',
       'going_trip_title':
           'Going',
-      'return_trip_title':
-          'Return trip',
       'return_date_label':
           'Return date',
       'return_time_label':
@@ -223,7 +221,6 @@ class AppLocalizations {
       'landing_slide_3_body':
           'Access cached manifests anytime and dial the built-in *842# USSD simulator without mobile data.',
       'get_started_btn': 'Get Started',
-      'back_to_overview': 'Overview',
       'account_locked_title': 'Account Locked (15:00)',
       'disabled_cooldown': 'Disabled during cooldown',
       'contact_operator': 'Contact your Station Operator',
@@ -283,16 +280,10 @@ class AppLocalizations {
       'seats_lower': 'seats',
       'departure_time_label': 'Departure Time',
       'offered_seats_label': 'Offered Seats',
-      'in_2_hours': 'In 2 hours',
-      'in_4_hours': 'In 4 hours',
-      'tomorrow_0800': 'Tomorrow 08:00',
-      'outbound_label': 'Outbound',
-      'return_label': 'Return',
       'station_label': 'Station',
       'refresh_demand_btn': 'Refresh Demand',
       'switch_to_prefix': 'Switch to',
       'no_vehicle': 'No Vehicle',
-      'apr_ready': 'APR Ready',
       'flagged_status': 'Flagged',
       'reserved_word': 'reserved',
       'open_word': 'open',
@@ -433,8 +424,6 @@ class AppLocalizations {
       'rejected_inspection_note':
           'Last inspection failed. You can still announce new trips, and each trip needs its own station approval before it departs.',
       'ethiopian_time_label': 'Ethiopian time',
-      'departure_date_label': 'Date',
-      'departure_clock_label': 'Time',
       'vehicle_select_label': 'Vehicle',
       'announce_no_valid_permit_vehicle':
           'No vehicle has a valid operating permit. Contact your Station Operator.',
@@ -535,8 +524,6 @@ class AppLocalizations {
       'error_validation_error':
           'Some entered details are not valid. Check and try again.',
       'error_generic': 'The request could not be completed. Please try again.',
-      'trip_published_live_body':
-          'Record {id} is live across all Safar channels.',
       'channel_web_badge': '✓ Web',
       'channel_mobile_badge': '✓ Mobile',
       'ussd_invalid_code_hint':
@@ -557,8 +544,6 @@ class AppLocalizations {
       'starting_from': 'ከ {city}',
       'going_trip_title':
           'የመሄጃ ጉዞ',
-      'return_trip_title':
-          'የመልስ ጉዞ',
       'return_date_label':
           'የመልስ ቀን',
       'return_time_label':
@@ -623,7 +608,6 @@ class AppLocalizations {
       'landing_slide_3_body':
           'የተቀመጠ መረጃን በማንኛውም ጊዜ ይመልከቱ እና በመተግበሪያው ውስጥ ያለውን *842# መደወያ ይጠቀሙ።',
       'get_started_btn': 'ጀምር',
-      'back_to_overview': 'መግቢያ',
       'account_locked_title': 'መለያ ተቆልፏል (15:00)',
       'disabled_cooldown': 'በመቆለፊያ ጊዜ ተሰናክሏል',
       'contact_operator': 'የጣቢያ ኦፕሬተርዎን ያግኙ',
@@ -682,16 +666,10 @@ class AppLocalizations {
       'seats_lower': 'መቀመጫዎች',
       'departure_time_label': 'የመነሻ ሰዓት',
       'offered_seats_label': 'የሚቀርቡ መቀመጫዎች',
-      'in_2_hours': 'በ 2 ሰዓት ውስጥ',
-      'in_4_hours': 'በ 4 ሰዓት ውስጥ',
-      'tomorrow_0800': 'ነገ 08:00',
-      'outbound_label': 'መውጫ',
-      'return_label': 'መመለሻ',
       'station_label': 'ጣቢያ',
       'refresh_demand_btn': 'ፍላጎትን አድስ',
       'switch_to_prefix': 'ቀይር ወደ',
       'no_vehicle': 'ተሽከርካሪ የለም',
-      'apr_ready': 'APR ዝግጁ',
       'flagged_status': 'ምልክት የተደረገበት',
       'reserved_word': 'የተያዘ',
       'open_word': 'ክፍት',
@@ -831,8 +809,6 @@ class AppLocalizations {
       'rejected_inspection_note':
           'የመጨረሻው ምርመራ አልተሳካም። አሁንም አዲስ ጉዞ ማሳወቅ ይችላሉ፤ ነገር ግን እያንዳንዱ ጉዞ ከመነሳቱ በፊት የራሱ የጣቢያ ማረጋገጫ ያስፈልገዋል።',
       'ethiopian_time_label': 'የኢትዮጵያ ሰዓት',
-      'departure_date_label': 'ቀን',
-      'departure_clock_label': 'ሰዓት',
       'vehicle_select_label': 'ተሽከርካሪ',
       'announce_no_valid_permit_vehicle':
           'ትክክለኛ የስራ ፈቃድ ያለው ተሽከርካሪ የለም። የጣቢያ ኦፕሬተርዎን ያግኙ።',
@@ -924,8 +900,6 @@ class AppLocalizations {
       'error_station_route_mismatch': 'ይህ መስመር ከተመደቡበት ጣቢያ ጋር አይጣጣምም።',
       'error_validation_error': 'የገባው መረጃ ትክክለኛ አይደለም። ያረጋግጡና ድጋሚ ይሞክሩ።',
       'error_generic': 'ጥያቄውን ማጠናቀቅ አልተቻለም። እባክዎ ድጋሚ ይሞክሩ።',
-      'trip_published_live_body':
-          'መዝገብ {id} በሁሉም የሳፋር መስመሮች ላይ በቀጥታ ተለቋል።',
       'channel_web_badge': '✓ ድረ-ገጽ',
       'channel_mobile_badge': '✓ ሞባይል',
       'ussd_invalid_code_hint':
@@ -946,8 +920,6 @@ class AppLocalizations {
       'starting_from': '{city} irraa',
       'going_trip_title':
           'Imala deemsaa',
-      'return_trip_title':
-          'Imala deebii',
       'return_date_label':
           'Guyyaa deebii',
       'return_time_label':
@@ -1014,7 +986,6 @@ class AppLocalizations {
       'landing_slide_3_body':
           'Kuusaa yeroo itti fayyadamaa akkasumas simulatorii *842# keessatti bilbilaa.',
       'get_started_btn': 'Jalqabi',
-      'back_to_overview': 'Seensa',
       'account_locked_title': 'Herregni Cufameera (15:00)',
       'disabled_cooldown': 'Yeroo cufiinsaa keessatti cufame',
       'contact_operator': 'Opareetara Buufataa Keessan Quunnami',
@@ -1073,16 +1044,10 @@ class AppLocalizations {
       'seats_lower': 'teessoo',
       'departure_time_label': 'Sa\'aatii Ka\'umsaa',
       'offered_seats_label': 'Teessoo Dhiyaatu',
-      'in_2_hours': 'Sa\'aatii 2 keessatti',
-      'in_4_hours': 'Sa\'aatii 4 keessatti',
-      'tomorrow_0800': 'Boru 08:00',
-      'outbound_label': 'Ba\'umsa',
-      'return_label': 'Deebii',
       'station_label': 'Buufata',
       'refresh_demand_btn': 'Fedhii Haaromsi',
       'switch_to_prefix': 'Gara',
       'no_vehicle': 'Konkolaataan Hin Jiru',
-      'apr_ready': 'APR Qophii',
       'flagged_status': 'Mallattoo Qaba',
       'reserved_word': 'qabame',
       'open_word': 'banaa',
@@ -1223,8 +1188,6 @@ class AppLocalizations {
       'rejected_inspection_note':
           'Sakatta\'iinsi inni dhumaa kufeera. Ammas imala haaraa beeksisuu dandeessu; garuu imalli hundi ka\'uun dura mirkaneessa buufataa mataa isaa barbaada.',
       'ethiopian_time_label': 'Sa\'aatii Itoophiyaa',
-      'departure_date_label': 'Guyyaa',
-      'departure_clock_label': 'Sa\'aatii',
       'vehicle_select_label': 'Konkolaataa',
       'announce_no_valid_permit_vehicle':
           'Konkolaataan hayyama hojii sirrii qabu hin jiru. Opareetara Buufataa keessan quunnamaa.',
@@ -1328,8 +1291,6 @@ class AppLocalizations {
           'Odeeffannoon galche tokko tokko sirrii miti. Mirkaneeffadhaa irra deebi\'aa yaalaa.',
       'error_generic':
           'Gaaffichi xumuramuu hin dandeenye. Mee irra deebi\'aa yaalaa.',
-      'trip_published_live_body':
-          'Galmeen {id} sararaalee Safar hunda irratti kallattiin maxxanfameera.',
       'channel_web_badge': '✓ Weebii',
       'channel_mobile_badge': '✓ Moobaayilaa',
       'ussd_invalid_code_hint':
