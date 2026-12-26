@@ -30,6 +30,9 @@ class DriverHomeScreen extends StatefulWidget {
   /// Triggers opening the announce trip sheet from the shell bottom bar.
   final Listenable? announceSignal;
 
+  /// Day and route to show, set when the driver opens a busy-route alert.
+  final ValueListenable<DemandFocus?>? focusListenable;
+
   /// Current shell offline state and reactive updates.
   final bool isOffline;
   final ValueListenable<bool>? isOfflineListenable;
@@ -45,12 +48,26 @@ class DriverHomeScreen extends StatefulWidget {
     this.clock,
     this.refreshSignal = 0,
     this.announceSignal,
+    this.focusListenable,
     this.isOffline = false,
     this.isOfflineListenable,
   });
 
   @override
   State<DriverHomeScreen> createState() => _DriverHomeScreenState();
+}
+
+/// A day (Ethiopian calendar date) and route to open on the Demand page.
+class DemandFocus {
+  final DateTime day;
+  final String origin;
+  final String destination;
+
+  const DemandFocus({
+    required this.day,
+    required this.origin,
+    required this.destination,
+  });
 }
 
 class _DriverHomeScreenState extends State<DriverHomeScreen> {
@@ -100,6 +117,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     _profile = widget.initialProfile;
     _demand = widget.initialDemand;
     widget.announceSignal?.addListener(_onAnnounceSignal);
+    widget.focusListenable?.addListener(_onFocusRequested);
     if (widget.dashboardService != null && widget.initialDemand == null) {
       _isLoading = true;
       _loadDashboard();
@@ -204,6 +222,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
       oldWidget.announceSignal?.removeListener(_onAnnounceSignal);
       widget.announceSignal?.addListener(_onAnnounceSignal);
     }
+    if (oldWidget.focusListenable != widget.focusListenable) {
+      oldWidget.focusListenable?.removeListener(_onFocusRequested);
+      widget.focusListenable?.addListener(_onFocusRequested);
+    }
     if (widget.refreshSignal != _lastRefreshSignal) {
       _lastRefreshSignal = widget.refreshSignal;
       if (widget.dashboardService != null) {
@@ -215,7 +237,32 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   @override
   void dispose() {
     widget.announceSignal?.removeListener(_onAnnounceSignal);
+    widget.focusListenable?.removeListener(_onFocusRequested);
     super.dispose();
+  }
+
+  Future<void> _onFocusRequested() async {
+    final focus = widget.focusListenable?.value;
+    if (focus == null || !mounted) return;
+    setState(() {
+      _selectedDate = focus.day;
+      _returnDate = focus.day;
+      _demand = null;
+      _returnDemand = null;
+      _selectedCorridorIndex = 0;
+      _errorMessage = null;
+    });
+    await _loadDashboard();
+    final demand = _demand;
+    if (!mounted || demand == null || widget.focusListenable?.value != focus) {
+      return;
+    }
+    final index = demand.corridors.indexWhere(
+      (c) => <DirectionDemand>[c.outbound, c.returnDirection].any(
+        (d) => d.origin == focus.origin && d.destination == focus.destination,
+      ),
+    );
+    if (index > 0) setState(() => _selectedCorridorIndex = index);
   }
 
   void _onAnnounceSignal() {

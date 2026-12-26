@@ -536,6 +536,13 @@ class AppLocalizations {
       'ussd_call_btn_label': 'Dial USSD code',
       'ussd_delete_btn_label': 'Delete digit',
       'passenger_word': 'Passenger',
+      'alerts_title': 'Alerts',
+      'alerts_empty': 'No alerts yet. Approvals, payments and busy routes appear here.',
+      'alert_approved': 'Your trip {route} on {date} was approved.',
+      'alert_rejected': 'Your trip {route} on {date} was rejected.',
+      'alert_reason': 'Reason: {reason}',
+      'alert_paid': 'The station paid you {amount} ETB for {route}.',
+      'alert_demand': '{seats} seats requested for {route} on {date}.',
     },
     'AM': {
       'cancel_reason_driver_unavailable':
@@ -914,6 +921,13 @@ class AppLocalizations {
       'ussd_call_btn_label': 'USSD ቁጥር ደውል',
       'ussd_delete_btn_label': 'አሃዝ ሰርዝ',
       'passenger_word': 'መንገደኛ',
+      'alerts_title': 'ማሳወቂያዎች',
+      'alerts_empty': 'እስካሁን ማሳወቂያ የለም። ፈቃዶች፣ ክፍያዎች እና ብዙ ተሳፋሪ ያላቸው መስመሮች እዚህ ይታያሉ።',
+      'alert_approved': 'የ{date} የ{route} ጉዞዎ ጸድቋል።',
+      'alert_rejected': 'የ{date} የ{route} ጉዞዎ ውድቅ ተደርጓል።',
+      'alert_reason': 'ምክንያት: {reason}',
+      'alert_paid': 'ጣቢያው ለ{route} {amount} ብር ከፍሎዎታል።',
+      'alert_demand': 'ለ{route} {seats} መቀመጫዎች ተጠይቀዋል ({date})።',
     },
     'AO': {
       'cancel_reason_driver_unavailable':
@@ -1307,6 +1321,13 @@ class AppLocalizations {
       'ussd_call_btn_label': 'Koodii USSD bilbili',
       'ussd_delete_btn_label': 'Dijiitii haqi',
       'passenger_word': 'Imalaa',
+      'alerts_title': 'Beeksisoota',
+      'alerts_empty': 'Ammatti beeksisni hin jiru. Mirkaneessi, kaffaltii fi sararoonni imaltoota baay\'ee qaban asitti mul\'atu.',
+      'alert_approved': 'Imalli keessan {route} kan {date} mirkanaa\'eera.',
+      'alert_rejected': 'Imalli keessan {route} kan {date} kuffifameera.',
+      'alert_reason': 'Sababa: {reason}',
+      'alert_paid': 'Buufanni {route}f ETB {amount} isiniif kaffaleera.',
+      'alert_demand': '{route}f guyyaa {date} teessoo {seats} gaafatameera.',
     },
   };
 }

@@ -20,6 +20,7 @@ class AssignedTripsScreen extends StatefulWidget {
   final TripService? tripService;
   final LanguageController? languageController;
   final ValueChanged<DriverTripModel>? onOpenManifest;
+  final ValueChanged<List<DriverTripModel>>? onTripsLoaded;
   final DateTime Function()? clock;
 
   /// Bumped by the shell on reconnect so the screen reloads live data (FR-17).
@@ -36,6 +37,7 @@ class AssignedTripsScreen extends StatefulWidget {
     this.tripService,
     this.languageController,
     this.onOpenManifest,
+    this.onTripsLoaded,
     this.clock,
     this.refreshSignal = 0,
     this.isOffline = false,
@@ -182,6 +184,7 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen> {
         }
         _staleDueToUnreachable = false;
       });
+      widget.onTripsLoaded?.call(result.trips);
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _errorMessage = AppLocalizations.formatApiError(e, _tr));

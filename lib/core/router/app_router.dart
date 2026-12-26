@@ -9,6 +9,7 @@ class AppRoutes {
   static const String tripManifest = '/trips/manifest';
   static const String profile = '/profile';
   static const String ussdSimulator = '/ussd';
+  static const String alerts = '/alerts';
 }
 
 /// Typed navigation helpers and modal sheet/dialog builders.

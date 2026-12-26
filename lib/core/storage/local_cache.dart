@@ -32,6 +32,9 @@ class LocalCache {
   static const String _keySettlementsSnapshot = 'safar_cache_settlements_v2';
   static const String _legacyKeySettlementsSnapshot = 'safar_cache_settlements';
   static const String _keyVehicleSnapshot = 'safar_cache_vehicle';
+  static const String _keyAlertsSnapshot = 'safar_cache_alerts';
+  static const String _keyReadAlertIds = 'safar_cache_read_alert_ids';
+  static const int maxReadAlertIds = 200;
   static const String _manifestPrefix = 'safar_cache_manifest_';
 
   SharedPreferences? _prefs;
@@ -298,6 +301,41 @@ class LocalCache {
   Future<CachedSnapshot?> readVehicleSnapshot() =>
       _readSnapshot(_keyVehicleSnapshot);
 
+  Future<void> saveAlertsSnapshot(Map<String, dynamic> data) =>
+      _saveSnapshot(_keyAlertsSnapshot, data);
+
+  Future<CachedSnapshot?> readAlertsSnapshot() =>
+      _readSnapshot(_keyAlertsSnapshot);
+
+  Future<void> saveReadAlertIds(Iterable<String> ids) async {
+    final deduped = <String>[];
+    final seen = <String>{};
+    for (final raw in ids.toList().reversed) {
+      final id = raw.trim();
+      if (id.isEmpty || !seen.add(id)) continue;
+      deduped.add(id);
+      if (deduped.length >= maxReadAlertIds) break;
+    }
+    final ordered = deduped.reversed.toList();
+    await _write(_keyReadAlertIds, jsonEncode(ordered));
+  }
+
+  Future<List<String>?> readReadAlertIds() async {
+    final raw = await _read(_keyReadAlertIds);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return null;
+      return decoded
+          .whereType<String>()
+          .map((id) => id.trim())
+          .where((id) => id.isNotEmpty)
+          .toList();
+    } on FormatException {
+      return null;
+    }
+  }
+
   /// Removes saved passenger lists that are too old to be useful.
   Future<void> purgeOldManifests({DateTime? now}) async {
     final oldest = (now ?? DateTime.now()).subtract(manifestMaxAge);
@@ -323,6 +361,8 @@ class LocalCache {
       _keySettlementsSnapshot,
       _legacyKeySettlementsSnapshot,
       _keyVehicleSnapshot,
+      _keyAlertsSnapshot,
+      _keyReadAlertIds,
       ...await _keysWithPrefix(_demandPrefix),
       ...await _keysWithPrefix(_manifestPrefix),
     ]) {

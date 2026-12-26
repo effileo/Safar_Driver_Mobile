@@ -10,6 +10,10 @@ import 'core/network/api_client.dart';
 import 'core/router/app_router.dart';
 import 'core/storage/local_cache.dart';
 import 'core/theme/app_theme.dart';
+import 'features/alerts/models/driver_alert.dart';
+import 'features/alerts/screens/alerts_screen.dart';
+import 'features/alerts/services/alerts_controller.dart';
+import 'features/alerts/services/alerts_service.dart';
 import 'features/auth/screens/login_screen.dart';
 import 'features/auth/screens/welcome_landing_screen.dart';
 import 'features/auth/services/auth_service.dart';
@@ -369,7 +373,7 @@ class DriverShell extends StatefulWidget {
   State<DriverShell> createState() => _DriverShellState();
 }
 
-class _DriverShellState extends State<DriverShell> {
+class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
   int _tab = 0;
   bool _isOffline = false;
   late final ValueNotifier<bool> _isOfflineNotifier;
@@ -379,13 +383,20 @@ class _DriverShellState extends State<DriverShell> {
   final List<int> _tabRefreshSignals = <int>[0, 0, 0, 0];
   final Set<int> _dirtyTabs = <int>{};
   final ValueNotifier<int> _announceSignal = ValueNotifier<int>(0);
+  final ValueNotifier<DemandFocus?> _demandFocus =
+      ValueNotifier<DemandFocus?>(null);
   DateTime? _lastSyncedAt;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
+  Timer? _alertsTimer;
+  bool _isInForeground = true;
+  List<DriverTripModel> _knownTrips = const <DriverTripModel>[];
 
   late final DashboardService _dashboardService;
   late final TripService _tripService;
   late final EarningsService _earningsService;
   late final VehicleService _vehicleService;
+  late final AlertsService _alertsService;
+  late final AlertsController _alertsController;
 
   @override
   void initState() {
@@ -413,6 +424,20 @@ class _DriverShellState extends State<DriverShell> {
       apiClient: widget.apiClient,
       localCache: widget.localCache,
     );
+    _alertsService = AlertsService(
+      apiClient: widget.apiClient,
+      localCache: widget.localCache,
+    );
+    _alertsController = AlertsController(alertsService: _alertsService);
+
+    WidgetsBinding.instance.addObserver(this);
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _isInForeground =
+        lifecycle == null || lifecycle == AppLifecycleState.resumed;
+    unawaited(_alertsController.refresh());
+    if (_isInForeground) {
+      _startAlertsTimer();
+    }
 
     if (widget.forceOffline == null) {
       _initConnectivityWatcher();
@@ -468,6 +493,7 @@ class _DriverShellState extends State<DriverShell> {
     if (!_isServerUnreachable) return;
     _isServerUnreachable = false;
     _isServerUnreachableNotifier.value = false;
+    unawaited(_alertsController.refresh());
     setState(() {
       for (var i = 0; i < _tabRefreshSignals.length; i++) {
         if (i != _tab) {
@@ -508,7 +534,39 @@ class _DriverShellState extends State<DriverShell> {
         behavior: SnackBarBehavior.floating,
       ),
     );
+    unawaited(_alertsController.refresh());
     unawaited(_warmCachesInBackground());
+  }
+
+  void _startAlertsTimer() {
+    _alertsTimer?.cancel();
+    _alertsTimer = Timer.periodic(
+      const Duration(seconds: 60),
+      (_) {
+        if (!mounted || !_isInForeground) return;
+        unawaited(_alertsController.refresh());
+      },
+    );
+  }
+
+  void _stopAlertsTimer() {
+    _alertsTimer?.cancel();
+    _alertsTimer = null;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      final cameFromBackground = !_isInForeground;
+      _isInForeground = true;
+      _startAlertsTimer();
+      if (cameFromBackground) {
+        unawaited(_alertsController.refresh());
+      }
+    } else {
+      _isInForeground = false;
+      _stopAlertsTimer();
+    }
   }
 
   String _todayApiDate() {
@@ -593,13 +651,85 @@ class _DriverShellState extends State<DriverShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _stopAlertsTimer();
+    _alertsController.dispose();
     widget.apiClient.onServerReachabilityChanged =
         _previousOnServerReachabilityChanged;
     _connectivitySub?.cancel();
     _announceSignal.dispose();
+    _demandFocus.dispose();
     _isOfflineNotifier.dispose();
     _isServerUnreachableNotifier.dispose();
     super.dispose();
+  }
+
+  void _openAlerts() {
+    AppRouter.push<void>(
+      context,
+      AlertsScreen(
+        controller: _alertsController,
+        languageController: widget.languageController,
+        isOffline: _isOffline,
+        isOfflineListenable: _isOfflineNotifier,
+        isServerUnreachableListenable: _isServerUnreachableNotifier,
+        onTapAlert: (alert) => unawaited(_handleAlertTap(alert)),
+      ),
+      routeName: AppRoutes.alerts,
+    );
+  }
+
+  Future<void> _handleAlertTap(DriverAlert alert) async {
+    switch (alert.type) {
+      case DriverAlertType.settlementPaid:
+        _selectTab(2);
+        return;
+      case DriverAlertType.demandHigh:
+        // A pending refresh would only load the old day again.
+        _dirtyTabs.remove(0);
+        _selectTab(0);
+        final day = DateTime.tryParse(alert.date ?? '');
+        if (day != null) {
+          _demandFocus.value = DemandFocus(
+            day: day,
+            origin: alert.origin,
+            destination: alert.destination,
+          );
+        }
+        return;
+      case DriverAlertType.tripApproved:
+      case DriverAlertType.tripRejected:
+        final tripId = alert.tripId;
+        if (tripId == null || tripId.isEmpty) {
+          _selectTab(1);
+          return;
+        }
+        var match = _findTripById(_knownTrips, tripId);
+        if (match == null) {
+          try {
+            final fresh = await _tripService.fetchDriverTrips();
+            if (!mounted) return;
+            _knownTrips = fresh.trips;
+            match = _findTripById(fresh.trips, tripId);
+          } catch (_) {
+            // Fall back to the Trips tab if trips cannot be fetched.
+          }
+        }
+        if (!mounted) return;
+        if (match != null) {
+          _openTripManifest(match);
+        } else {
+          _selectTab(1);
+        }
+        return;
+    }
+  }
+
+  DriverTripModel? _findTripById(List<DriverTripModel> trips, String tripId) {
+    for (final trip in trips) {
+      if (trip.id == tripId) return trip;
+    }
+    return null;
   }
 
   void _openTripManifest(DriverTripModel trip) {
@@ -662,6 +792,7 @@ class _DriverShellState extends State<DriverShell> {
         onOpenManifest: _openTripManifest,
         refreshSignal: _tabRefreshSignals[0],
         announceSignal: _announceSignal,
+        focusListenable: _demandFocus,
         isOffline: _isOffline,
         isOfflineListenable: _isOfflineNotifier,
       ),
@@ -669,6 +800,7 @@ class _DriverShellState extends State<DriverShell> {
         tripService: _tripService,
         languageController: widget.languageController,
         onOpenManifest: _openTripManifest,
+        onTripsLoaded: (trips) => _knownTrips = trips,
         refreshSignal: _tabRefreshSignals[1],
         isOffline: _isOffline,
         isOfflineListenable: _isOfflineNotifier,
@@ -748,6 +880,14 @@ class _DriverShellState extends State<DriverShell> {
               },
             ),
           ),
+          Center(
+            child: _AlertsBellButton(
+              controller: _alertsController,
+              tooltip: tr('alerts_title'),
+              badgeBorderColor: tabTime.topColor,
+              onPressed: _openAlerts,
+            ),
+          ),
           IconButton(
             key: const Key('shell_profile_btn'),
             tooltip: tr('profile_title'),
@@ -806,6 +946,88 @@ class _DriverShellState extends State<DriverShell> {
         onSelectTab: _selectTab,
         onAnnounceTap: _openAnnounceFromNav,
       ),
+    );
+  }
+}
+
+class _AlertsBellButton extends StatelessWidget {
+  final AlertsController controller;
+  final String tooltip;
+  final Color badgeBorderColor;
+  final VoidCallback onPressed;
+
+  const _AlertsBellButton({
+    required this.controller,
+    required this.tooltip,
+    required this.badgeBorderColor,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final count = controller.unreadCount;
+        final badgeText = count > 9 ? '9+' : '$count';
+        return IconButton(
+          key: const Key('alerts_bell'),
+          tooltip: tooltip,
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          padding: const EdgeInsets.all(6),
+          onPressed: onPressed,
+          icon: Semantics(
+            label: tooltip,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Icon(
+                  Icons.notifications_outlined,
+                  color: Colors.white,
+                  size: 24,
+                ),
+                if (count > 0)
+                  Positioned(
+                    right: -6,
+                    top: -5,
+                    child: ExcludeSemantics(
+                      child: Container(
+                        key: const Key('alerts_badge'),
+                        constraints: const BoxConstraints(
+                          minWidth: 18,
+                          minHeight: 18,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 1,
+                        ),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: AppTheme.coral,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: badgeBorderColor,
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Text(
+                          badgeText,
+                          textScaler: TextScaler.noScaling,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            height: 1.1,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
