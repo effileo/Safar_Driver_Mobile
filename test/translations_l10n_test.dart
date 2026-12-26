@@ -1072,4 +1072,20 @@ void main() {
       expect(find.text(ctrl.tr('passenger_word')), findsOneWidget);
     });
   });
+
+  test('the USSD cancel reason "Driver unavailable" is translated', () {
+    for (final entry in <String, String>{
+      'EN': 'Driver unavailable',
+      'AM': 'አሽከርካሪው መገኘት አልቻለም',
+      'AO': 'Konkolaachisaan argamuu hin dandeenye',
+    }.entries) {
+      expect(
+        AppLocalizations.translateDelayReason(
+          'Driver unavailable',
+          (key) => AppLocalizations.translate(entry.key, key),
+        ),
+        entry.value,
+      );
+    }
+  });
 }

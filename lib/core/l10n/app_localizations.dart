@@ -69,6 +69,8 @@ class AppLocalizations {
         return tr('delay_reason_mechanical');
       case 'Road / Weather':
         return tr('delay_reason_weather');
+      case 'Driver unavailable':
+        return tr('cancel_reason_driver_unavailable');
       case 'Traffic / Highway delay reported via *842#':
         return tr('ussd_delay_reason_traffic');
       case 'Cancelled by driver via *842#':
@@ -146,6 +148,8 @@ class AppLocalizations {
 
   static const Map<String, Map<String, String>> _strings = {
     'EN': {
+      'cancel_reason_driver_unavailable':
+          'Driver unavailable',
       'nid_hidden_offline': 'Shown when you are online',
       'add_return_trip':
           'Add a return trip',
@@ -534,6 +538,8 @@ class AppLocalizations {
       'passenger_word': 'Passenger',
     },
     'AM': {
+      'cancel_reason_driver_unavailable':
+          'አሽከርካሪው መገኘት አልቻለም',
       'nid_hidden_offline': 'ኢንተርኔት ሲኖርዎት ይታያል',
       'add_return_trip':
           'የመልስ ጉዞ ጨምር',
@@ -910,6 +916,8 @@ class AppLocalizations {
       'passenger_word': 'መንገደኛ',
     },
     'AO': {
+      'cancel_reason_driver_unavailable':
+          'Konkolaachisaan argamuu hin dandeenye',
       'nid_hidden_offline': 'Yeroo interneetiin jiru mul\'ata',
       'add_return_trip':
           'Imala deebii dabali',
