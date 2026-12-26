@@ -11,6 +11,7 @@ import '../../../shared/widgets/highland.dart';
 import '../../../shared/widgets/saved_data_notice.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../models/trip_model.dart';
+import '../models/trip_sections.dart';
 import '../services/trip_service.dart';
 import '../widgets/boarding_pass_card.dart';
 import '../widgets/trip_scene.dart';
@@ -58,14 +59,19 @@ class AssignedTripsScreen extends StatefulWidget {
 
 class _AssignedTripsScreenState extends State<AssignedTripsScreen>
     with LiveRefreshMixin<AssignedTripsScreen> {
-  static const List<String> _filters = [
+  static const List<String> _comingFilters = [
     'All',
     'Announced',
     'Boarding',
     'Approved',
-    'Departed',
-    'Arrived',
     'Delayed',
+    'Departed',
+    'Flagged',
+  ];
+
+  static const List<String> _historyFilters = [
+    'All',
+    'Arrived',
     'Cancelled',
     'Flagged',
   ];
@@ -78,6 +84,7 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen>
   };
 
   late List<DriverTripModel> _trips;
+  bool _showHistory = false;
   String _selectedFilter = 'All';
   bool _isFromCache = false;
   DateTime? _cachedAt;
@@ -112,7 +119,7 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen>
     _lastRefreshSignal = widget.refreshSignal;
     _trips = List.of(widget.trips);
     if (widget.tripService == null && _trips.isNotEmpty) {
-      _liveLoadedAt = DateTime.now();
+      _liveLoadedAt = _now();
     }
     widget.isServerUnreachableListenable?.addListener(_onServerReachabilityChanged);
     if ((widget.isServerUnreachableListenable?.value ?? false) &&
@@ -155,7 +162,7 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen>
     if (widget.tripService == null && widget.trips != oldWidget.trips) {
       _trips = List.of(widget.trips);
       if (_trips.isNotEmpty) {
-        _liveLoadedAt ??= DateTime.now();
+        _liveLoadedAt ??= _now();
       }
     }
     if (widget.refreshSignal != _lastRefreshSignal) {
@@ -199,7 +206,7 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen>
         _isFromCache = result.isFromCache;
         _cachedAt = result.cachedAt;
         if (!result.isFromCache) {
-          _liveLoadedAt = DateTime.now();
+          _liveLoadedAt = _now();
         }
         _staleDueToUnreachable = false;
       });
@@ -229,7 +236,7 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen>
         _isFromCache = result.isFromCache;
         _cachedAt = result.cachedAt;
         if (!result.isFromCache) {
-          _liveLoadedAt = DateTime.now();
+          _liveLoadedAt = _now();
         }
         _staleDueToUnreachable = false;
       });
@@ -239,15 +246,25 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen>
     }
   }
 
-  List<DriverTripModel> get _filteredTrips {
-    if (_selectedFilter == 'All') return _trips;
+  void _selectSection(bool showHistory) {
+    if (_showHistory == showHistory) return;
+    setState(() {
+      _showHistory = showHistory;
+      _selectedFilter = 'All';
+    });
+  }
+
+  List<DriverTripModel> _applyFilter(List<DriverTripModel> sectionTrips) {
+    if (_selectedFilter == 'All') return sectionTrips;
     if (_selectedFilter == 'Flagged') {
-      return _trips.where((t) => t.isFlagged).toList();
+      return sectionTrips.where((t) => t.isFlagged).toList();
     }
     if (_selectedFilter == 'Delayed') {
-      return _trips.where((t) => t.status == 'Delayed' || t.hasDelay).toList();
+      return sectionTrips
+          .where((t) => t.status == 'Delayed' || t.hasDelay)
+          .toList();
     }
-    return _trips.where((t) => t.status == _selectedFilter).toList();
+    return sectionTrips.where((t) => t.status == _selectedFilter).toList();
   }
 
   int? _findNextTripIndex(List<DriverTripModel> trips, DateTime now) {
@@ -277,172 +294,222 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen>
 
   @override
   Widget build(BuildContext context) {
-    final items = _filteredTrips;
-    final now = _now();
-    final nextIndex =
-        _selectedFilter == 'All' ? _findNextTripIndex(items, now) : null;
-    final nextTrip = nextIndex != null ? items[nextIndex] : null;
-    final otherTrips = nextIndex != null
-        ? <DriverTripModel>[
-            for (var i = 0; i < items.length; i++)
-              if (i != nextIndex) items[i],
-          ]
-        : items;
+    return ListenableBuilder(
+      listenable: Listenable.merge(<Listenable?>[widget.languageController]),
+      builder: (context, _) {
+        final now = _now();
+        final comingTrips = comingTripsInOrder(_trips, now);
+        final historyTrips = historyTripsInOrder(_trips, now);
+        final activeSectionTrips = _showHistory ? historyTrips : comingTrips;
+        final items = _applyFilter(activeSectionTrips);
+        final filters = _showHistory ? _historyFilters : _comingFilters;
+        final nextIndex = (!_showHistory && _selectedFilter == 'All')
+            ? _findNextTripIndex(items, now)
+            : null;
+        final nextTrip = nextIndex != null ? items[nextIndex] : null;
+        final otherTrips = nextIndex != null
+            ? <DriverTripModel>[
+                for (var i = 0; i < items.length; i++)
+                  if (i != nextIndex) items[i],
+              ]
+            : items;
 
-    return HighlandPage(
-      sceneHeight: 130,
-      onRefresh: _loadTrips,
-      scene: HighlandScene(
-        time: DayTime.night,
-        horizon: 72,
-        sun: (size) {
-          final contentLeft = (size.width - math.min(size.width, 640.0)) / 2;
-          final contentWidth = math.min(size.width, 640.0);
-          return Offset(contentLeft + contentWidth * 0.65, 34);
-        },
-        sunRadius: 10,
-        seed: 8,
-      ),
-      overlay: Padding(
-        padding: const EdgeInsets.only(top: 12, bottom: 34),
-        child: Align(
-          alignment: Alignment.bottomLeft,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.bottomLeft,
-            child: Text(
-              _tr('my_trips_manifest'),
-              style: const TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-              ),
-            ),
+        return HighlandPage(
+          sceneHeight: 130,
+          onRefresh: _loadTrips,
+          scene: HighlandScene(
+            time: DayTime.night,
+            horizon: 72,
+            sun: (size) {
+              final contentLeft =
+                  (size.width - math.min(size.width, 640.0)) / 2;
+              final contentWidth = math.min(size.width, 640.0);
+              return Offset(contentLeft + contentWidth * 0.65, 34);
+            },
+            sunRadius: 10,
+            seed: 8,
           ),
-        ),
-      ),
-      children: [
-        if (_isLoading)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 12),
-            child: LinearProgressIndicator(minHeight: 2),
-          ),
-        if (_isFromCache || _staleDueToUnreachable) ...[
-          SavedDataNotice(
-            key: const Key('trips_saved_data_notice'),
-            cachedAt: _isFromCache ? _cachedAt : _liveLoadedAt,
-            languageController: widget.languageController,
-            onRefresh: _loadTrips,
-            isLoading: _isLoading,
-          ),
-          const SizedBox(height: 12),
-        ],
-        if (_errorMessage != null) ...[
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppTheme.warningBg,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: AppTheme.warningBorder),
-            ),
-            child: Text(
-              _errorMessage!,
-              style: const TextStyle(
-                color: AppTheme.warningFg,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: _filters.map((filter) {
-              final selected = filter == _selectedFilter;
-              return Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  label: Text(_filterLabel(filter)),
-                  selected: selected,
-                  showCheckmark: false,
-                  selectedColor: AppTheme.brandTeal,
-                  backgroundColor: AppTheme.sand,
-                  side: BorderSide.none,
-                  shape: const StadiumBorder(),
-                  labelStyle: TextStyle(
-                    color: selected ? AppTheme.onAccent : AppTheme.textPrimary,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    fontSize: 12,
-                  ),
-                  onSelected: (_) => setState(() => _selectedFilter = filter),
-                ),
-              );
-            }).toList(),
-          ),
-        ),
-        const SizedBox(height: 16),
-        if (items.isEmpty)
-          Container(
-            decoration: _whiteCardDecoration(),
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              children: [
-                const Icon(
-                  Icons.directions_bus_outlined,
-                  size: 32,
-                  color: AppTheme.textMuted,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '${_tr('no_trips_filter_prefix')} "${_filterLabel(_selectedFilter)}" ${_tr('no_trips_filter_suffix')}',
-                  textAlign: TextAlign.center,
+          overlay: Padding(
+            padding: const EdgeInsets.only(top: 12, bottom: 34),
+            child: Align(
+              alignment: Alignment.bottomLeft,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.bottomLeft,
+                child: Text(
+                  _tr('my_trips_manifest'),
                   style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: AppTheme.textSecondary,
+                    fontSize: 28,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
                   ),
                 ),
-              ],
-            ),
-          )
-        else if (nextTrip != null) ...[
-          Text(
-            _tr('next_trip_label'),
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: AppTheme.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 8),
-          BoardingPassCard(
-            key: const Key('next_trip_pass'),
-            trip: nextTrip,
-            now: now,
-            lang: _lang,
-            tr: _tr,
-            onTap: widget.onOpenManifest == null
-                ? null
-                : () => widget.onOpenManifest!(nextTrip),
-          ),
-          if (otherTrips.isNotEmpty) ...[
-            const SizedBox(height: 20),
-            Text(
-              _tr('other_trips_label'),
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.textPrimary,
               ),
             ),
-            const SizedBox(height: 10),
-            ...otherTrips.map(_buildTripCard),
+          ),
+          children: [
+            if (_isLoading)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: LinearProgressIndicator(minHeight: 2),
+              ),
+            if (_isFromCache || _staleDueToUnreachable) ...[
+              SavedDataNotice(
+                key: const Key('trips_saved_data_notice'),
+                cachedAt: _isFromCache ? _cachedAt : _liveLoadedAt,
+                languageController: widget.languageController,
+                onRefresh: _loadTrips,
+                isLoading: _isLoading,
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (_errorMessage != null) ...[
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppTheme.warningBg,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: AppTheme.warningBorder),
+                ),
+                child: Text(
+                  _errorMessage!,
+                  style: const TextStyle(
+                    color: AppTheme.warningFg,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: AppTheme.sand,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _TripsViewChoice(
+                      key: const Key('trips_view_coming'),
+                      label: _tr('trips_coming'),
+                      count: comingTrips.length,
+                      selected: !_showHistory,
+                      onTap: () => _selectSection(false),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: _TripsViewChoice(
+                      key: const Key('trips_view_history'),
+                      label: _tr('trips_history'),
+                      count: historyTrips.length,
+                      selected: _showHistory,
+                      onTap: () => _selectSection(true),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: filters.map((filter) {
+                  final selected = filter == _selectedFilter;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(_filterLabel(filter)),
+                      selected: selected,
+                      showCheckmark: false,
+                      selectedColor: AppTheme.brandTeal,
+                      backgroundColor: AppTheme.sand,
+                      side: BorderSide.none,
+                      shape: const StadiumBorder(),
+                      labelStyle: TextStyle(
+                        color:
+                            selected ? AppTheme.onAccent : AppTheme.textPrimary,
+                        fontWeight:
+                            selected ? FontWeight.w600 : FontWeight.w500,
+                        fontSize: 12,
+                      ),
+                      onSelected: (_) =>
+                          setState(() => _selectedFilter = filter),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (items.isEmpty)
+              Container(
+                width: double.infinity,
+                decoration: _whiteCardDecoration(),
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  children: [
+                    const Icon(
+                      Icons.directions_bus_outlined,
+                      size: 32,
+                      color: AppTheme.textMuted,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      _selectedFilter == 'All'
+                          ? _tr(_showHistory
+                              ? 'no_past_trips'
+                              : 'no_coming_trips')
+                          : '${_tr('no_trips_filter_prefix')} "${_filterLabel(_selectedFilter)}" ${_tr('no_trips_filter_suffix')}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: AppTheme.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else if (nextTrip != null) ...[
+              Text(
+                _tr('next_trip_label'),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              BoardingPassCard(
+                key: const Key('next_trip_pass'),
+                trip: nextTrip,
+                now: now,
+                lang: _lang,
+                tr: _tr,
+                onTap: widget.onOpenManifest == null
+                    ? null
+                    : () => widget.onOpenManifest!(nextTrip),
+              ),
+              if (otherTrips.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                Text(
+                  _tr('other_trips_label'),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                ...otherTrips.map(_buildTripCard),
+              ],
+            ] else
+              ...items.map(_buildTripCard),
           ],
-        ] else
-          ...items.map(_buildTripCard),
-      ],
+        );
+      },
     );
   }
 
@@ -715,6 +782,87 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen>
                 ],
               );
             },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TripsViewChoice extends StatelessWidget {
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _TripsViewChoice({
+    super.key,
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? AppTheme.onAccent : AppTheme.textPrimary;
+    final badgeBg = selected
+        ? Colors.white.withValues(alpha: 0.2)
+        : AppTheme.surfaceWhite;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? AppTheme.brandTeal : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight:
+                              selected ? FontWeight.w700 : FontWeight.w600,
+                          color: fg,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: badgeBg,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '$count',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: fg,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),

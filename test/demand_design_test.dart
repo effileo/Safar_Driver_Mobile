@@ -363,12 +363,18 @@ void main() {
           reason: 'DemandScene $lang at ${size.width}x${size.height}',
         );
         expect(
-          find.text('Addis Ababa → Hawassa'),
+          find.descendant(
+            of: find.byKey(const Key('demand_road_card')),
+            matching: find.text('Addis Ababa → Hawassa'),
+          ),
           findsOneWidget,
           reason: 'outbound route $lang at ${size.width}x${size.height}',
         );
         expect(
-          find.text('Hawassa → Addis Ababa'),
+          find.descendant(
+            of: find.byKey(const Key('demand_road_card')),
+            matching: find.text('Hawassa → Addis Ababa'),
+          ),
           findsOneWidget,
           reason: 'return route $lang at ${size.width}x${size.height}',
         );

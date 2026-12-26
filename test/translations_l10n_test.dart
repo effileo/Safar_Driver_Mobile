@@ -231,6 +231,7 @@ void main() {
               body: AssignedTripsScreen(
                 trips: [trip],
                 languageController: ctrl,
+                clock: () => DateTime.utc(2026, 6, 14, 9, 0),
               ),
             ),
           ),

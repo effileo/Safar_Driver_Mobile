@@ -887,7 +887,10 @@ void main() {
               id: 'trip-${i + 1}',
               destination: 'City ${i + 1}',
               bookedSeats: i == 0 ? extraBooked : 2,
-              plannedDeparture: '2026-01-0${(i % 9) + 1}T06:00:00.000Z',
+              plannedDeparture: DateTime.now()
+                  .toUtc()
+                  .add(Duration(hours: 2 + i))
+                  .toIso8601String(),
             ),
           );
 

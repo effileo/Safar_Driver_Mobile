@@ -2124,21 +2124,17 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
   }
 
   Widget _buildPeakWindowCard(CorridorDemand corridor, int effectiveTotalWaiting) {
-    final windows = corridor.outbound.timeWindows;
+    final returnDir = _resolveReturnDirection(corridor);
     final capacity = _profile?.primaryVehicle?.seatCapacity;
-
-    var maxWaiting = 0;
-    var peakIndex = 0;
-    for (var i = 0; i < windows.length; i++) {
-      if (windows[i].totalWaiting > maxWaiting) {
-        maxWaiting = windows[i].totalWaiting;
-        peakIndex = i;
-      }
-    }
-    // The named window and the highlighted bar must be the same one.
-    final peakSlot = windows.isNotEmpty ? windows[peakIndex] : null;
+    final showDayChips = !_isSameCalendarDay(_selectedDate, _returnDate);
+    final (String badgeLabel, StatusTone badgeTone) = effectiveTotalWaiting <= 0
+        ? (_tr('nobody_waiting'), StatusTone.neutral)
+        : effectiveTotalWaiting >= 20
+            ? (_tr('high_demand'), StatusTone.info)
+            : (_tr('moderate_demand'), StatusTone.neutral);
 
     return _SoftCard(
+      key: const Key('peak_card'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2159,93 +2155,175 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                   ),
                 ),
                 StatusBadge(
-                  label: effectiveTotalWaiting >= 20
-                      ? _tr('high_demand')
-                      : _tr('moderate_demand'),
-                  tone: effectiveTotalWaiting >= 20
-                      ? StatusTone.info
-                      : StatusTone.neutral,
+                  label: badgeLabel,
+                  tone: badgeTone,
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      (peakSlot != null && peakSlot.label.trim().isNotEmpty)
-                          ? peakSlot.label
-                          : '—',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 20,
-                        color: AppTheme.coral,
-                      ),
-                    ),
-                    Text(
-                      corridor.outbound.origin,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppTheme.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (capacity != null && capacity > 0) ...[
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (capacity != null && capacity > 0)
+                  Text(
                     '$capacity ${_tr('seats_word')}',
-                    textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: AppTheme.textSecondary,
+                    ),
+                  ),
+                Text(
+                  '${corridor.officialFareEtb.toStringAsFixed(0)} ETB',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                    color: AppTheme.primaryTeal,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 14),
+            child: Divider(height: 1, color: AppTheme.sandLine),
+          ),
+          _buildPeakDirectionSection(
+            key: const Key('peak_outbound'),
+            direction: corridor.outbound,
+            dayChip: showDayChips ? _formatDemandDayChip(_selectedDate) : null,
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 14),
+            child: Divider(height: 1, color: AppTheme.sandLine),
+          ),
+          _buildPeakDirectionSection(
+            key: const Key('peak_return'),
+            direction: returnDir,
+            dayChip: showDayChips ? _formatDemandDayChip(_returnDate) : null,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPeakDirectionSection({
+    required Key key,
+    required DirectionDemand direction,
+    String? dayChip,
+  }) {
+    final windows = direction.timeWindows;
+    var maxWaiting = 0;
+    var peakIndex = 0;
+    for (var i = 0; i < windows.length; i++) {
+      if (windows[i].totalWaiting > maxWaiting) {
+        maxWaiting = windows[i].totalWaiting;
+        peakIndex = i;
+      }
+    }
+    // The named window and the highlighted bar must be the same one.
+    // Waiting passengers outside every window have no busiest time to name.
+    final peakSlot = maxWaiting > 0 ? windows[peakIndex] : null;
+    final hasWaiting = direction.totalWaiting > 0;
+    final windowLabel =
+        (peakSlot != null && peakSlot.label.trim().isNotEmpty)
+            ? peakSlot.label
+            : null;
+    final waitingCount = peakSlot?.totalWaiting ?? direction.totalWaiting;
+
+    return Column(
+      key: key,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                '${direction.origin} → ${direction.destination}',
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.textPrimary,
+                ),
+              ),
+              if (dayChip != null)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: AppTheme.sand,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    dayChip,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
                       color: AppTheme.textSecondary,
                     ),
                   ),
                 ),
-              ],
-              const SizedBox(width: 8),
-              Flexible(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      '${corridor.officialFareEtb.toStringAsFixed(0)} ETB',
-                      textAlign: TextAlign.end,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 16,
-                        color: AppTheme.primaryTeal,
-                      ),
-                    ),
-                    Text(
-                      corridor.outbound.destination,
-                      textAlign: TextAlign.end,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppTheme.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             ],
           ),
-          if (windows.length >= 2) ...[
-            const SizedBox(height: 14),
+        ),
+        const SizedBox(height: 8),
+        if (!hasWaiting)
+          Text(
+            _tr('nobody_waiting'),
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: AppTheme.textMuted,
+            ),
+          )
+        else ...[
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 4,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (windowLabel != null)
+                  Text(
+                    windowLabel,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 20,
+                      color: AppTheme.coral,
+                    ),
+                  ),
+                Text(
+                  '$waitingCount ${_tr('waiting')}',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (peakSlot != null && windows.length >= 2) ...[
+            const SizedBox(height: 12),
             BusyHills(
               windows: windows,
               peakIndex: peakIndex,
             ),
           ],
         ],
-      ),
+      ],
     );
   }
 }

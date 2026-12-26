@@ -543,6 +543,11 @@ class AppLocalizations {
       'alert_reason': 'Reason: {reason}',
       'alert_paid': 'The station paid you {amount} ETB for {route}.',
       'alert_demand': '{seats} seats requested for {route} on {date}.',
+      'nobody_waiting': 'Nobody waiting',
+      'trips_coming': 'Coming',
+      'trips_history': 'History',
+      'no_coming_trips': 'No coming trips.',
+      'no_past_trips': 'No past trips.',
     },
     'AM': {
       'cancel_reason_driver_unavailable':
@@ -928,6 +933,11 @@ class AppLocalizations {
       'alert_reason': 'ምክንያት: {reason}',
       'alert_paid': 'ጣቢያው ለ{route} {amount} ብር ከፍሎዎታል።',
       'alert_demand': 'ለ{route} {seats} መቀመጫዎች ተጠይቀዋል ({date})።',
+      'nobody_waiting': 'የሚጠብቅ ሰው የለም',
+      'trips_coming': 'ቀጣይ',
+      'trips_history': 'ታሪክ',
+      'no_coming_trips': 'ቀጣይ ጉዞ የለም።',
+      'no_past_trips': 'ያለፈ ጉዞ የለም።',
     },
     'AO': {
       'cancel_reason_driver_unavailable':
@@ -1328,6 +1338,11 @@ class AppLocalizations {
       'alert_reason': 'Sababa: {reason}',
       'alert_paid': 'Buufanni {route}f ETB {amount} isiniif kaffaleera.',
       'alert_demand': '{route}f guyyaa {date} teessoo {seats} gaafatameera.',
+      'nobody_waiting': 'Namni eegu hin jiru',
+      'trips_coming': 'Dhufan',
+      'trips_history': 'Seenaa',
+      'no_coming_trips': 'Imalli dhufu hin jiru.',
+      'no_past_trips': 'Imalli darbe hin jiru.',
     },
   };
 }

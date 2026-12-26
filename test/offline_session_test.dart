@@ -12,6 +12,7 @@ import 'package:safar_driver_mobile/core/storage/local_cache.dart';
 import 'package:safar_driver_mobile/core/theme/app_theme.dart';
 import 'package:safar_driver_mobile/features/auth/screens/login_screen.dart';
 import 'package:safar_driver_mobile/features/auth/services/auth_service.dart';
+import 'package:safar_driver_mobile/features/dashboard/widgets/busy_hills.dart';
 import 'package:safar_driver_mobile/features/dashboard/screens/driver_home_screen.dart';
 import 'package:safar_driver_mobile/features/dashboard/services/dashboard_service.dart';
 import 'package:safar_driver_mobile/features/earnings/screens/checkout_summary_screen.dart';
@@ -1343,7 +1344,15 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('NEXT PEAK WINDOW'), findsOneWidget);
       expect(find.text('14:30'), findsNothing);
-      expect(find.text('—'), findsOneWidget);
+      // No time is made up: only the number waiting is shown.
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('peak_outbound')),
+          matching: find.text('12 waiting'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(BusyHills), findsNothing);
     });
 
     test('ApiClient uses one plain message for timeout, socket, and ClientException',

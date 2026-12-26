@@ -306,7 +306,9 @@ void main() {
             // Only the BoardingPassCard has a TripScene; other-trip cards drop theirs.
             expect(find.byType(TripScene), findsOneWidget);
           } else {
-            // Scroll down so lazy ListView builds the cancelled trip card too.
+            // Cancelled trips are listed under History.
+            await tester.tap(find.byKey(const Key('trips_view_history')));
+            await tester.pumpAndSettle();
             final cancelledFinder = find.text('Adama → Hawassa');
             await tester.scrollUntilVisible(
               cancelledFinder,
