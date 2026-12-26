@@ -616,6 +616,15 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
     });
   }
 
+  void _saveManifestsForOffline(List<DriverTripModel> trips) {
+    if (!mounted || _isOffline || _isServerUnreachable) return;
+    unawaited(
+      _tripService.saveManifestsForOffline(trips).catchError((Object _) {
+        // Only a copy for later; opening a trip loads it again anyway.
+      }),
+    );
+  }
+
   Future<void> _warmCachesInBackground() async {
     var anyLiveSuccess = false;
     Future<void> safely(Future<bool> Function() task) async {
@@ -635,6 +644,7 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
       }),
       safely(() async {
         final trips = await _tripService.fetchDriverTrips();
+        if (!trips.isFromCache) _saveManifestsForOffline(trips.trips);
         return !trips.isFromCache;
       }),
       safely(() async {
@@ -813,7 +823,10 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
         tripService: _tripService,
         languageController: widget.languageController,
         onOpenManifest: _openTripManifest,
-        onTripsLoaded: (trips) => _knownTrips = trips,
+        onTripsLoaded: (trips) {
+          _knownTrips = trips;
+          _saveManifestsForOffline(trips);
+        },
         refreshSignal: _tabRefreshSignals[1],
         isOffline: _isOffline,
         isOfflineListenable: _isOfflineNotifier,
