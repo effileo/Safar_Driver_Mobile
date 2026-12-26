@@ -319,6 +319,72 @@ void main() {
     expect(find.byKey(const Key('manifest_cancel_trip_btn')), findsNothing);
   });
 
+  testWidgets('cancel message names the new time of a delayed trip in EN, AM, AO',
+      (tester) async {
+    useTallWindow(tester);
+    for (final lang in <String>['EN', 'AM', 'AO']) {
+      for (final delay in <int>[0, 30]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            key: UniqueKey(),
+            home: TripManifestScreen(
+              tripId: 'trip-1',
+              tripService: TripService(
+                apiClient: ApiClient(
+                  baseUrl: 'https://api.example.com',
+                  client: MockClient(
+                    (_) async => throw StateError('nothing may be sent'),
+                  ),
+                ),
+                localCache: LocalCache(),
+              ),
+              languageController: LanguageController(lang),
+              clock: () => DateTime.utc(2026, 12, 27, 9),
+              initialManifest: TripManifestResponse(
+                trip: DriverTripModel(
+                  id: 'trip-1',
+                  routeId: 'r1',
+                  origin: 'Hawassa',
+                  originStationName: 'Hawassa',
+                  destination: 'Addis Ababa',
+                  destinationStationName: 'Mercato',
+                  route: 'Hawassa → Addis Ababa',
+                  departureTime: '',
+                  plannedDeparture: DateTime.utc(2026, 12, 30, 8),
+                  totalDelayMinutes: delay,
+                  plateNo: 'ET-3-B4821',
+                  bookedSeats: 0,
+                  capacity: 15,
+                  officialFareEtb: 650,
+                  status: delay > 0 ? 'Delayed' : 'Announced',
+                ),
+                manifest: const <ManifestPassengerItem>[],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('manifest_cancel_trip_btn')));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('cancel_reason_field')),
+          'Vehicle problem',
+        );
+        await tester.tap(find.byKey(const Key('confirm_cancel_trip_btn')));
+        await tester.pumpAndSettle();
+
+        Finder inDialog(String time) => find.descendant(
+              of: find.byType(AlertDialog),
+              matching: find.textContaining(time),
+            );
+        final shown = delay > 0 ? '11:30' : '11:00';
+        final hidden = delay > 0 ? '11:00' : '11:30';
+        expect(inDialog(shown), findsOneWidget, reason: '$lang +$delay');
+        expect(inDialog(hidden), findsNothing, reason: '$lang +$delay');
+      }
+    }
+  });
+
   testWidgets('DriverShell preserves tab state and refreshes Trips after manifest update',
       (tester) async {
     useTallWindow(tester);

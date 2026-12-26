@@ -932,9 +932,11 @@ class _DelayCancelSheetState extends State<_DelayCancelSheet> {
 
   Future<bool?> _confirmCancelDialog() {
     final trip = widget.trip;
-    final departure = trip.plannedDeparture != null
+    // A delayed trip is known by its new time, as on the page behind.
+    final instant = trip.effectiveEstimatedDeparture ?? trip.plannedDeparture;
+    final departure = instant != null
         ? EthiopianTime.formatDeparture(
-            trip.plannedDeparture!,
+            instant,
             now: widget.clock?.call() ?? DateTime.now(),
             lang: widget.languageController.lang,
           )
