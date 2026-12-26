@@ -913,6 +913,12 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
             ),
           ),
           Center(
+            child: _UssdButton(
+              tooltip: tr('launch_ussd_btn'),
+              onPressed: _openUssdSimulator,
+            ),
+          ),
+          Center(
             child: _AlertsBellButton(
               controller: _alertsController,
               tooltip: tr('alerts_title'),
@@ -977,6 +983,59 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
         announceSemanticLabel: tr('announce_trip_btn'),
         onSelectTab: _selectTab,
         onAnnounceTap: _openAnnounceFromNav,
+      ),
+    );
+  }
+}
+
+/// Opens the *842# phone simulator, which stands in for a real USSD line.
+class _UssdButton extends StatelessWidget {
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  const _UssdButton({required this.tooltip, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      excludeFromSemantics: true,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        excludeSemantics: true,
+        onTap: onPressed,
+        child: InkWell(
+          key: const Key('shell_ussd_btn'),
+          borderRadius: BorderRadius.circular(22),
+          onTap: onPressed,
+          child: SizedBox(
+            width: 58,
+            height: 44,
+            child: Center(
+              child: Container(
+                width: 50,
+                height: 28,
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                decoration: BoxDecoration(
+                  color: AppTheme.accentAmber,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    AppConfig.ussdMainCode,
+                    style: TextStyle(
+                      color: AppTheme.heroDarkTeal,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

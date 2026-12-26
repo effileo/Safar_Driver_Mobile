@@ -558,6 +558,50 @@ void main() {
   });
 
   group('Shell bell, AlertsScreen UI, localization, and lifecycle timer', () {
+    testWidgets('the *842# button opens the simulator from every main page', (
+      WidgetTester tester,
+    ) async {
+      addTearDown(tester.view.reset);
+      tester.view.devicePixelRatio = 1.0;
+      for (final size in const [Size(320, 640), Size(360, 740), Size(1280, 800)]) {
+        tester.view.physicalSize = size;
+        for (final lang in const ['EN', 'AM', 'AO']) {
+          await tester.pumpWidget(
+            MediaQuery(
+              data: MediaQueryData(
+                size: size,
+                textScaler: TextScaler.linear(size.width == 320 ? 1.3 : 1),
+              ),
+              child: SafarDriverApp(
+                key: UniqueKey(),
+                apiClient: ApiClient(
+                  baseUrl: 'http://localhost:3000',
+                  client: _buildFakeServer(alertsProvider: () => const []),
+                ),
+                localCache: await _createCache({'safar_driver_lang': lang}),
+                initialSession: _sampleSession(preferredLang: lang),
+                forceOffline: false,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final tr = LanguageController(lang).tr;
+          for (final tab in const ['tab_demand', 'tab_trips', 'tab_settle', 'tab_vehicle']) {
+            await tester.tap(find.text(tr(tab)).last);
+            await tester.pumpAndSettle();
+            await tester.tap(find.byKey(const Key('shell_ussd_btn')));
+            await tester.pumpAndSettle();
+            expect(find.byKey(const Key('ussd_dial_display')), findsOneWidget,
+                reason: '$size $lang $tab');
+            await tester.tap(find.byType(BackButton));
+            await tester.pumpAndSettle();
+          }
+          expect(find.bySemanticsLabel(tr('launch_ussd_btn')), findsOneWidget);
+          expect(tester.takeException(), isNull, reason: '$size $lang');
+        }
+      }
+    });
+
     testWidgets('bell badge shows count, 9+, hides at 0, and fits at 360px', (
       WidgetTester tester,
     ) async {
