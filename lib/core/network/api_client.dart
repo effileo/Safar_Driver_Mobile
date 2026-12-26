@@ -100,15 +100,24 @@ class ApiClient {
   Future<Map<String, dynamic>> get(
     String path, {
     Map<String, String>? queryParameters,
-  }) {
+  }) async {
     final sentToken = _token;
-    return _send(
+    final data = await _send(
       () => _client.get(
         _buildUri(path, queryParameters),
         headers: _buildHeaders(),
       ),
       sentToken: sentToken,
     );
+    // A slow answer must not reach the screens or storage of a later session.
+    if (sentToken != _token) {
+      throw const ApiException(
+        statusCode: 0,
+        code: 'SESSION_CHANGED',
+        message: 'The session changed while waiting for the server.',
+      );
+    }
+    return data;
   }
 
   Future<Map<String, dynamic>> post(

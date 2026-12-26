@@ -171,7 +171,9 @@ class ProfileScreen extends StatelessWidget {
                     _InfoRow(
                       icon: Icons.badge_outlined,
                       label: tr('nid_field_label'),
-                      value: driver.nationalId,
+                      value: driver.nationalId.isEmpty
+                          ? tr('nid_hidden_offline')
+                          : driver.nationalId,
                     ),
                     const Divider(height: 22),
                     _InfoRow(

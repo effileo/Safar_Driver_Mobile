@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_config.dart';
+import 'token_store.dart';
 
 /// Timestamped offline snapshot stored locally via SharedPreferences.
 class CachedSnapshot {
@@ -16,7 +17,10 @@ class CachedSnapshot {
 
 /// Persistent session and offline trip/demand cache (FR-18 / US-17).
 class LocalCache {
-  static const String _keyToken = 'safar_driver_token';
+  /// Older versions kept the token here as plain text.
+  static const String _legacyKeyToken = 'safar_driver_token';
+  static const String _nationalIdField = 'nationalId';
+  static const Duration manifestMaxAge = Duration(days: 7);
   static const String _keyLanguage = 'safar_driver_lang';
   static const String _keyPendingLanguage = 'safar_driver_pending_lang';
   static const String _keyDriverProfile = 'safar_driver_profile';
@@ -31,22 +35,78 @@ class LocalCache {
   static const String _manifestPrefix = 'safar_cache_manifest_';
 
   SharedPreferences? _prefs;
+  final TokenStore _tokenStore;
 
-  LocalCache([SharedPreferences? prefs]) : _prefs = prefs;
+  /// Holds session data while the driver chose not to stay signed in; null when
+  /// session data is saved on the device.
+  Map<String, String>? _memory;
+
+  LocalCache([SharedPreferences? prefs, TokenStore? tokenStore])
+      : _prefs = prefs,
+        _tokenStore = tokenStore ?? const SecureTokenStore();
 
   Future<SharedPreferences> _ensurePrefs() async {
     return _prefs ??= await SharedPreferences.getInstance();
   }
 
+  Future<String?> _read(String key) async =>
+      _memory != null ? _memory![key] : (await _ensurePrefs()).getString(key);
+
+  Future<void> _write(String key, String value) async {
+    final memory = _memory;
+    if (memory != null) {
+      memory[key] = value;
+    } else {
+      await (await _ensurePrefs()).setString(key, value);
+    }
+  }
+
+  Future<void> _remove(String key) async {
+    _memory?.remove(key);
+    await (await _ensurePrefs()).remove(key);
+  }
+
+  Future<List<String>> _keysWithPrefix(String prefix) async {
+    final keys = _memory?.keys ?? (await _ensurePrefs()).getKeys();
+    return keys.where((key) => key.startsWith(prefix)).toList();
+  }
+
+  /// Removes everything from the previous session, then starts a new one. With
+  /// [persist] false nothing about the driver or passengers is written to the
+  /// device; it stays readable only until the app closes.
+  Future<void> startSession({required bool persist}) async {
+    await clearSession();
+    _memory = persist ? null : <String, String>{};
+  }
+
   Future<void> saveToken(String token) async {
-    final prefs = await _ensurePrefs();
-    await prefs.setString(_keyToken, token);
+    if (_memory != null) return;
+    try {
+      await _tokenStore.write(token);
+    } catch (_) {
+      // Secure storage is unavailable: the driver signs in again next time.
+      // Never fall back to plain storage.
+    }
   }
 
   Future<String?> readToken() async {
+    if (_memory != null) return null;
     final prefs = await _ensurePrefs();
-    final token = prefs.getString(_keyToken);
-    return (token == null || token.isEmpty) ? null : token;
+    final legacy = prefs.getString(_legacyKeyToken);
+    try {
+      var token = await _tokenStore.read();
+      if ((token == null || token.isEmpty) &&
+          legacy != null &&
+          legacy.isNotEmpty) {
+        await _tokenStore.write(legacy);
+        token = legacy;
+      }
+      return (token == null || token.isEmpty) ? null : token;
+    } catch (_) {
+      return null;
+    } finally {
+      await prefs.remove(_legacyKeyToken);
+    }
   }
 
   Future<void> saveLanguage(String lang) async {
@@ -88,48 +148,56 @@ class LocalCache {
     await prefs.remove(_keyPendingLanguage);
   }
 
-  Future<void> saveDriverProfile(Map<String, dynamic> profile) async {
-    final prefs = await _ensurePrefs();
-    await prefs.setString(_keyDriverProfile, jsonEncode(profile));
-  }
-
-  Future<Map<String, dynamic>?> readDriverProfile() async {
-    final prefs = await _ensurePrefs();
-    final raw = prefs.getString(_keyDriverProfile);
-    if (raw == null || raw.isEmpty) return null;
-    try {
-      final decoded = jsonDecode(raw);
-      return decoded is Map<String, dynamic> ? decoded : null;
-    } on FormatException {
-      return null;
+  /// Copy of [value] without the National ID, at any depth.
+  static Object? _withoutNationalId(Object? value) {
+    if (value is Map) {
+      return <String, dynamic>{
+        for (final entry in value.entries)
+          if (entry.key != _nationalIdField)
+            '${entry.key}': _withoutNationalId(entry.value),
+      };
     }
+    if (value is List) return value.map(_withoutNationalId).toList();
+    return value;
   }
 
-  Future<void> _saveSnapshot(String key, Map<String, dynamic> data) async {
-    final prefs = await _ensurePrefs();
-    final wrapper = <String, dynamic>{
-      'cachedAt': DateTime.now().toUtc().toIso8601String(),
-      'data': data,
-    };
-    await prefs.setString(key, jsonEncode(wrapper));
-  }
-
-  Future<CachedSnapshot?> _readSnapshot(String key) async {
-    final prefs = await _ensurePrefs();
-    final raw = prefs.getString(key);
+  /// Decodes a saved object. A National ID saved by an older version is
+  /// dropped and the cleaned copy is written back.
+  Future<Map<String, dynamic>?> _readObject(String key) async {
+    final raw = await _read(key);
     if (raw == null || raw.isEmpty) return null;
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! Map<String, dynamic>) return null;
-      final cachedAtStr = decoded['cachedAt'] as String?;
-      final data = decoded['data'];
-      if (cachedAtStr == null || data is! Map<String, dynamic>) return null;
-      final cachedAt = DateTime.tryParse(cachedAtStr);
-      if (cachedAt == null) return null;
-      return CachedSnapshot(data: data, cachedAt: cachedAt);
+      if (!raw.contains('"$_nationalIdField"')) return decoded;
+      final cleaned = _withoutNationalId(decoded)! as Map<String, dynamic>;
+      await _write(key, jsonEncode(cleaned));
+      return cleaned;
     } on FormatException {
       return null;
     }
+  }
+
+  Future<void> saveDriverProfile(Map<String, dynamic> profile) =>
+      _write(_keyDriverProfile, jsonEncode(_withoutNationalId(profile)));
+
+  Future<Map<String, dynamic>?> readDriverProfile() =>
+      _readObject(_keyDriverProfile);
+
+  Future<void> _saveSnapshot(String key, Map<String, dynamic> data) => _write(
+        key,
+        jsonEncode(<String, dynamic>{
+          'cachedAt': DateTime.now().toUtc().toIso8601String(),
+          'data': _withoutNationalId(data),
+        }),
+      );
+
+  Future<CachedSnapshot?> _readSnapshot(String key) async {
+    final decoded = await _readObject(key);
+    final cachedAt = DateTime.tryParse('${decoded?['cachedAt']}');
+    final data = decoded?['data'];
+    if (cachedAt == null || data is! Map<String, dynamic>) return null;
+    return CachedSnapshot(data: data, cachedAt: cachedAt);
   }
 
   static String _normalizeDemandKeyPart(String? value, {required String fallback}) {
@@ -148,16 +216,16 @@ class LocalCache {
     String? date,
     String? routeId,
   }) async {
-    final prefs = await _ensurePrefs();
-    await prefs.remove(_legacyKeyDemandSnapshot);
+    await _remove(_legacyKeyDemandSnapshot);
 
     final targetKey = _demandKey(date: date, routeId: routeId);
-    final existingKeys = prefs
-        .getKeys()
-        .where((key) => key.startsWith(_demandPrefix))
-        .toSet();
+    final existingKeys = (await _keysWithPrefix(_demandPrefix)).toSet();
 
-    final rawIndex = prefs.getStringList(_keyDemandIndex) ?? const <String>[];
+    final memory = _memory;
+    final rawIndex = memory != null
+        ? memory.keys.toList()
+        : (await _ensurePrefs()).getStringList(_keyDemandIndex) ??
+            const <String>[];
     final orderedKeys = <String>[];
     for (final key in rawIndex) {
       if (existingKeys.contains(key) && !orderedKeys.contains(key)) {
@@ -180,22 +248,25 @@ class LocalCache {
     orderedKeys.addAll(orphanKeys);
 
     orderedKeys.remove(targetKey);
+    // Re-inserted at the end, so the oldest one is dropped first.
+    _memory?.remove(targetKey);
     await _saveSnapshot(targetKey, data);
     orderedKeys.add(targetKey);
 
     while (orderedKeys.length > maxDemandSnapshots) {
       final oldestKey = orderedKeys.removeAt(0);
-      await prefs.remove(oldestKey);
+      await _remove(oldestKey);
     }
-    await prefs.setStringList(_keyDemandIndex, orderedKeys);
+    if (_memory == null) {
+      await (await _ensurePrefs()).setStringList(_keyDemandIndex, orderedKeys);
+    }
   }
 
   Future<CachedSnapshot?> readDemandSnapshot({
     String? date,
     String? routeId,
   }) async {
-    final prefs = await _ensurePrefs();
-    await prefs.remove(_legacyKeyDemandSnapshot);
+    await _remove(_legacyKeyDemandSnapshot);
     return _readSnapshot(_demandKey(date: date, routeId: routeId));
   }
 
@@ -212,14 +283,12 @@ class LocalCache {
       _readSnapshot('$_manifestPrefix$tripId');
 
   Future<void> saveSettlementsSnapshot(Map<String, dynamic> data) async {
-    final prefs = await _ensurePrefs();
-    await prefs.remove(_legacyKeySettlementsSnapshot);
+    await _remove(_legacyKeySettlementsSnapshot);
     await _saveSnapshot(_keySettlementsSnapshot, data);
   }
 
   Future<CachedSnapshot?> readSettlementsSnapshot() async {
-    final prefs = await _ensurePrefs();
-    await prefs.remove(_legacyKeySettlementsSnapshot);
+    await _remove(_legacyKeySettlementsSnapshot);
     return _readSnapshot(_keySettlementsSnapshot);
   }
 
@@ -229,32 +298,40 @@ class LocalCache {
   Future<CachedSnapshot?> readVehicleSnapshot() =>
       _readSnapshot(_keyVehicleSnapshot);
 
-  Future<void> clearSession() async {
-    final prefs = await _ensurePrefs();
-    await prefs.remove(_keyToken);
-    await prefs.remove(_keyPendingLanguage);
-    await prefs.remove(_keyDriverProfile);
-    await prefs.remove(_legacyKeyDemandSnapshot);
-    await prefs.remove(_keyDemandIndex);
-    await prefs.remove(_keyTripsSnapshot);
-    await prefs.remove(_keySettlementsSnapshot);
-    await prefs.remove(_legacyKeySettlementsSnapshot);
-    await prefs.remove(_keyVehicleSnapshot);
+  /// Removes saved passenger lists that are too old to be useful.
+  Future<void> purgeOldManifests({DateTime? now}) async {
+    final oldest = (now ?? DateTime.now()).subtract(manifestMaxAge);
+    for (final key in await _keysWithPrefix(_manifestPrefix)) {
+      final snapshot = await _readSnapshot(key);
+      if (snapshot == null || snapshot.cachedAt.isBefore(oldest)) {
+        await _remove(key);
+      }
+    }
+  }
 
-    final demandKeys = prefs
-        .getKeys()
-        .where((key) => key.startsWith(_demandPrefix))
-        .toList();
-    for (final key in demandKeys) {
+  /// Deletes everything about the driver and passengers. The language stays.
+  Future<void> clearSession() async {
+    _memory = null;
+    final prefs = await _ensurePrefs();
+    for (final key in <String>[
+      _legacyKeyToken,
+      _keyPendingLanguage,
+      _keyDriverProfile,
+      _legacyKeyDemandSnapshot,
+      _keyDemandIndex,
+      _keyTripsSnapshot,
+      _keySettlementsSnapshot,
+      _legacyKeySettlementsSnapshot,
+      _keyVehicleSnapshot,
+      ...await _keysWithPrefix(_demandPrefix),
+      ...await _keysWithPrefix(_manifestPrefix),
+    ]) {
       await prefs.remove(key);
     }
-
-    final manifestKeys = prefs
-        .getKeys()
-        .where((key) => key.startsWith(_manifestPrefix))
-        .toList();
-    for (final key in manifestKeys) {
-      await prefs.remove(key);
+    try {
+      await _tokenStore.delete();
+    } catch (_) {
+      // Nothing more can be done; the rest of the session is already gone.
     }
   }
 }

@@ -146,6 +146,7 @@ class AppLocalizations {
 
   static const Map<String, Map<String, String>> _strings = {
     'EN': {
+      'nid_hidden_offline': 'Shown when you are online',
       'add_return_trip':
           'Add a return trip',
       'return_optional_hint':
@@ -546,6 +547,7 @@ class AppLocalizations {
       'passenger_word': 'Passenger',
     },
     'AM': {
+      'nid_hidden_offline': 'ኢንተርኔት ሲኖርዎት ይታያል',
       'add_return_trip':
           'የመልስ ጉዞ ጨምር',
       'return_optional_hint':
@@ -934,6 +936,7 @@ class AppLocalizations {
       'passenger_word': 'መንገደኛ',
     },
     'AO': {
+      'nid_hidden_offline': 'Yeroo interneetiin jiru mul\'ata',
       'add_return_trip':
           'Imala deebii dabali',
       'return_optional_hint':

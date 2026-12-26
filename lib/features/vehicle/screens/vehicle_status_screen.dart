@@ -725,7 +725,9 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            'NID ${profile.driver.nationalId} • ${profile.driver.licenseNo}',
+            profile.driver.nationalId.isEmpty
+                ? profile.driver.licenseNo
+                : 'NID ${profile.driver.nationalId} • ${profile.driver.licenseNo}',
             style: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w400,

@@ -53,12 +53,11 @@ class AuthService {
     final driver = DriverModel.fromJson(userJson);
     apiClient.setToken(token);
 
+    await localCache.startSession(persist: keepShiftActive);
+    await localCache.saveToken(token);
+    await localCache.saveDriverProfile(driver.toJson());
     if (keepShiftActive) {
-      await localCache.saveToken(token);
-      await localCache.saveDriverProfile(driver.toJson());
       await localCache.saveLanguage(driver.preferredLang);
-    } else {
-      await localCache.clearSession();
     }
 
     return AuthSessionResult(token: token, driver: driver);
@@ -67,9 +66,12 @@ class AuthService {
   Future<AuthSessionResult?> restoreSession() async {
     final token = await localCache.readToken();
     if (token == null || token.isEmpty) {
+      // Without a sign-in, data left by an earlier session has no owner here.
+      await localCache.clearSession();
       return null;
     }
 
+    await localCache.purgeOldManifests();
     apiClient.setToken(token);
     final cachedJson = await localCache.readDriverProfile();
 
