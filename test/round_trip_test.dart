@@ -308,6 +308,14 @@ Widget _localizedApp({
   );
 }
 
+Future<void> _addReturn(WidgetTester tester) async {
+  final toggle = find.byKey(const Key('announce_add_return'));
+  await tester.ensureVisible(toggle);
+  await tester.pumpAndSettle();
+  await tester.tap(toggle);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUpAll(_loadAppFonts);
 
@@ -389,9 +397,10 @@ void main() {
 
       await tester.tap(find.byKey(const Key('open_announce_trip_btn')));
       await tester.pumpAndSettle();
+      await _addReturn(tester);
 
       expect(find.text('Going'), findsOneWidget);
-      expect(find.text('Return trip'), findsOneWidget);
+      expect(find.text('Add a return trip'), findsOneWidget);
       expect(find.text('Return date'), findsOneWidget);
       expect(find.text('Return time'), findsOneWidget);
       expect(find.text('Arrives about 11:00 (estimate)'), findsOneWidget);
@@ -431,6 +440,82 @@ void main() {
         ), findsOneWidget);
     });
 
+    testWidgets('without a return, or after switching it off, only the going trip is sent',
+        (tester) async {
+      useTallWindow(tester);
+      final fixedNow = DateTime.utc(2026, 12, 23, 3, 0);
+      final paths = <String>[];
+      final bodies = <Map<String, dynamic>>[];
+      final published = <DriverTripModel>[];
+      final service = DashboardService(
+        apiClient: ApiClient(
+          client: MockClient((req) async {
+            if (req.method == 'POST') {
+              final body = jsonDecode(req.body) as Map<String, dynamic>;
+              paths.add(req.url.path);
+              bodies.add(body);
+              return http.Response(
+                jsonEncode(<String, dynamic>{
+                  'success': true,
+                  'data': <String, dynamic>{
+                    'id': 'TRP-${paths.length}',
+                    'origin': 'Mercato',
+                    'destination': 'Hawassa',
+                    'plannedDeparture': body['plannedDeparture'],
+                    'plateNo': 'ET-3-B4821',
+                    'capacity': 44,
+                    'officialFareEtb': 650,
+                    'status': 'Announced',
+                  },
+                }),
+                201,
+                headers: _utf8Headers,
+              );
+            }
+            return http.Response('{"success":true,"data":{}}', 200,
+                headers: _utf8Headers);
+          }),
+        ),
+        localCache: LocalCache(),
+      );
+      for (final toggled in <bool>[false, true]) {
+        await tester.pumpWidget(
+          _localizedApp(
+            key: ValueKey('return-toggled-$toggled'),
+            lang: 'EN',
+            home: DriverHomeScreen(
+              dashboardService: service,
+              languageController: LanguageController('EN'),
+              initialProfile: _profile(),
+              initialDemand: _demandModel(estimatedDurationMinutes: 180),
+              onTripPublished: published.add,
+              clock: () => fixedNow,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('open_announce_trip_btn')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('announce_return_date')), findsNothing);
+        if (toggled) {
+          await _addReturn(tester);
+          expect(find.byKey(const Key('announce_return_date')), findsOneWidget);
+          await _addReturn(tester); // switches it off again
+          expect(find.byKey(const Key('announce_return_date')), findsNothing);
+        }
+        await tester.tap(find.byKey(const Key('publish_trip_confirm_btn')));
+        await tester.pumpAndSettle();
+        expect(paths.last, endsWith('/api/trips'));
+        expect(bodies.last.containsKey('returnDeparture'), isFalse);
+        expect(find.text('Trip Announced!'), findsOneWidget);
+        expect(find.text('Both trips are announced'), findsNothing);
+        await tester.tap(find.text('Back to Demand'));
+        await tester.pumpAndSettle();
+      }
+      expect(paths, hasLength(2));
+      expect(published, hasLength(2));
+    });
+
     testWidgets('default return same day (with rounding) and next morning after 18:00 / before 05:00 / null duration',
         (tester) async {
       useTallWindow(tester);
@@ -460,6 +545,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('open_announce_trip_btn')));
       await tester.pumpAndSettle();
+      await _addReturn(tester);
 
       expect(
         find.descendant(
@@ -497,6 +583,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('open_announce_trip_btn')));
       await tester.pumpAndSettle();
+      await _addReturn(tester);
 
       expect(
         find.descendant(
@@ -534,6 +621,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('open_announce_trip_btn')));
       await tester.pumpAndSettle();
+      await _addReturn(tester);
 
       expect(
         find.descendant(
@@ -570,6 +658,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('open_announce_trip_btn')));
       await tester.pumpAndSettle();
+      await _addReturn(tester);
 
       expect(find.byKey(const Key('announce_arrives_about')), findsNothing);
       expect(
@@ -657,6 +746,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('open_announce_trip_btn')));
       await tester.pumpAndSettle();
+      await _addReturn(tester);
 
       await tester.tap(find.byKey(const Key('announce_return_time')));
       await tester.pumpAndSettle();
@@ -700,6 +790,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('open_announce_trip_btn')));
       await tester.pumpAndSettle();
+      await _addReturn(tester);
 
       await tester.tap(find.byKey(const Key('announce_return_date')));
       await tester.pumpAndSettle();
@@ -738,6 +829,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('open_announce_trip_btn')));
       await tester.pumpAndSettle();
+      await _addReturn(tester);
 
       expect(
         find.text(AppLocalizations.translate(
@@ -751,7 +843,7 @@ void main() {
       await tester.tap(find.byIcon(Icons.close));
       await tester.pumpAndSettle();
 
-      // Case D: missing return routeId blocks even when starting outbound
+      // Case D: a direction without a return route cannot add a return
       await tester.pumpWidget(
         _localizedApp(
           key: const ValueKey('missing-return-route'),
@@ -769,15 +861,13 @@ void main() {
 
       await tester.tap(find.byKey(const Key('open_announce_trip_btn')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('publish_trip_confirm_btn')));
-      await tester.pumpAndSettle();
-
-      expect(postCount, 1);
-      expect(
-        find.text(
-            AppLocalizations.translate('EN', 'direction_unavailable_error')),
-        findsOneWidget,
+      final toggle = tester.widget<SwitchListTile>(
+        find.byKey(const Key('announce_add_return')),
       );
+      expect(toggle.value, isFalse);
+      expect(toggle.onChanged, isNull);
+      expect(find.byKey(const Key('announce_return_date')), findsNothing);
+      expect(postCount, 1);
     });
 
     testWidgets('edited return stays when going changes, while unedited return follows going',
@@ -808,6 +898,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('open_announce_trip_btn')));
       await tester.pumpAndSettle();
+      await _addReturn(tester);
 
       expect(
         find.descendant(
@@ -1152,6 +1243,7 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(openBtn);
           await tester.pumpAndSettle();
+      await _addReturn(tester);
           expect(
             tester.takeException(),
             isNull,

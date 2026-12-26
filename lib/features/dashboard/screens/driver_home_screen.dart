@@ -460,6 +460,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
       minute: initialReturnWall.minute,
     );
     var returnEditedByDriver = false;
+    // The driver may not know the return yet, so it is only sent when added.
+    var addReturn = false;
 
     var isPublishing = false;
     String? sheetError;
@@ -499,8 +501,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
       if (!goingUtc.isAfter(_now().toUtc())) {
         return _tr('announce_past_time_error');
       }
+      final latestUtc = addReturn ? returnUtc : goingUtc;
       final durationMinutes = corridor.estimatedDurationMinutes;
-      if (durationMinutes != null) {
+      if (addReturn && durationMinutes != null) {
         final arrivalUtc = goingUtc.add(Duration(minutes: durationMinutes));
         if (returnUtc.isBefore(arrivalUtc) || !returnUtc.isAfter(goingUtc)) {
           final arrivalLabel = EthiopianTime.formatDeparture(
@@ -510,19 +513,19 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
           );
           return _tr('return_after_arrival').replaceAll('{time}', arrivalLabel);
         }
-      } else {
+      } else if (addReturn) {
         if (!returnUtc.isAfter(goingUtc)) {
           return _tr('error_return_too_early');
         }
       }
       final licenseExpiryUtc = profile.driver.licenseExpiry.toUtc();
       if (licenseExpiryUtc.isBefore(goingUtc) ||
-          licenseExpiryUtc.isBefore(returnUtc)) {
+          licenseExpiryUtc.isBefore(latestUtc)) {
         return _tr('error_license_expires_before_departure');
       }
       final permitExpiryUtc = selectedVehicle.permitExpiry.toUtc();
       if (permitExpiryUtc.isBefore(goingUtc) ||
-          permitExpiryUtc.isBefore(returnUtc)) {
+          permitExpiryUtc.isBefore(latestUtc)) {
         return _tr('error_permit_expires_before_departure');
       }
       return null;
@@ -545,6 +548,15 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                   isOutbound ? corridor.outbound : corridor.returnDirection;
               final returnDirection =
                   isOutbound ? corridor.returnDirection : corridor.outbound;
+              final canAddReturn =
+                  returnDirection.routeId?.trim().isNotEmpty ?? false;
+              if (!canAddReturn) addReturn = false;
+              // The day shown for this direction on the Demand page.
+              final returnWaiting = isOutbound
+                  ? _resolveReturnDirection(corridor).totalWaiting
+                  : corridor.outbound.totalWaiting;
+              final returnWaitingDay =
+                  _formatDemandDayChip(isOutbound ? _returnDate : _selectedDate);
               final maxCapacity = selectedVehicle.seatCapacity;
               final validationError = validateSelection();
               final displayError = validationError ?? sheetError;
@@ -897,14 +909,55 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.stretch,
                                   children: [
-                                    Text(
-                                      _tr('return_trip_title'),
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppTheme.coralText,
+                                    Material(
+                                      type: MaterialType.transparency,
+                                      child: SwitchListTile(
+                                        key: const Key('announce_add_return'),
+                                        contentPadding: EdgeInsets.zero,
+                                        value: addReturn,
+                                        activeThumbColor: Colors.white,
+                                        activeTrackColor: AppTheme.brandTeal,
+                                        inactiveThumbColor: AppTheme.textMuted,
+                                        inactiveTrackColor: Colors.white,
+                                        trackOutlineColor: const WidgetStatePropertyAll(
+                                          AppTheme.textMuted,
+                                        ),
+                                        onChanged: isPublishing || !canAddReturn
+                                            ? null
+                                            : (on) => setSheetState(() {
+                                                  addReturn = on;
+                                                  sheetError = null;
+                                                }),
+                                        title: Text(
+                                          _tr('add_return_trip'),
+                                          style: const TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppTheme.textPrimary,
+                                          ),
+                                        ),
+                                        subtitle: Text(
+                                          !canAddReturn
+                                              ? _tr('error_return_route_not_found')
+                                              : returnWaiting > 0
+                                                  ? _tr('return_waiting_hint')
+                                                      .replaceAll('{count}', '$returnWaiting')
+                                                      .replaceAll('{city}', returnDirection.origin)
+                                                      .replaceAll('{day}', returnWaitingDay)
+                                                  : _tr('return_optional_hint'),
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: returnWaiting > 0
+                                                ? FontWeight.w600
+                                                : FontWeight.w400,
+                                            color: returnWaiting > 0
+                                                ? AppTheme.coralText
+                                                : AppTheme.textMuted,
+                                          ),
+                                        ),
                                       ),
                                     ),
+                                    if (addReturn) ...[
                                     const SizedBox(height: 2),
                                     Text(
                                       '${returnDirection.origin} → ${returnDirection.destination}',
@@ -992,6 +1045,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                                         ),
                                       ],
                                     ),
+                                    ],
                                   ],
                                 ),
                               ),
@@ -1110,11 +1164,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                                                   return;
                                                 }
                                                 final goingRouteId = goingDirection.routeId;
-                                                final returnRouteId = returnDirection.routeId;
                                                 if (goingRouteId == null ||
-                                                    goingRouteId.trim().isEmpty ||
-                                                    returnRouteId == null ||
-                                                    returnRouteId.trim().isEmpty) {
+                                                    goingRouteId.trim().isEmpty) {
                                                   setSheetState(() {
                                                     sheetError = _tr(
                                                       'direction_unavailable_error',
@@ -1130,18 +1181,21 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                                                   final depUtc = chosenDepartureUtc();
                                                   final retUtc = chosenReturnDepartureUtc();
                                                   final created =
-                                                      await service.announceRoundTrip(
+                                                      await service.announce(
                                                     routeId: goingRouteId,
                                                     vehicleId: selectedVehicle.id,
                                                     plannedDeparture: depUtc,
-                                                    returnDeparture: retUtc,
+                                                    returnDeparture: addReturn ? retUtc : null,
                                                     offeredSeats: offeredSeats,
                                                   );
                                                   if (!ctx.mounted) return;
                                                   Navigator.of(ctx).pop();
                                                   widget.onTripPublished?.call(created.trip);
-                                                  widget.onTripPublished?.call(created.returnTrip);
-                                                  await _showRoundTripPublishedDialog(
+                                                  if (created.returnTrip != null) {
+                                                    widget.onTripPublished
+                                                        ?.call(created.returnTrip!);
+                                                  }
+                                                  await _showPublishedDialog(
                                                     created,
                                                   );
                                                   if (!mounted) return;
@@ -1203,7 +1257,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     return trip.departureTime;
   }
 
-  Future<void> _showRoundTripPublishedDialog(RoundTripResult result) async {
+  Future<void> _showPublishedDialog(AnnounceResult result) async {
     if (!mounted) return;
     await showDialog<void>(
       context: context,
@@ -1224,7 +1278,11 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
               ),
               const SizedBox(height: 12),
               Text(
-                _tr('both_trips_announced'),
+                _tr(
+                  result.returnTrip == null
+                      ? 'trip_announced_title'
+                      : 'both_trips_announced',
+                ),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 19,
@@ -1246,14 +1304,16 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                       route: _formatTripRoute(result.trip),
                       departure: _formatTripDeparture(result.trip),
                     ),
+                    if (result.returnTrip != null) ...[
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 8),
                       child: Divider(height: 1, color: AppTheme.mintBorder),
                     ),
                     _PublishedTripLine(
-                      route: _formatTripRoute(result.returnTrip),
-                      departure: _formatTripDeparture(result.returnTrip),
+                      route: _formatTripRoute(result.returnTrip!),
+                      departure: _formatTripDeparture(result.returnTrip!),
                     ),
+                    ],
                   ],
                 ),
               ),

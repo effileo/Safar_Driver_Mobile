@@ -1019,6 +1019,8 @@ void main() {
 
       await tester.tap(find.byKey(const Key('open_announce_trip_btn')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('announce_add_return')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('publish_trip_confirm_btn')));
       await tester.pumpAndSettle();
 

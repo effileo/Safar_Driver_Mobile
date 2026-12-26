@@ -146,6 +146,12 @@ class AppLocalizations {
 
   static const Map<String, Map<String, String>> _strings = {
     'EN': {
+      'add_return_trip':
+          'Add a return trip',
+      'return_optional_hint':
+          'Optional. Passengers there can find you earlier.',
+      'return_waiting_hint':
+          '{count} passengers wait in {city} · {day}',
       'starting_from': 'From {city}',
       'going_trip_title':
           'Going',
@@ -540,6 +546,12 @@ class AppLocalizations {
       'passenger_word': 'Passenger',
     },
     'AM': {
+      'add_return_trip':
+          'የመልስ ጉዞ ጨምር',
+      'return_optional_hint':
+          'አማራጭ ነው። እዚያ ያሉ ተሳፋሪዎች ቀድመው ያገኙዎታል።',
+      'return_waiting_hint':
+          '{count} ተሳፋሪዎች በ{city} ይጠብቃሉ · {day}',
       'starting_from': 'ከ {city}',
       'going_trip_title':
           'የመሄጃ ጉዞ',
@@ -922,6 +934,12 @@ class AppLocalizations {
       'passenger_word': 'መንገደኛ',
     },
     'AO': {
+      'add_return_trip':
+          'Imala deebii dabali',
+      'return_optional_hint':
+          'Dirqama miti. Imaltoonni achi jiran dursanii isin argatu.',
+      'return_waiting_hint':
+          'Imaltoonni {count} {city} keessatti eegaa jiru · {day}',
       'starting_from': '{city} irraa',
       'going_trip_title':
           'Imala deemsaa',
