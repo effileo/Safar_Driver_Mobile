@@ -463,8 +463,30 @@ class _UssdPromptDialogState extends State<_UssdPromptDialog> {
     super.dispose();
   }
 
-  Future<void> _sendReply() async {
-    final reply = _replyController.text.trim();
+  /// Name of a navigation key, such as "Back", if the last line of the reply offers it.
+  String? _navLabel(String key) {
+    for (final part in _current.response.split('\n').last.split('  ')) {
+      if (part.startsWith('$key. ')) return part.substring(key.length + 2);
+    }
+    return null;
+  }
+
+  Widget _buildNavButton(String key, IconData icon, String label) {
+    return OutlinedButton.icon(
+      key: Key('ussd_nav_$key'),
+      onPressed: _isSending ? null : () => _sendReply(key),
+      icon: Icon(icon, size: 16),
+      label: Text(label),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: AppTheme.brandTeal,
+        side: const BorderSide(color: AppTheme.brandTeal),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+      ),
+    );
+  }
+
+  Future<void> _sendReply([String? navKey]) async {
+    final reply = navKey ?? _replyController.text.trim();
     if (reply.isEmpty || _isSending || !_current.isContinue) return;
 
     setState(() => _isSending = true);
@@ -503,7 +525,10 @@ class _UssdPromptDialogState extends State<_UssdPromptDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final backLabel = _current.isContinue ? _navLabel('0') : null;
+    final menuLabel = _current.isContinue ? _navLabel('00') : null;
     return AlertDialog(
+      scrollable: true,
       backgroundColor: AppTheme.canvasBg,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(22),
@@ -551,6 +576,9 @@ class _UssdPromptDialogState extends State<_UssdPromptDialog> {
               key: const Key('ussd_reply_field'),
               controller: _replyController,
               keyboardType: TextInputType.number,
+              autofocus: true,
+              onSubmitted: (_) => _sendReply(),
+              onEditingComplete: () {},
               decoration: InputDecoration(
                 filled: true,
                 fillColor: AppTheme.surfaceWhite,
@@ -572,6 +600,23 @@ class _UssdPromptDialogState extends State<_UssdPromptDialog> {
                 ),
               ),
             ),
+            if (backLabel != null || menuLabel != null) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  if (backLabel != null)
+                    Expanded(
+                      child: _buildNavButton('0', Icons.arrow_back, backLabel),
+                    ),
+                  if (backLabel != null && menuLabel != null)
+                    const SizedBox(width: 8),
+                  if (menuLabel != null)
+                    Expanded(
+                      child: _buildNavButton('00', Icons.home_outlined, menuLabel),
+                    ),
+                ],
+              ),
+            ],
           ],
         ],
       ),

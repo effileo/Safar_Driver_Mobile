@@ -604,6 +604,57 @@ void main() {
     expect(settlementsHits, settlementsBaseline + 1); // warm-up
     expect(meHits, meBaseline + 2); // warm-up + active-tab profile
   });
+
+  testWidgets('simulator offers Back and Menu only when the reply does, and sends their keys',
+      (WidgetTester tester) async {
+    final sent = <String>[];
+    final mockClient = MockClient((http.Request request) async {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final text = (body['text'] as String?) ?? '';
+      sent.add(text);
+      final reply = switch (text) {
+        '' || '2*00' => 'Menu\n1. Demand',
+        _ => 'Which day?\n1. Today\n0. ተመለስ  00. ምናሌ',
+      };
+      return http.Response(
+        jsonEncode(<String, dynamic>{
+          'success': true,
+          'data': <String, dynamic>{
+            'sessionId': body['sessionId'],
+            'type': 'CON',
+            'lang': 'AM',
+            'response': reply,
+          },
+        }),
+        200,
+        headers: _utf8Headers,
+      );
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: UssdSimulatorScreen(
+          ussdService: UssdService(apiClient: ApiClient(client: mockClient)),
+          languageController: LanguageController(),
+        ),
+      ),
+    );
+    final dialBtn = find.byKey(const Key('ussd_dial_btn'));
+    await tester.ensureVisible(dialBtn);
+    await tester.tap(dialBtn);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('ussd_nav_0')), findsNothing);
+    expect(find.byKey(const Key('ussd_nav_00')), findsNothing);
+
+    // Enter sends the answer, like the Send button.
+    await tester.enterText(find.byKey(const Key('ussd_reply_field')), '2');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(OutlinedButton, 'ተመለስ'), findsOneWidget);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'ምናሌ'));
+    await tester.pumpAndSettle();
+    expect(sent, <String>['', '2', '2*00']);
+    expect(find.byKey(const Key('ussd_nav_0')), findsNothing);
+  });
 }
 
 /// Drives the app's real `Connectivity` watcher without a platform channel.
