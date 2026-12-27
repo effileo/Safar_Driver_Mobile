@@ -13,6 +13,7 @@ import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/saved_data_notice.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../services/earnings_service.dart';
+import '../widgets/transfer_steps.dart';
 import '../widgets/climb_scene.dart';
 
 /// Cash Settlement Hero & Ledger Receipt screen.
@@ -306,10 +307,6 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen>
                 value: '${_etbFormat.format(item.grossFaresEtb)} ETB',
               ),
               const SizedBox(height: 6),
-              _LedgerRow(
-                label: _tr('cash_handover'),
-                value: '${_etbFormat.format(item.cashHandoverEtb)} ETB',
-              ),
               const Divider(height: 18),
               _LedgerRow(
                 label: _tr('net_driver_payout'),
@@ -576,7 +573,13 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen>
           const SizedBox(height: 14),
           _buildLedgerCard(selected),
           const SizedBox(height: 12),
-          _buildVerificationCard(selected),
+          TransferSteps(
+            key: const Key('verification_status_card'),
+            trip: selected,
+            formatAmount: _formatRoadAmount,
+            lang: _lang,
+            tr: _tr,
+          ),
           const SizedBox(height: 16),
           PrimaryButton(
             key: const Key('download_receipt_btn'),
@@ -737,7 +740,9 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen>
                 ),
                 StatusBadge(
                   key: const Key('settlement_status_badge'),
-                  label: _statusLabel(status),
+                  label: status == _SettlementUiState.pending && item.isApproved
+                      ? _tr('transfer_badge_approved')
+                      : _statusLabel(status),
                   tone: isSettled ? StatusTone.success : StatusTone.warning,
                 ),
               ],
@@ -874,15 +879,8 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen>
                   const SizedBox(height: 14),
                   _LedgerRow(
                     label:
-                        '${_tr('gross_fares_label')} (${item.paidPassengers} × ${item.officialFareEtb.toStringAsFixed(0)})',
-                    value: '${_etbFormat.format(item.grossFaresEtb)} ETB',
-                  ),
-                  const _DashedDivider(verticalPadding: 10),
-                  _LedgerRow(
-                    label:
                         '${_tr('mobile_money_label')} (${item.mobileMoneyPax} ${_tr('pax_short').toLowerCase()})',
-                    value: '-${_etbFormat.format(item.mobileMoneyEtb)} ETB',
-                    valueColor: AppTheme.textSecondary,
+                    value: '${_etbFormat.format(item.mobileMoneyEtb)} ETB',
                   ),
                   const _DashedDivider(verticalPadding: 10),
                   _LedgerRow(
@@ -892,8 +890,10 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen>
                   ),
                   const _DashedDivider(verticalPadding: 12),
                   _LedgerRow(
-                    label: _tr('cash_handover'),
-                    value: '${_etbFormat.format(item.cashHandoverEtb)} ETB',
+                    key: const Key('ledger_total_row'),
+                    label:
+                        '${_tr('gross_fares_label')} (${item.paidPassengers} × ${item.officialFareEtb.toStringAsFixed(0)})',
+                    value: '${_etbFormat.format(item.grossFaresEtb)} ETB',
                     isBold: true,
                     valueColor: AppTheme.primaryTeal,
                   ),
@@ -902,74 +902,6 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen>
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildVerificationCard(TripSettlementModel item) {
-    final status = _statusOf(item);
-    final isSettled = status == _SettlementUiState.settled;
-    final isPartial = status == _SettlementUiState.partial;
-    final stlCode = item.settlementId != null
-        ? (item.settlementId!.length > 13
-            ? item.settlementId!.substring(0, 13)
-            : item.settlementId!)
-        : 'PENDING';
-
-    final trimmedStation = item.stationName.trim();
-    final verifier =
-        item.verifiedByOperatorName ?? _tr('station_operator_suffix');
-    final remainingMessage = trimmedStation.isEmpty
-        ? _tr('partial_settlement_remaining_generic')
-        : _tr('partial_settlement_remaining_station')
-            .replaceAll('{station}', trimmedStation);
-    final verificationMessage = isSettled
-        ? (trimmedStation.isEmpty
-            ? '${_tr('confirmed_by_prefix')} $verifier.'
-            : '${_tr('confirmed_by_prefix')} $verifier ($trimmedStation).')
-        : isPartial
-            ? (item.verifiedByOperatorName != null
-                ? '${_tr('confirmed_by_prefix')} $verifier. $remainingMessage'
-                : remainingMessage)
-            : (trimmedStation.isEmpty
-                ? _tr('visit_station_checkout_generic')
-                : '${_tr('visit_station_checkout')} $trimmedStation ${_tr('visit_station_checkout_suffix')}');
-
-    final title = isSettled
-        ? '$stlCode • ${_tr('operator_verified_suffix')}'
-        : isPartial
-            ? (item.settlementId != null
-                ? '$stlCode • ${_tr('partly_settled_status')}'
-                : _tr('partly_settled_status'))
-            : _tr('awaiting_operator_verif');
-
-    return Container(
-      key: const Key('verification_status_card'),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: isSettled ? AppTheme.mintSurface : AppTheme.warningBg,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: isSettled ? AppTheme.mintBorder : AppTheme.warningBorder,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 13,
-              color: isSettled ? AppTheme.primaryTeal : AppTheme.warningFg,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            verificationMessage,
-            style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-          ),
-        ],
       ),
     );
   }
@@ -1140,6 +1072,7 @@ class _LedgerRow extends StatelessWidget {
   final Color? valueColor;
 
   const _LedgerRow({
+    super.key,
     required this.label,
     required this.value,
     this.isBold = false,

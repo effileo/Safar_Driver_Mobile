@@ -1184,7 +1184,7 @@ class _DetailBookingEntry extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          '${item.bookingCode} • ${item.localizedChannelLabel(tr)}',
+          item.bookingLine(tr),
           style: const TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w500,

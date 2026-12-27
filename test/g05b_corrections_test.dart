@@ -543,7 +543,7 @@ void main() {
         );
 
         expect(
-          find.text('Visit your station desk to finalize cash checkout.'),
+          find.text('Waiting for approval to leave'),
           findsOneWidget,
         );
         expect(find.textContaining('Mercato'), findsNothing);
@@ -588,7 +588,7 @@ void main() {
           ),
         );
 
-        expect(find.text('Confirmed by Abebe Operator.'), findsOneWidget);
+        expect(find.text('Confirmed by Abebe Operator'), findsOneWidget);
         expect(find.textContaining('()'), findsNothing);
         expect(find.textContaining('Mercato'), findsNothing);
       },

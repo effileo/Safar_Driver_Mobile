@@ -198,7 +198,8 @@ class AppLocalizations {
       'other_trips_label': 'Other trips',
       'demand_road_label': '{a} passengers wait in {from}, {b} wait in {to}',
       'seat_plan_label': 'Seat plan of the vehicle: {count} seats',
-      'money_road_label': '{paid} of {total} ETB received',
+      'money_road_label':
+          '{paid} of {total} ETB sent to you',
       'announce_short': 'Announce',
       'from_label': 'From',
       'to_label': 'To',
@@ -255,10 +256,12 @@ class AppLocalizations {
       'delay_cancel_title': 'Delay & Cancel Alert',
       'send_delay_alert': 'Send Delay Alert',
       'request_cancellation': 'Request Trip Cancellation',
-      'cash_settlement': 'Cash Settlement',
-      'net_driver_payout': 'NET DRIVER PAYOUT',
-      'settlement_ledger': 'SETTLEMENT LEDGER',
-      'cash_handover': 'Cash Handover',
+      'cash_settlement':
+          'Trip Payment',
+      'net_driver_payout':
+          'YOUR MONEY FOR THIS TRIP',
+      'settlement_ledger':
+          'PAYMENT DETAILS',
       'vehicle_apr_status': 'Vehicle & APR Status',
       'compliance_blocked': 'Compliance Blocked',
       'apr_capability_slip': 'APR CAPABILITY SLIP',
@@ -317,24 +320,62 @@ class AppLocalizations {
       'cancel_reason_hint': 'Cancellation reason (required, 2–300 chars)',
       'min_short': 'min',
       'booked_notify_suffix': 'booked passengers will be notified',
-      'settled_status': 'Settled',
-      'pending_status': 'Pending',
-      'no_settlements_yet': 'No trip settlements recorded yet.',
-      'gross_fares_label': 'Gross Fares',
-      'mobile_money_label': 'Mobile Money',
-      'walk_in_cash_label': 'Walk-in Cash',
-      'operator_verified_suffix': 'Operator Verified',
-      'awaiting_operator_verif': 'Awaiting Station Operator Verification',
+      'settled_status':
+          'Sent',
+      'pending_status':
+          'Not sent yet',
+      'no_settlements_yet':
+          'No trip payments yet.',
+      'gross_fares_label':
+          'Total',
+      'mobile_money_label':
+          'Paid digitally',
+      'walk_in_cash_label':
+          'Cash paid at the station',
       'confirmed_by_prefix': 'Confirmed by',
-      'visit_station_checkout': 'Visit',
-      'visit_station_checkout_suffix': 'desk to finalize cash checkout.',
-      'visit_station_checkout_generic':
-          'Visit your station desk to finalize cash checkout.',
-      'receipt_summary_title': 'Settlement Receipt Summary',
-      'download_receipt_btn': 'View Receipt Summary',
+      'transfer_title':
+          'WHERE YOUR MONEY IS',
+      'transfer_held':
+          'Passengers paid {amount} ETB',
+      'transfer_held_detail':
+          'Held safely by the station',
+      'transfer_no_money':
+          'No passenger has paid yet',
+      'transfer_approved':
+          'You and your vehicle are approved to leave',
+      'transfer_waiting_approval':
+          'Waiting for approval to leave',
+      'transfer_next':
+          'Then the station sends the money to your account',
+      'transfer_sent':
+          '{amount} ETB sent to your account',
+      'transfer_partly':
+          '{paid} of {total} ETB sent to your account',
+      'transfer_badge_approved':
+          'Approved, not sent yet',
+      'transfer_none':
+          'No money is sent to you for this trip. Passengers who paid get their money back.',
+      'paid_digital':
+          'Paid digitally',
+      'paid_cash':
+          'Paid in cash',
+      'et_time_morning':
+          '{from}–{to} in the morning',
+      'et_time_afternoon':
+          '{from}–{to} in the afternoon',
+      'et_time_evening':
+          '{from}–{to} in the evening',
+      'et_time_night':
+          '{from}–{to} at night',
+      'receipt_summary_title':
+          'Payment Summary',
+      'download_receipt_btn':
+          'View Payment Summary',
       'done_btn': 'Done',
-      'total_net_payout_label': 'TOTAL NET PAYOUT',
-      'loading_settlements_msg': 'Loading settlement ledger...',
+      'total_net_payout_label':
+          'PAID BY PASSENGERS',
+      'loading_settlements_msg':
+          'Loading trip payments...',
       'loading_vehicle_msg': 'Loading vehicle & APR compliance...',
       'verified_status': 'Verified',
       'blocked_status': 'Blocked',
@@ -447,16 +488,16 @@ class AppLocalizations {
       'current_total_delay_label': 'Current total delay',
       'delay_alert_sent_details_result':
           'Delay alert sent to {notified} passenger(s). Total delay: +{delay} min. Original: {original}, new departure: {estimated}.',
-      'partly_settled_status': 'Partly settled',
-      'already_received_label': 'Already received',
-      'still_to_be_paid_label': 'Still to be paid',
-      'total_outstanding_label': 'OUTSTANDING',
+      'partly_settled_status':
+          'Partly sent',
+      'already_received_label':
+          'Sent to your account',
+      'still_to_be_paid_label':
+          'Held by the station',
+      'total_outstanding_label':
+          'HELD BY THE STATION',
       'unpaid_passengers_notice':
           '{count} confirmed passenger(s) have not paid and are not included in the amount.',
-      'partial_settlement_remaining_generic':
-          'Visit your station desk to collect the remaining amount.',
-      'partial_settlement_remaining_station':
-          'Visit {station} desk to collect the remaining amount.',
       'status_announced': 'Announced',
       'status_boarding': 'Boarding',
       'status_approved': 'Approved',
@@ -473,9 +514,12 @@ class AppLocalizations {
       'status_released': 'Released',
       'status_unknown': 'Unknown',
       'channel_ussd': '*842# USSD',
-      'channel_walk_in': 'Walk-in Cash',
-      'channel_web_mobile_money': 'Web Mobile Money',
-      'channel_mobile_money': 'Mobile Money',
+      'channel_walk_in':
+          'At the station',
+      'channel_web_mobile_money':
+          'Website',
+      'channel_mobile_money':
+          'Mobile app',
       'delay_reason_traffic': 'Traffic / Highway',
       'delay_reason_mechanical': 'Mechanical Check',
       'delay_reason_weather': 'Road / Weather',
@@ -542,7 +586,8 @@ class AppLocalizations {
       'alert_approved': 'Your trip {route} on {date} was approved.',
       'alert_rejected': 'Your trip {route} on {date} was rejected.',
       'alert_reason': 'Reason: {reason}',
-      'alert_paid': 'The station paid you {amount} ETB for {route}.',
+      'alert_paid':
+          'The station sent {amount} ETB to your account for {route}.',
       'alert_demand': '{seats} seats requested for {route} on {date}.',
       'nobody_waiting': 'Nobody waiting',
       'trips_coming': 'Coming',
@@ -570,7 +615,7 @@ class AppLocalizations {
       'earnings_open_btn':
           'See earnings by day, week and month',
       'earnings_received':
-          'Received from the station',
+          'Sent to your account',
       'period_today':
           'Today',
       'period_week':
@@ -578,9 +623,9 @@ class AppLocalizations {
       'period_month':
           'This month',
       'earnings_payments':
-          'Payments',
+          'Transfers',
       'earnings_none':
-          'No payments in this period.',
+          'Nothing was sent to you in this period.',
       'help_title':
           'Help',
       'help_announce_q':
@@ -602,7 +647,7 @@ class AppLocalizations {
       'help_money_q':
           'When do I get my money?',
       'help_money_a':
-          'Your station pays you and records each payment. See each trip in Settle and all payments in Earnings.',
+          'Passengers pay before the trip, and the station holds the money safely. After you and your vehicle are approved to leave, the station sends it to your account. See each trip in Settle and all transfers in Earnings.',
       'help_pin_q':
           'I forgot my PIN',
       'help_pin_a':
@@ -673,7 +718,8 @@ class AppLocalizations {
       'other_trips_label': 'ሌሎች ጉዞዎች',
       'demand_road_label': '{a} ተሳፋሪዎች በ{from}፣ {b} በ{to} እየጠበቁ ነው',
       'seat_plan_label': 'የተሽከርካሪው የመቀመጫ አቀማመጥ፦ {count} መቀመጫዎች',
-      'money_road_label': 'ከ{total} ብር {paid} ብር ደርሷል',
+      'money_road_label':
+          'ከ{total} ብር {paid} ብር ተልኮልዎታል',
       'announce_short': 'አሳውቅ',
       'from_label': 'ከ',
       'to_label': 'ወደ',
@@ -728,10 +774,12 @@ class AppLocalizations {
       'delay_cancel_title': 'የመዘግየት እና መሰረዝ ማሳወቂያ',
       'send_delay_alert': 'የመዘግየት መልዕክት ላክ',
       'request_cancellation': 'ጉዞ እንዲሰረዝ ጠይቅ',
-      'cash_settlement': 'የገንዘብ ሂሳብ ማወራረጃ',
-      'net_driver_payout': 'የተጣራ የአሽከርካሪ ክፍያ',
-      'settlement_ledger': 'የሂሳብ ዝርዝር',
-      'cash_handover': 'የጥሬ ገንዘብ ርክክብ',
+      'cash_settlement':
+          'የጉዞ ክፍያ',
+      'net_driver_payout':
+          'ለዚህ ጉዞ የእርስዎ ገንዘብ',
+      'settlement_ledger':
+          'የክፍያ ዝርዝር',
       'vehicle_apr_status': 'ተሽከርካሪ እና APR ሁኔታ',
       'compliance_blocked': 'ህጋዊ ፈቃድ ታግዷል',
       'apr_capability_slip': 'የAPR ብቃት ማረጋገጫ',
@@ -789,23 +837,62 @@ class AppLocalizations {
       'cancel_reason_hint': 'የመሰረዝ ምክንያት (ግዴታ፣ 2–300 ቁምፊዎች)',
       'min_short': 'ደቂቃ',
       'booked_notify_suffix': 'የተመዘገቡ መንገደኞች ይነገራቸዋል',
-      'settled_status': 'ተወራርዷል',
-      'pending_status': 'በመጠባበቅ ላይ',
-      'no_settlements_yet': 'እስካሁን የተመዘገበ የጉዞ ሂሳብ የለም።',
-      'gross_fares_label': 'ጠቅላላ ታሪፍ',
-      'mobile_money_label': 'ሞባይል ገንዘብ',
-      'walk_in_cash_label': 'በጥሬ ገንዘብ',
-      'operator_verified_suffix': 'በኦፕሬተር ተረጋግጧል',
-      'awaiting_operator_verif': 'የጣቢያ ኦፕሬተር ማረጋገጫ በመጠባበቅ ላይ',
+      'settled_status':
+          'ተልኳል',
+      'pending_status':
+          'ገና አልተላከም',
+      'no_settlements_yet':
+          'እስካሁን የጉዞ ክፍያ የለም።',
+      'gross_fares_label':
+          'ጠቅላላ',
+      'mobile_money_label':
+          'በዲጂታል የተከፈለ',
+      'walk_in_cash_label':
+          'በጣቢያው በጥሬ ገንዘብ የተከፈለ',
       'confirmed_by_prefix': 'የተረጋገጠው በ',
-      'visit_station_checkout': 'ሂሳብ ለመዝጋት የ',
-      'visit_station_checkout_suffix': 'ዴስክን ይጎብኙ።',
-      'visit_station_checkout_generic': 'ሂሳብ ለመዝጋት የጣቢያዎን ዴስክ ይጎብኙ።',
-      'receipt_summary_title': 'የሂሳብ ማጠቃለያ ደረሰኝ',
-      'download_receipt_btn': 'የሂሳብ ደረሰኝ እይ',
+      'transfer_title':
+          'ገንዘብዎ ያለበት ደረጃ',
+      'transfer_held':
+          'ተሳፋሪዎች {amount} ብር ከፍለዋል',
+      'transfer_held_detail':
+          'በጣቢያው በጥንቃቄ ተይዟል',
+      'transfer_no_money':
+          'እስካሁን የከፈለ ተሳፋሪ የለም',
+      'transfer_approved':
+          'እርስዎ እና ተሽከርካሪዎ ለመነሳት ጸድቃችኋል',
+      'transfer_waiting_approval':
+          'ለመነሳት ማጽደቅ በመጠባበቅ ላይ',
+      'transfer_next':
+          'ከዚያ ጣቢያው ገንዘቡን ወደ ሂሳብዎ ይልካል',
+      'transfer_sent':
+          '{amount} ብር ወደ ሂሳብዎ ተልኳል',
+      'transfer_partly':
+          'ከ{total} ብር {paid} ብር ወደ ሂሳብዎ ተልኳል',
+      'transfer_badge_approved':
+          'ጸድቋል፣ ገና አልተላከም',
+      'transfer_none':
+          'ለዚህ ጉዞ ወደ እርስዎ የሚላክ ገንዘብ የለም። የከፈሉ ተሳፋሪዎች ገንዘባቸው ይመለስላቸዋል።',
+      'paid_digital':
+          'በዲጂታል ከፍሏል',
+      'paid_cash':
+          'በጥሬ ገንዘብ ከፍሏል',
+      'et_time_morning':
+          'ጠዋት {from}–{to} ሰዓት',
+      'et_time_afternoon':
+          'ከሰዓት {from}–{to} ሰዓት',
+      'et_time_evening':
+          'ምሽት {from}–{to} ሰዓት',
+      'et_time_night':
+          'ሌሊት {from}–{to} ሰዓት',
+      'receipt_summary_title':
+          'የክፍያ ማጠቃለያ',
+      'download_receipt_btn':
+          'የክፍያ ማጠቃለያ እይ',
       'done_btn': 'ዝጋ',
-      'total_net_payout_label': 'ጠቅላላ የተጣራ ክፍያ',
-      'loading_settlements_msg': 'የሂሳብ ዝርዝር በመጫን ላይ...',
+      'total_net_payout_label':
+          'ተሳፋሪዎች የከፈሉት',
+      'loading_settlements_msg':
+          'የጉዞ ክፍያዎችን በመጫን ላይ...',
       'loading_vehicle_msg': 'የተሽከርካሪ እና APR ሁኔታ በመጫን ላይ...',
       'verified_status': 'ተረጋግጧል',
       'blocked_status': 'ታግዷል',
@@ -919,16 +1006,16 @@ class AppLocalizations {
       'current_total_delay_label': 'የአሁኑ ጠቅላላ መዘግየት',
       'delay_alert_sent_details_result':
           'የመዘግየት ማሳወቂያ ለ {notified} መንገደኛ(ዎች) ተልኳል። ጠቅላላ መዘግየት: +{delay} ደቂቃ። የመጀመሪያ: {original}፣ አዲስ መነሻ: {estimated}።',
-      'partly_settled_status': 'በከፊል ተወራርዷል',
-      'already_received_label': 'ቀድሞ የተከፈለ',
-      'still_to_be_paid_label': 'ቀሪ ክፍያ',
-      'total_outstanding_label': 'ጠቅላላ ቀሪ ክፍያ',
+      'partly_settled_status':
+          'በከፊል ተልኳል',
+      'already_received_label':
+          'ወደ ሂሳብዎ የተላከ',
+      'still_to_be_paid_label':
+          'በጣቢያው የተያዘ',
+      'total_outstanding_label':
+          'በጣቢያው የተያዘ',
       'unpaid_passengers_notice':
           '{count} የተረጋገጡ መንገደኛ(ዎች) አልከፈሉም እና በዚህ መጠን ውስጥ አልተካተቱም።',
-      'partial_settlement_remaining_generic':
-          'ቀሪውን ክፍያ ለመቀበል የጣቢያዎን ዴስክ ይጎብኙ።',
-      'partial_settlement_remaining_station':
-          'ቀሪውን ክፍያ ለመቀበል የ{station} ዴስክን ይጎብኙ።',
       'status_announced': 'የታወቀ',
       'status_boarding': 'በመሳፈር ላይ',
       'status_approved': 'የጸደቀ',
@@ -945,9 +1032,12 @@ class AppLocalizations {
       'status_released': 'የተለቀቀ',
       'status_unknown': 'ያልታወቀ',
       'channel_ussd': '*842# USSD',
-      'channel_walk_in': 'በጥሬ ገንዘብ',
-      'channel_web_mobile_money': 'የድረ-ገጽ ሞባይል ገንዘብ',
-      'channel_mobile_money': 'ሞባይል ገንዘብ',
+      'channel_walk_in':
+          'በጣቢያው',
+      'channel_web_mobile_money':
+          'ድረ-ገጽ',
+      'channel_mobile_money':
+          'የሞባይል መተግበሪያ',
       'delay_reason_traffic': 'የትራፊክ መጨናነቅ / አውራ ጎዳና',
       'delay_reason_mechanical': 'የሜካኒክ ምርመራ',
       'delay_reason_weather': 'የመንገድ / የአየር ሁኔታ',
@@ -1005,7 +1095,8 @@ class AppLocalizations {
       'alert_approved': 'የ{date} የ{route} ጉዞዎ ጸድቋል።',
       'alert_rejected': 'የ{date} የ{route} ጉዞዎ ውድቅ ተደርጓል።',
       'alert_reason': 'ምክንያት: {reason}',
-      'alert_paid': 'ጣቢያው ለ{route} {amount} ብር ከፍሎዎታል።',
+      'alert_paid':
+          'ጣቢያው ለ{route} {amount} ብር ወደ ሂሳብዎ ልኳል።',
       'alert_demand': 'ለ{route} {seats} መቀመጫዎች ተጠይቀዋል ({date})።',
       'nobody_waiting': 'የሚጠብቅ ሰው የለም',
       'trips_coming': 'ቀጣይ',
@@ -1033,7 +1124,7 @@ class AppLocalizations {
       'earnings_open_btn':
           'ገቢን በቀን፣ በሳምንት እና በወር ይመልከቱ',
       'earnings_received':
-          'ከጣቢያው የተቀበሉት',
+          'ወደ ሂሳብዎ የተላከ',
       'period_today':
           'ዛሬ',
       'period_week':
@@ -1041,9 +1132,9 @@ class AppLocalizations {
       'period_month':
           'በዚህ ወር',
       'earnings_payments':
-          'ክፍያዎች',
+          'ዝውውሮች',
       'earnings_none':
-          'በዚህ ጊዜ ውስጥ ክፍያ የለም።',
+          'በዚህ ጊዜ ውስጥ የተላከ ገንዘብ የለም።',
       'help_title':
           'እገዛ',
       'help_announce_q':
@@ -1065,7 +1156,7 @@ class AppLocalizations {
       'help_money_q':
           'ገንዘቤን መቼ አገኛለሁ?',
       'help_money_a':
-          'ጣቢያዎ ይከፍልዎታል፣ እያንዳንዱንም ክፍያ ይመዘግባል። እያንዳንዱን ጉዞ በ“ክፍያ”፣ ሁሉንም ክፍያዎች በ“ገቢ” ውስጥ ይመልከቱ።',
+          'ተሳፋሪዎች ከጉዞው በፊት ይከፍላሉ፣ ጣቢያውም ገንዘቡን በጥንቃቄ ይይዛል። እርስዎ እና ተሽከርካሪዎ ለመነሳት ከጸደቃችሁ በኋላ ጣቢያው ወደ ሂሳብዎ ይልከዋል። እያንዳንዱን ጉዞ በ“ክፍያ”፣ ሁሉንም ዝውውሮች በ“ገቢ” ውስጥ ይመልከቱ።',
       'help_pin_q':
           'ፒኔን ረሳሁት',
       'help_pin_a':
@@ -1136,7 +1227,8 @@ class AppLocalizations {
       'other_trips_label': 'Imala Biroo',
       'demand_road_label': 'Imaltoonni {a} {from} keessatti, {b} immoo {to} keessatti eegaa jiru',
       'seat_plan_label': 'Teessuma konkolaataa: teessoo {count}',
-      'money_road_label': 'ETB {total} keessaa ETB {paid} gaheera',
+      'money_road_label':
+          'ETB {total} keessaa ETB {paid} isiniif ergameera',
       'announce_short': 'Beeksisi',
       'from_label': 'Irraa',
       'to_label': 'Gara',
@@ -1193,10 +1285,12 @@ class AppLocalizations {
       'delay_cancel_title': 'Beeksisa Turtii & Haquu',
       'send_delay_alert': 'Beeksisa Turtii Ergi',
       'request_cancellation': 'Haquu Imalaa Gaafadhu',
-      'cash_settlement': 'Herrega Maallaqaa',
-      'net_driver_payout': 'KAFFALTII QULQULLUU',
-      'settlement_ledger': 'TARREE HERREGAA',
-      'cash_handover': 'Wal-harkaa Fuudhinsa',
+      'cash_settlement':
+          'Kaffaltii Imalaa',
+      'net_driver_payout':
+          'MAALLAQA KEESSAN IMALA KANAAF',
+      'settlement_ledger':
+          'TARREE KAFFALTII',
       'vehicle_apr_status': 'Haala Konkolaataa & APR',
       'compliance_blocked': 'Hayyamni Cufameera',
       'apr_capability_slip': 'WARAQAA MIRKANEESSA APR',
@@ -1254,24 +1348,62 @@ class AppLocalizations {
       'cancel_reason_hint': 'Sababa haquu (dirqama, qubee 2–300)',
       'min_short': 'daq',
       'booked_notify_suffix': 'imaltoonni galmaa\'an ni beeksisamu',
-      'settled_status': 'Kaffalameera',
-      'pending_status': 'Eegaa Jira',
-      'no_settlements_yet': 'Herregni imalaa hin galmoofne.',
-      'gross_fares_label': 'Gatii Waliigalaa',
-      'mobile_money_label': 'Maallaqa Moobaayilaa',
-      'walk_in_cash_label': 'Maallaqa Callaa',
-      'operator_verified_suffix': 'Opareetaraan Mirkanaa\'e',
-      'awaiting_operator_verif': 'Mirkaneessa Opareetara Buufataa Eegaa Jira',
+      'settled_status':
+          'Ergameera',
+      'pending_status':
+          'Hin ergamne',
+      'no_settlements_yet':
+          'Kaffaltiin imalaa hin jiru.',
+      'gross_fares_label':
+          'Waliigala',
+      'mobile_money_label':
+          'Dijitaalaan kaffalame',
+      'walk_in_cash_label':
+          'Callaa buufatatti kaffalame',
       'confirmed_by_prefix': 'Kan mirkaneesse',
-      'visit_station_checkout': 'Herrega xumuruuf waajjira',
-      'visit_station_checkout_suffix': 'deemaa.',
-      'visit_station_checkout_generic':
-          'Herrega xumuruuf waajjira buufata keessanii deemaa.',
-      'receipt_summary_title': 'Cuunfaa Nagahee Herregaa',
-      'download_receipt_btn': 'Cuunfaa Nagahee Ilaali',
+      'transfer_title':
+          'MAALLAQNI KEESSAN EESSA JIRA',
+      'transfer_held':
+          'Imaltoonni ETB {amount} kaffalaniiru',
+      'transfer_held_detail':
+          'Buufata biratti nagaan qabameera',
+      'transfer_no_money':
+          'Hanga ammaatti imaltuun kaffale hin jiru',
+      'transfer_approved':
+          'Isinii fi konkolaataan keessan ka\'uuf mirkaneeffamtaniittu',
+      'transfer_waiting_approval':
+          'Mirkaneessa ka\'umsaa eegaa jira',
+      'transfer_next':
+          'Achiin booda buufanni maallaqicha herrega keessanitti erga',
+      'transfer_sent':
+          'ETB {amount} herrega keessanitti ergameera',
+      'transfer_partly':
+          'ETB {total} keessaa ETB {paid} herrega keessanitti ergameera',
+      'transfer_badge_approved':
+          'Mirkanaa\'eera, hin ergamne',
+      'transfer_none':
+          'Imala kanaaf maallaqni isiniif ergamu hin jiru. Imaltoonni kaffalan maallaqni isaanii ni deebi\'aaf.',
+      'paid_digital':
+          'Dijitaalaan kaffale',
+      'paid_cash':
+          'Callaan kaffale',
+      'et_time_morning':
+          'ganama sa\'aatii {from}–{to}',
+      'et_time_afternoon':
+          'waaree booda sa\'aatii {from}–{to}',
+      'et_time_evening':
+          'galgala sa\'aatii {from}–{to}',
+      'et_time_night':
+          'halkan sa\'aatii {from}–{to}',
+      'receipt_summary_title':
+          'Cuunfaa Kaffaltii',
+      'download_receipt_btn':
+          'Cuunfaa Kaffaltii Ilaali',
       'done_btn': 'Cufi',
-      'total_net_payout_label': 'KAFFALTII WALIIGALAA QULQULLUU',
-      'loading_settlements_msg': 'Tarree herregaa fe\'aa jira...',
+      'total_net_payout_label':
+          'KAN IMALTOONNI KAFFALAN',
+      'loading_settlements_msg':
+          'Kaffaltii imalaa fe\'aa jira...',
       'loading_vehicle_msg': 'Haala konkolaataa & APR fe\'aa jira...',
       'verified_status': 'Mirkanaa\'e',
       'blocked_status': 'Cufame',
@@ -1386,16 +1518,16 @@ class AppLocalizations {
       'current_total_delay_label': 'Turtii waliigalaa ammaa',
       'delay_alert_sent_details_result':
           'Beeksisni turtii imaltoota {notified}tti ergameera. Turtii waliigalaa: +{delay} daq. Isa duraa: {original}, ka\'umsa haaraa: {estimated}.',
-      'partly_settled_status': 'Gartokkeen Kaffalame',
-      'already_received_label': 'Kaffaltii fudhatame',
-      'still_to_be_paid_label': 'Kan hafu',
-      'total_outstanding_label': 'KAN HAFU',
+      'partly_settled_status':
+          'Gartokkeen ergame',
+      'already_received_label':
+          'Herrega keessanitti ergame',
+      'still_to_be_paid_label':
+          'Buufata bira kan jiru',
+      'total_outstanding_label':
+          'BUUFATA BIRA KAN JIRU',
       'unpaid_passengers_notice':
           'Imaltoonni mirkanaa\'an {count} hin kaffalle; maallaqa kana keessattis hin dabalamne.',
-      'partial_settlement_remaining_generic':
-          'Maallaqa hafe fudhachuuf waajjira buufata keessanii deemaa.',
-      'partial_settlement_remaining_station':
-          'Maallaqa hafe fudhachuuf waajjira {station} deemaa.',
       'status_announced': 'Beeksisame',
       'status_boarding': 'Seenaa Jira',
       'status_approved': 'Mirkanaa\'e',
@@ -1412,9 +1544,12 @@ class AppLocalizations {
       'status_released': 'Gadhiifame',
       'status_unknown': 'Hin beekamne',
       'channel_ussd': '*842# USSD',
-      'channel_walk_in': 'Maallaqa Callaa',
-      'channel_web_mobile_money': 'Maallaqa Moobaayilaa Weebii',
-      'channel_mobile_money': 'Maallaqa Moobaayilaa',
+      'channel_walk_in':
+          'Buufatatti',
+      'channel_web_mobile_money':
+          'Marsariitii',
+      'channel_mobile_money':
+          'Appii moobaayilaa',
       'delay_reason_traffic': 'Tiraafika / Daandii Guddaa',
       'delay_reason_mechanical': 'Sakatta\'iinsa Makaanikaa',
       'delay_reason_weather': 'Haala Daandii / Qilleensaa',
@@ -1483,7 +1618,8 @@ class AppLocalizations {
       'alert_approved': 'Imalli keessan {route} kan {date} mirkanaa\'eera.',
       'alert_rejected': 'Imalli keessan {route} kan {date} kuffifameera.',
       'alert_reason': 'Sababa: {reason}',
-      'alert_paid': 'Buufanni {route}f ETB {amount} isiniif kaffaleera.',
+      'alert_paid':
+          'Buufanni {route}f ETB {amount} herrega keessanitti ergeera.',
       'alert_demand': '{route}f guyyaa {date} teessoo {seats} gaafatameera.',
       'nobody_waiting': 'Namni eegu hin jiru',
       'trips_coming': 'Dhufan',
@@ -1511,7 +1647,7 @@ class AppLocalizations {
       'earnings_open_btn':
           'Galii guyyaan, torbanii fi ji\'aan ilaali',
       'earnings_received':
-          'Buufata irraa kan argame',
+          'Herrega keessanitti ergame',
       'period_today':
           'Har\'a',
       'period_week':
@@ -1519,9 +1655,9 @@ class AppLocalizations {
       'period_month':
           'Ji\'a kana',
       'earnings_payments':
-          'Kaffaltiiwwan',
+          'Dabarsa maallaqaa',
       'earnings_none':
-          'Yeroo kana keessatti kaffaltiin hin jiru.',
+          'Yeroo kana keessatti maallaqni ergame hin jiru.',
       'help_title':
           'Gargaarsa',
       'help_announce_q':
@@ -1543,7 +1679,7 @@ class AppLocalizations {
       'help_money_q':
           'Maallaqa koo yoom argadha?',
       'help_money_a':
-          'Buufanni keessan isiniif kaffala, kaffaltii hundas galmeessa. Imala tokkoon tokkoon Kaffaltii keessatti, kaffaltii hunda Galii keessatti ilaalaa.',
+          'Imaltoonni imala dura kaffalu, buufanni maallaqicha nagaan qaba. Erga isinii fi konkolaataan keessan ka\'uuf mirkaneeffamtanii booda, buufanni herrega keessanitti erga. Imala tokkoon tokkoon Kaffaltii keessatti, dabarsa hunda Galii keessatti ilaalaa.',
       'help_pin_q':
           'PIN koo irraanfadheera',
       'help_pin_a':

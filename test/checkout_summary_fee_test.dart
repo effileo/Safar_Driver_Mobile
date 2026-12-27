@@ -31,14 +31,14 @@ void main() {
 
       final feePattern = RegExp(r'station\s*&\s*mol|fee|10%', caseSensitive: false);
 
-      // Ledger card and hero card: no fee row, payout equals gross, handover equals walk-in cash.
+      // Ledger card and hero card: no fee row, payout equals gross, walk-in cash shown once.
       expect(find.textContaining(feePattern), findsNothing);
       expect(find.text('-2,470.00 ETB'), findsNothing);
       expect(find.text('22,230.00 ETB'), findsNothing);
       expect(find.text('2,730.00 ETB'), findsNothing);
       // Scene, hero card and ledger.
       expect(find.text('24,700.00 ETB'), findsNWidgets(3));
-      expect(find.text('5,200.00 ETB'), findsNWidgets(2));
+      expect(find.text('5,200.00 ETB'), findsOneWidget);
 
       // Open receipt summary dialog.
       await tester.tap(find.byKey(const Key('download_receipt_btn')));
@@ -65,10 +65,6 @@ void main() {
       expect(
         find.descendant(of: dialog, matching: find.text('24,700.00 ETB')),
         findsNWidgets(2),
-      );
-      expect(
-        find.descendant(of: dialog, matching: find.text('5,200.00 ETB')),
-        findsOneWidget,
       );
     },
   );

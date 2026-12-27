@@ -37,6 +37,7 @@ Widget _app(int queue, int booked, {String lang = 'EN', double scale = 1}) => Ma
               outboundDay: 'Today',
               returnDay: 'Tomorrow',
               seatCapacity: 15,
+              lang: lang,
               tr: (key) => AppLocalizations.translate(lang, key),
             ),
           ),
@@ -51,7 +52,7 @@ void main() {
     expect(tester.widget<QueueLine>(find.byType(QueueLine)).people, 9);
     expect(find.text('2 already have a seat.'), findsOneWidget);
     expect(find.text('They would take 9 of your 15 seats.'), findsOneWidget);
-    expect(find.text('08–10h: 9'), findsOneWidget);
+    expect(find.text('08:00–10:00: 9'), findsOneWidget);
     expect(find.text('No one in the queue'), findsOneWidget);
     expect(find.text('Hawassa → Addis Ababa · Tomorrow'), findsOneWidget);
   });

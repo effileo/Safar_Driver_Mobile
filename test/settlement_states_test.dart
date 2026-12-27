@@ -389,20 +389,19 @@ void main() {
       final badgeFinder = find.byKey(const Key('settlement_status_badge'));
       expect(badgeFinder, findsOneWidget);
       final badge = tester.widget<StatusBadge>(badgeFinder);
-      expect(badge.label, 'Partly settled');
+      expect(badge.label, 'Partly sent');
       expect(badge.tone, StatusTone.warning);
 
-      expect(find.text('Settled'), findsNothing);
-      expect(find.text('Already received'), findsOneWidget);
+      expect(find.text('Sent'), findsNothing);
+      expect(find.text('Sent to your account'), findsOneWidget);
       expect(find.text('640.00 ETB'), findsOneWidget);
-      expect(find.text('Still to be paid'), findsOneWidget);
+      expect(find.text('Held by the station'), findsOneWidget);
       expect(find.text('360.00 ETB'), findsOneWidget);
       expect(find.byKey(const Key('unpaid_passengers_notice')), findsNothing);
 
       final verifCard = find.byKey(const Key('verification_status_card'));
       await _scrollToAndExpect(tester, verifCard);
-      expect(find.text('STL-PART-01 • Partly settled'), findsOneWidget);
-      expect(find.textContaining('Operator Verified'), findsNothing);
+      expect(find.text('640 of 1,000 ETB sent to your account'), findsOneWidget);
 
       final receiptBtn = find.byKey(const Key('download_receipt_btn'));
       await _scrollToAndExpect(tester, receiptBtn);
@@ -411,20 +410,20 @@ void main() {
 
       final dialog = find.byType(AlertDialog);
       expect(dialog, findsOneWidget);
-      expect(find.text('Settlement Receipt Summary'), findsOneWidget);
+      expect(find.text('Payment Summary'), findsOneWidget);
       expect(
         find.descendant(
           of: dialog,
-          matching: find.textContaining('Partly settled'),
+          matching: find.textContaining('Partly sent'),
         ),
         findsOneWidget,
       );
       expect(
-        find.descendant(of: dialog, matching: find.text('Already received')),
+        find.descendant(of: dialog, matching: find.text('Sent to your account')),
         findsOneWidget,
       );
       expect(
-        find.descendant(of: dialog, matching: find.text('Still to be paid')),
+        find.descendant(of: dialog, matching: find.text('Held by the station')),
         findsOneWidget,
       );
     });
@@ -457,16 +456,16 @@ void main() {
       final badge = tester.widget<StatusBadge>(
         find.byKey(const Key('settlement_status_badge')),
       );
-      expect(badge.label, 'Settled');
+      expect(badge.label, 'Sent');
       expect(badge.tone, StatusTone.success);
 
-      expect(find.text('Partly settled'), findsNothing);
-      expect(find.text('Already received'), findsNothing);
-      expect(find.text('Still to be paid'), findsNothing);
+      expect(find.text('Partly sent'), findsNothing);
+      expect(find.text('Sent to your account'), findsNothing);
+      expect(find.text('Held by the station'), findsNothing);
 
       final verifCard = find.byKey(const Key('verification_status_card'));
       await _scrollToAndExpect(tester, verifCard);
-      expect(find.text('STL-SET-01 • Operator Verified'), findsOneWidget);
+      expect(find.text('1,200 ETB sent to your account'), findsOneWidget);
     });
 
     testWidgets('renders PENDING state as pending',
@@ -495,15 +494,15 @@ void main() {
       final badge = tester.widget<StatusBadge>(
         find.byKey(const Key('settlement_status_badge')),
       );
-      expect(badge.label, 'Pending');
+      expect(badge.label, 'Not sent yet');
       expect(badge.tone, StatusTone.warning);
-      expect(find.text('Already received'), findsNothing);
-      expect(find.text('Still to be paid'), findsNothing);
+      expect(find.text('Sent to your account'), findsNothing);
+      expect(find.text('Held by the station'), findsNothing);
 
       final verifCard = find.byKey(const Key('verification_status_card'));
       await _scrollToAndExpect(tester, verifCard);
       expect(
-        find.text('Awaiting Station Operator Verification'),
+        find.text('Waiting for approval to leave'),
         findsOneWidget,
       );
     });
@@ -534,26 +533,26 @@ void main() {
       final badge = tester.widget<StatusBadge>(
         find.byKey(const Key('settlement_status_badge')),
       );
-      expect(badge.label, 'Pending');
+      expect(badge.label, 'Not sent yet');
       expect(badge.tone, StatusTone.warning);
-      expect(find.text('Settled'), findsNothing);
-      expect(find.text('Partly settled'), findsNothing);
+      expect(find.text('Sent'), findsNothing);
+      expect(find.text('Partly sent'), findsNothing);
 
       final verifCard = find.byKey(const Key('verification_status_card'));
       await _scrollToAndExpect(tester, verifCard);
       expect(
-        find.text('Awaiting Station Operator Verification'),
+        find.text('Waiting for approval to leave'),
         findsOneWidget,
       );
-      expect(find.textContaining('Operator Verified'), findsNothing);
+      expect(find.textContaining('sent to your account'), findsNothing);
 
       final receiptBtn = find.byKey(const Key('download_receipt_btn'));
       await _scrollToAndExpect(tester, receiptBtn);
       await tester.tap(receiptBtn);
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('• Pending'), findsOneWidget);
-      expect(find.textContaining('• Settled'), findsNothing);
+      expect(find.textContaining('• Not sent yet'), findsOneWidget);
+      expect(find.textContaining('• Sent'), findsNothing);
     });
 
     testWidgets('shows unpaid passengers notice when > 0 and hides when 0',
@@ -600,9 +599,9 @@ void main() {
       );
 
       // Summary bar shows new summary fields too.
-      expect(find.text('OUTSTANDING'), findsOneWidget);
+      expect(find.text('HELD BY THE STATION'), findsOneWidget);
       expect(find.text('1,400.00 ETB'), findsOneWidget);
-      expect(find.text('1 Partly settled'), findsOneWidget);
+      expect(find.text('1 Partly sent'), findsOneWidget);
 
       await tester.ensureVisible(find.textContaining('Addis → Jimma'));
       await tester.pump();
@@ -641,9 +640,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('unpaid_passengers_notice')), findsNothing);
-      expect(find.text('Already received'), findsOneWidget);
+      expect(find.text('Sent to your account'), findsOneWidget);
       expect(find.text('450.00 ETB'), findsOneWidget);
-      expect(find.text('Still to be paid'), findsOneWidget);
+      expect(find.text('Held by the station'), findsOneWidget);
       expect(find.text('550.00 ETB'), findsOneWidget);
     });
 

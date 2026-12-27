@@ -577,6 +577,19 @@ class _TripManifestScreenState extends State<TripManifestScreen>
                     ),
                   ],
                 ),
+                if (trip.status == 'Cancelled' || trip.status == 'Rejected') ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    tr('transfer_none'),
+                    key: const Key('manifest_no_transfer'),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      height: 1.35,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.warningFg,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -829,7 +842,7 @@ class _TripManifestScreenState extends State<TripManifestScreen>
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${item.bookingCode} • ${item.localizedChannelLabel(tr)}',
+                  item.bookingLine(tr),
                   style: const TextStyle(
                     fontSize: 12,
                     color: AppTheme.textMuted,

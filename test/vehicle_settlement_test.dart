@@ -100,7 +100,7 @@ void main() {
     );
 
     final handoverRow = find.ancestor(
-      of: find.text('Cash Handover'),
+      of: find.textContaining('Cash paid at the station'),
       matching: find.byType(Row),
     );
     expect(handoverRow, findsOneWidget);
@@ -111,11 +111,11 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('STL-2026-0418 • Operator Verified'), findsOneWidget);
+    expect(find.text('24,700 ETB sent to your account'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('download_receipt_btn')));
     await tester.pumpAndSettle();
-    expect(find.text('Settlement Receipt Summary'), findsOneWidget);
+    expect(find.text('Payment Summary'), findsOneWidget);
   });
 
   testWidgets('Authenticated 4-tab DriverShell navigates tabs and signs out via ProfileScreen',
@@ -419,12 +419,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('settlements_summary_bar')), findsOneWidget);
-    expect(find.text('1 Settled'), findsOneWidget);
-    expect(find.text('2 Pending'), findsOneWidget);
+    expect(find.text('1 Sent'), findsOneWidget);
+    expect(find.text('2 Not sent yet'), findsOneWidget);
     final summaryBar = find.byKey(const Key('settlements_summary_bar'));
     final payoutHeroCard = find.byKey(const Key('payout_hero_card'));
     final handoverRow = find.ancestor(
-      of: find.text('Cash Handover'),
+      of: find.textContaining('Cash paid at the station'),
       matching: find.byType(Row),
     );
     // Smart-selected the non-zero SETTLED trip instead of index 0 (0.00 ETB).
@@ -450,11 +450,11 @@ void main() {
     final receiptBtn = find.byKey(const Key('download_receipt_btn'));
     await tester.scrollUntilVisible(receiptBtn, 200, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
-    expect(find.text('View Receipt Summary'), findsOneWidget);
+    expect(find.text('View Payment Summary'), findsOneWidget);
 
     await tester.tap(receiptBtn);
     await tester.pumpAndSettle();
-    expect(find.text('Settlement Receipt Summary'), findsOneWidget);
+    expect(find.text('Payment Summary'), findsOneWidget);
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
 
@@ -732,7 +732,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('No trip settlements recorded yet.'), findsOneWidget);
+    expect(find.text('No trip payments yet.'), findsOneWidget);
     expect(find.textContaining('Olit Oljira'), findsNothing);
     expect(find.textContaining('Fita Alemayehu'), findsNothing);
     expect(find.textContaining('ET-3-B4821'), findsNothing);

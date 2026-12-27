@@ -44,6 +44,9 @@ class TripSettlementModel {
   final String? verifiedByOperatorName;
   final List<DriverPayment> payments;
 
+  /// Whether the station approved the trip to leave.
+  final bool isApproved;
+
   const TripSettlementModel({
     required this.tripId,
     required this.origin,
@@ -69,6 +72,7 @@ class TripSettlementModel {
     this.settlementId,
     this.verifiedByOperatorName,
     this.payments = const <DriverPayment>[],
+    this.isApproved = false,
   });
 
   factory TripSettlementModel.fromJson(Map<String, dynamic> json) {
@@ -132,6 +136,8 @@ class TripSettlementModel {
       settlementId: settlementObj?['id'] as String?,
       verifiedByOperatorName: settlementObj?['verifiedByOperatorName'] as String?,
       payments: payments,
+      isApproved:
+          (json['isApproved'] as bool?) ?? json['tripStatus'] == 'Approved',
     );
   }
 }

@@ -4,6 +4,7 @@ import '../../../core/l10n/app_localizations.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/ethiopian_time.dart';
+import '../../../core/utils/time_window.dart';
 import '../../../shared/live_refresh.dart';
 import '../../../shared/widgets/seat_fare.dart';
 import '../../../shared/widgets/highland.dart';
@@ -1746,6 +1747,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                 outboundDay: _formatDemandDayChip(_selectedDate),
                 returnDay: _formatDemandDayChip(_returnDate),
                 seatCapacity: profile?.primaryVehicle?.seatCapacity ?? 0,
+                lang: _lang,
                 tr: _tr,
               ),
             ],
@@ -2307,13 +2309,29 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (windowLabel != null)
-                  Text(
-                    windowLabel,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 20,
-                      color: AppTheme.coral,
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        TimeWindow.clock(windowLabel),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 20,
+                          color: AppTheme.coral,
+                        ),
+                      ),
+                      if (TimeWindow.spoken(windowLabel, _lang, _tr)
+                          case final spoken?)
+                        Text(
+                          spoken,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.textSecondary,
+                          ),
+                        ),
+                    ],
                   ),
                 Text(
                   '$waitingCount ${_tr('waiting')}',

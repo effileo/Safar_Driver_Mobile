@@ -361,6 +361,9 @@ class ManifestPassengerItem {
   final String bookingCode;
   final String channel;
   final String status;
+
+  /// `Digital` or `Cash` once paid, otherwise null.
+  final String? paidWith;
   final DateTime? lockedUntil;
 
   const ManifestPassengerItem({
@@ -370,6 +373,7 @@ class ManifestPassengerItem {
     required this.bookingCode,
     required this.channel,
     required this.status,
+    this.paidWith,
     this.lockedUntil,
   });
 
@@ -391,6 +395,14 @@ class ManifestPassengerItem {
 
   String localizedChannelLabel(String Function(String) tr) => tr(channelLabelKey);
 
+  /// Booking code, how it was booked and, once paid, how it was paid.
+  String bookingLine(String Function(String) tr) => [
+        bookingCode,
+        localizedChannelLabel(tr),
+        if (paidWith == 'Digital') tr('paid_digital'),
+        if (paidWith == 'Cash') tr('paid_cash'),
+      ].join(' • ');
+
   String displayPassengerName(String Function(String) tr) =>
       passengerName.isNotEmpty ? passengerName : tr('passenger_word');
 
@@ -403,6 +415,7 @@ class ManifestPassengerItem {
       bookingCode: (json['bookingCode'] as String?) ?? '',
       channel: (json['channel'] as String?) ?? 'Mobile',
       status: (json['status'] as String?) ?? 'Confirmed',
+      paidWith: json['paidWith'] as String?,
       lockedUntil: lockedStr != null ? DateTime.tryParse(lockedStr) : null,
     );
   }

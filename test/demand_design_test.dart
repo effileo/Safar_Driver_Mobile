@@ -553,10 +553,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(BusyHills), findsOneWidget);
-    expect(find.text('06–08h'), findsOneWidget);
-    expect(find.text('08–10h'), findsWidgets);
-    expect(find.text('10–12h'), findsOneWidget);
-    expect(find.text('12–14h'), findsOneWidget);
+    expect(find.text('06–08'), findsOneWidget);
+    expect(find.text('08–10'), findsWidgets);
+    expect(find.text('10–12'), findsOneWidget);
+    expect(find.text('12–14'), findsOneWidget);
   });
 
   testWidgets('SafarDriverApp floating bottom menu switches pages by label and icon across sizes and languages',

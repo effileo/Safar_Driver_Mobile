@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/time_window.dart';
 import '../../trips/models/trip_model.dart';
 
 /// Smooth layered hills charting waiting passenger totals across time windows,
@@ -47,7 +48,7 @@ class BusyHills extends StatelessWidget {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      windows[i].label,
+                      TimeWindow.short(windows[i].label),
                       maxLines: 1,
                       style: TextStyle(
                         fontSize: 12,

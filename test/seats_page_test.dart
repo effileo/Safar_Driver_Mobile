@@ -212,7 +212,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(of: detail, matching: find.text('BK-101 • Mobile Money')),
+      find.descendant(of: detail, matching: find.text('BK-101 • Mobile app')),
       findsOneWidget,
     );
 
@@ -338,7 +338,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(of: detail, matching: find.text('BK-202 • Walk-in Cash')),
+      find.descendant(of: detail, matching: find.text('BK-202 • At the station')),
       findsOneWidget,
     );
   });

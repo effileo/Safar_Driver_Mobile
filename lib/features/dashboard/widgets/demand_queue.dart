@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/time_window.dart';
 import '../../../shared/widgets/highland.dart';
 import '../../trips/models/trip_model.dart';
 
@@ -14,6 +15,7 @@ class DemandQueueCard extends StatelessWidget {
   final String outboundDay;
   final String returnDay;
   final int seatCapacity;
+  final String lang;
   final String Function(String) tr;
 
   const DemandQueueCard({
@@ -23,6 +25,7 @@ class DemandQueueCard extends StatelessWidget {
     required this.outboundDay,
     required this.returnDay,
     required this.seatCapacity,
+    required this.lang,
     required this.tr,
   });
 
@@ -112,7 +115,7 @@ class DemandQueueCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
-                      '${slot.label}: ${slot.requestedSeats}',
+                      '${TimeWindow.full(slot.label, lang, tr)}: ${slot.requestedSeats}',
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,

@@ -740,7 +740,7 @@ void main() {
       );
       expect(find.text('Reason: Brake check needed'), findsOneWidget);
       expect(
-        find.text('The station paid you 1,500 ETB for Addis Ababa → Hawassa.'),
+        find.text('The station sent 1,500 ETB to your account for Addis Ababa → Hawassa.'),
         findsOneWidget,
       );
       expect(
@@ -762,7 +762,7 @@ void main() {
       );
       expect(find.text('ምክንያት: Brake check needed'), findsOneWidget);
       expect(
-        find.text('ጣቢያው ለAddis Ababa → Hawassa 1,500 ብር ከፍሎዎታል።'),
+        find.text('ጣቢያው ለAddis Ababa → Hawassa 1,500 ብር ወደ ሂሳብዎ ልኳል።'),
         findsOneWidget,
       );
       expect(
@@ -784,7 +784,7 @@ void main() {
       );
       expect(find.text('Sababa: Brake check needed'), findsOneWidget);
       expect(
-        find.text('Buufanni Addis Ababa → Hawassaf ETB 1,500 isiniif kaffaleera.'),
+        find.text('Buufanni Addis Ababa → Hawassaf ETB 1,500 herrega keessanitti ergeera.'),
         findsOneWidget,
       );
       expect(
@@ -934,14 +934,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('alert_item_settlement:s1')));
       await tester.pumpAndSettle();
-      expect(find.text('Cash Settlement'), findsOneWidget);
+      expect(find.text('Trip Payment'), findsOneWidget);
 
       // 2. Demand alert -> Demand tab.
       await tester.tap(find.byKey(const Key('alerts_bell')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('alert_item_demand:r1:2026-12-27:20')));
       await tester.pumpAndSettle();
-      expect(find.text('Cash Settlement'), findsNothing);
+      expect(find.text('Trip Payment'), findsNothing);
       expect(find.byType(DriverHomeScreen).hitTestable(), findsOneWidget);
 
       // 3. Rejected alert with trip not in list -> Trips tab.
