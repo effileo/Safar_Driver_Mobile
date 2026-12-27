@@ -3,78 +3,52 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 
-/// Paints the front of the Safar minibus with roof luggage in a 64-unit square.
-void _paintMinibusFront(
-  Canvas canvas, {
-  required Color body,
-  required Color glass,
-  required Color detail,
-}) {
-  Paint fill(Color c) => Paint()..color = c;
-  RRect box(double l, double t, double w, double h, double r) =>
-      RRect.fromRectAndRadius(Rect.fromLTWH(l, t, w, h), Radius.circular(r));
+/// One minibus facing left in a 64-unit wide space. Windows and wheel arches
+/// are real holes, so it works on any background.
+Path _minibusPath() {
+  RRect window(double left) => RRect.fromRectAndRadius(
+        Rect.fromLTWH(left, 12.2, 7.6, 6.8),
+        const Radius.circular(1.4),
+      );
+  Rect circle(double x, double radius) =>
+      Rect.fromCircle(center: Offset(x, 27.5), radius: radius);
 
-  canvas
-    ..drawRRect(box(17, 2, 13, 13, 3), fill(AppTheme.coral))
-    ..drawRRect(box(32, 0, 15, 15, 3), fill(AppTheme.accentAmber))
-    ..drawRRect(box(8, 48, 10, 16, 2), fill(const Color(0xFF06231F)))
-    ..drawRRect(box(46, 48, 10, 16, 2), fill(const Color(0xFF06231F)));
-
-  canvas.drawPath(
-    Path()
-      ..moveTo(14, 12)
-      ..lineTo(50, 12)
-      ..quadraticBezierTo(55, 12, 56, 17)
-      ..lineTo(60, 36)
-      ..lineTo(60, 52)
-      ..quadraticBezierTo(60, 57, 55, 57)
-      ..lineTo(9, 57)
-      ..quadraticBezierTo(4, 57, 4, 52)
-      ..lineTo(4, 36)
-      ..lineTo(8, 17)
-      ..quadraticBezierTo(9, 12, 14, 12)
-      ..close(),
-    fill(body),
-  );
-
-  canvas
-    ..drawPath(
-      Path()
-        ..moveTo(16, 18)
-        ..lineTo(48, 18)
-        ..quadraticBezierTo(50, 18, 50.5, 20)
-        ..lineTo(53, 34)
-        ..lineTo(11, 34)
-        ..lineTo(13.5, 20)
-        ..quadraticBezierTo(14, 18, 16, 18)
-        ..close(),
-      fill(glass),
-    )
-    ..drawPath(
-      Path()
-        ..moveTo(16, 18)
-        ..lineTo(26, 18)
-        ..lineTo(20, 34)
-        ..lineTo(11, 34)
-        ..lineTo(13.5, 20)
-        ..quadraticBezierTo(14, 18, 16, 18)
-        ..close(),
-      fill(const Color(0x2EFFFFFF)),
-    )
-    ..drawCircle(const Offset(14, 45), 4.5, fill(AppTheme.accentAmber))
-    ..drawCircle(const Offset(50, 45), 4.5, fill(AppTheme.accentAmber));
-
-  final grille = Paint()
-    ..color = detail
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = 3
-    ..strokeCap = StrokeCap.round;
-  canvas
-    ..drawLine(const Offset(25, 43), const Offset(39, 43), grille)
-    ..drawLine(const Offset(25, 48), const Offset(39, 48), grille);
+  final body = Path()
+    ..moveTo(60.5, 8)
+    ..lineTo(26, 8)
+    ..quadraticBezierTo(15, 8, 13, 19)
+    ..lineTo(13, 24.5)
+    ..quadraticBezierTo(13, 27.5, 16, 27.5)
+    ..lineTo(60.5, 27.5)
+    ..quadraticBezierTo(62, 27.5, 62, 26)
+    ..lineTo(62, 9.5)
+    ..quadraticBezierTo(62, 8, 60.5, 8)
+    ..close();
+  final holes = Path()
+    ..moveTo(17.5, 19)
+    ..quadraticBezierTo(19, 12.2, 25.5, 12.2)
+    ..lineTo(27, 12.2)
+    ..lineTo(27, 19)
+    ..close()
+    ..addRRect(window(30))
+    ..addRRect(window(40.4))
+    ..addRRect(window(50.8))
+    ..addOval(circle(24, 5.6))
+    ..addOval(circle(51, 5.6));
+  final wheels = Path()
+    ..fillType = PathFillType.evenOdd
+    ..addOval(circle(24, 4))
+    ..addOval(circle(24, 1.4))
+    ..addOval(circle(51, 4))
+    ..addOval(circle(51, 1.4));
+  return Path.combine(PathOperation.difference, body, holes)
+    ..fillType = PathFillType.evenOdd
+    ..addPath(wheels, Offset.zero);
 }
 
-/// The Safar minibus mark. White for dark backgrounds, teal for light ones.
+/// The Safar mark: one minibus going and one coming back along a road, which
+/// together make an S. The going minibus is white on dark backgrounds and teal
+/// on light ones; the returning one is always amber.
 class SafarMark extends StatelessWidget {
   final double size;
   final Color color;
@@ -93,23 +67,44 @@ class SafarMark extends StatelessWidget {
 }
 
 class _SafarMarkPainter extends CustomPainter {
+  static final Path _minibus = _minibusPath();
+
   final Color color;
 
   const _SafarMarkPainter(this.color);
 
   @override
   void paint(Canvas canvas, Size size) {
+    Paint fill(Color c) => Paint()..color = c;
+    RRect bag(double l, double t, double w, double h) => RRect.fromRectAndRadius(
+          Rect.fromLTWH(l, t, w, h),
+          const Radius.circular(1.4),
+        );
+    const headlight = Offset(15.9, 22.8);
     final onDark = color.computeLuminance() > 0.5;
+
     canvas
       ..save()
-      ..scale(math.min(size.width, size.height) / 64);
-    _paintMinibusFront(
-      canvas,
-      body: color,
-      glass: onDark ? AppTheme.brandTeal : AppTheme.pale,
-      detail: onDark ? AppTheme.brandTeal : Colors.white,
-    );
-    canvas.restore();
+      ..scale(math.min(size.width, size.height) / 64)
+      ..drawRRect(bag(33, 3.6, 9, 5), fill(AppTheme.coral))
+      ..drawRRect(bag(43.5, 1.8, 10, 6.8), fill(AppTheme.accentAmber))
+      ..drawPath(_minibus, fill(color))
+      ..drawCircle(headlight, 1.6, fill(AppTheme.accentAmber));
+
+    final lane = Paint()
+      ..color = onDark ? const Color(0xFFBFE0D8) : color
+      ..strokeWidth = 1.9
+      ..strokeCap = StrokeCap.round;
+    for (var x = 4.0; x < 58; x += 11.4) {
+      canvas.drawLine(Offset(x, 35), Offset(x + 6, 35), lane);
+    }
+
+    canvas
+      ..translate(64, 31)
+      ..scale(-1, 1)
+      ..drawPath(_minibus, fill(AppTheme.accentAmber))
+      ..drawCircle(headlight, 1.6, fill(Colors.white))
+      ..restore();
   }
 
   @override
@@ -117,7 +112,7 @@ class _SafarMarkPainter extends CustomPainter {
       color != oldDelegate.color;
 }
 
-/// Safar brand logo: the minibus mark and the name in the chosen language.
+/// Safar brand logo: the two-minibus mark and the name in the chosen language.
 class SafarLogo extends StatelessWidget {
   final String lang;
   final String semanticLabel;
