@@ -222,7 +222,7 @@ class AppLocalizations {
       'landing_map_label': 'A minibus on the road from Addis Ababa to Hawassa',
       'landing_slide_2_title': 'APR-Verified Trips & Clean Manifests',
       'landing_slide_2_body':
-          'Keep vehicle compliance ready, verify passenger lists clearly, and track cash handovers.',
+          'Keep vehicle compliance ready, verify passenger lists clearly, and see when your money is sent.',
       'landing_slide_3_title': 'Stay Connected Offline Via *842# USSD',
       'landing_slide_3_body':
           'Access cached manifests anytime and dial the built-in *842# USSD simulator without mobile data.',
@@ -741,7 +741,7 @@ class AppLocalizations {
       'landing_map_label': 'ከአዲስ አበባ ወደ ሀዋሳ በመንገድ ላይ ያለ ሚኒባስ',
       'landing_slide_2_title': 'በAPR የተረጋገጠ ጉዞ እና ንጹህ ዝርዝር',
       'landing_slide_2_body':
-          'የተሽከርካሪ ፈቃድን ይከታተሉ፣ የተሳፋሪዎችን ዝርዝር ያረጋግጡ እና የገንዘብ ርክክብን ይቆጣጠሩ።',
+          'የተሽከርካሪ ፈቃድን ይከታተሉ፣ የተሳፋሪዎችን ዝርዝር ያረጋግጡ እና ገንዘብዎ መቼ እንደተላከ ይመልከቱ።',
       'landing_slide_3_title': 'ያለ ኢንተርኔት በ *842# USSD ይገናኙ',
       'landing_slide_3_body':
           'የተቀመጠ መረጃን በማንኛውም ጊዜ ይመልከቱ እና በመተግበሪያው ውስጥ ያለውን *842# መደወያ ይጠቀሙ።',
@@ -1252,7 +1252,7 @@ class AppLocalizations {
           'Minibaasii karaa Finfinnee irraa gara Hawaasaa irra jiru',
       'landing_slide_2_title': 'Imala APR Mirkanaa\'ee fi Tarree Qulqulluu',
       'landing_slide_2_body':
-          'Hayyama konkolaataa hordofaa, tarree imaltootaa sakatta\'aa, herrega maallaqaas to\'adhaa.',
+          'Hayyama konkolaataa hordofaa, tarree imaltootaa sakatta\'aa, maallaqni keessan yoom akka ergame ilaalaa.',
       'landing_slide_3_title': 'Intarneeta Malee *842# USSD\'n Tajaajilamaa',
       'landing_slide_3_body':
           'Kuusaa yeroo itti fayyadamaa akkasumas simulatorii *842# keessatti bilbilaa.',

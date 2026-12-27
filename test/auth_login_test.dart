@@ -170,7 +170,7 @@ void main() {
     expect(find.text('APR-Verified Trips & Clean Manifests'), findsOneWidget);
     expect(
       find.text(
-        'Keep vehicle compliance ready, verify passenger lists clearly, and track cash handovers.',
+        'Keep vehicle compliance ready, verify passenger lists clearly, and see when your money is sent.',
       ),
       findsOneWidget,
     );
