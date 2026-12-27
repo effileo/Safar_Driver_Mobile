@@ -5,6 +5,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/ethiopian_time.dart';
 import '../../../shared/live_refresh.dart';
+import '../../../shared/widgets/seat_fare.dart';
 import '../../../shared/widgets/highland.dart';
 import '../../../shared/widgets/language_switcher.dart';
 import '../../../shared/widgets/primary_button.dart';
@@ -625,14 +626,11 @@ class _TripManifestScreenState extends State<TripManifestScreen>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text(
-                            '${trip.officialFareEtb.toStringAsFixed(0)} ETB',
-                            style: const TextStyle(
+                          SeatFare(fareEtb: trip.officialFareEtb, perSeat: tr('per_seat'), style: const TextStyle(
                               fontSize: 19,
                               fontWeight: FontWeight.w800,
                               color: AppTheme.primaryTeal,
-                            ),
-                          ),
+                            ),),
                           Text(
                             trip.destination,
                             textAlign: TextAlign.end,

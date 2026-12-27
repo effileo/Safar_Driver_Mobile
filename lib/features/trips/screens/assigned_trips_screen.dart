@@ -7,6 +7,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/ethiopian_time.dart';
 import '../../../shared/live_refresh.dart';
+import '../../../shared/widgets/seat_fare.dart';
 import '../../../shared/widgets/highland.dart';
 import '../../../shared/widgets/saved_data_notice.dart';
 import '../../../shared/widgets/status_badge.dart';
@@ -603,6 +604,7 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen>
             if (t.officialFareEtb > 0) ...[
               const SizedBox(width: 8),
               Container(
+                constraints: const BoxConstraints(maxWidth: 112),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
                   vertical: 4,
@@ -611,14 +613,11 @@ class _AssignedTripsScreenState extends State<AssignedTripsScreen>
                   color: AppTheme.sand,
                   borderRadius: BorderRadius.circular(999),
                 ),
-                child: Text(
-                  '${t.officialFareEtb.toStringAsFixed(0)} ETB',
-                  style: const TextStyle(
+                child: SeatFare(fareEtb: t.officialFareEtb, perSeat: _tr('per_seat'), alignment: CrossAxisAlignment.center, style: const TextStyle(
                     fontWeight: FontWeight.w700,
                     color: AppTheme.brandTeal,
                     fontSize: 14,
-                  ),
-                ),
+                  ),),
               ),
             ],
           ],

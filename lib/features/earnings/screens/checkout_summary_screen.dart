@@ -136,17 +136,36 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen>
     };
   }
 
+  /// The newest trip the station still owes money for, else the newest trip
+  /// that earned money.
   int _defaultIndexFor(List<TripSettlementModel> list) {
-    final settledIdx =
-        list.indexWhere((s) => _statusOf(s) == _SettlementUiState.settled);
-    if (settledIdx >= 0) return settledIdx;
-    final activeIdx = list.indexWhere(
+    int newestWhere(bool Function(TripSettlementModel) test) {
+      var best = -1;
+      for (var i = 0; i < list.length; i++) {
+        if (!test(list[i])) continue;
+        if (best < 0) {
+          best = i;
+          continue;
+        }
+        final departure = list[i].plannedDeparture;
+        final bestDeparture = list[best].plannedDeparture;
+        if (departure != null &&
+            (bestDeparture == null || departure.isAfter(bestDeparture))) {
+          best = i;
+        }
+      }
+      return best;
+    }
+
+    final owed = newestWhere((s) => s.outstandingEtb > 0);
+    if (owed >= 0) return owed;
+    final earned = newestWhere(
       (s) =>
           s.netDriverPayoutEtb > 0 ||
           s.paidPassengers > 0 ||
           s.settledTotalEtb > 0,
     );
-    return activeIdx >= 0 ? activeIdx : 0;
+    return earned >= 0 ? earned : 0;
   }
 
   String _tripChipLabel(TripSettlementModel item) {

@@ -5,6 +5,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/ethiopian_time.dart';
 import '../../../shared/live_refresh.dart';
+import '../../../shared/widgets/seat_fare.dart';
 import '../../../shared/widgets/highland.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/saved_data_notice.dart';
@@ -1286,7 +1287,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                                   children: [
                                     Expanded(
                                       child: Text(
-                                        _tr('official_mol_fare'),
+                                        '${_tr('official_mol_fare')} · ${_tr('per_seat')}',
                                         style: const TextStyle(
                                           color: AppTheme.primaryTeal,
                                           fontWeight: FontWeight.w600,
@@ -2005,7 +2006,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
         ? _tr('corridor_demand_today')
         : '${_tr('corridor_demand_today').split('·').first.trim()} · ${_formatApiDate(_selectedDate)}';
     final fareText =
-        '${corridor.officialFareEtb.toStringAsFixed(0)} ETB ${_tr('mol_short')}';
+        '${corridor.officialFareEtb.toStringAsFixed(0)} ETB ${_tr('per_seat')}';
 
     return Column(
       key: const Key('demand_road_card'),
@@ -2192,14 +2193,11 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                       color: AppTheme.textSecondary,
                     ),
                   ),
-                Text(
-                  '${corridor.officialFareEtb.toStringAsFixed(0)} ETB',
-                  style: const TextStyle(
+                SeatFare(fareEtb: corridor.officialFareEtb, perSeat: _tr('per_seat'), style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 16,
                     color: AppTheme.primaryTeal,
-                  ),
-                ),
+                  ),),
               ],
             ),
           ),

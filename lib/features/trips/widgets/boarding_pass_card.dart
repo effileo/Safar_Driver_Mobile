@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/ethiopian_time.dart';
+import '../../../shared/widgets/seat_fare.dart';
 import '../../../shared/widgets/highland.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../models/trip_model.dart';
@@ -300,15 +301,12 @@ class _BoardingPassCardState extends State<BoardingPassCard> {
                             ],
                           ),
                           if (trip.officialFareEtb > 0)
-                            Text(
-                              '${trip.officialFareEtb.toStringAsFixed(0)} ETB',
-                              style: const TextStyle(
+                            SeatFare(fareEtb: trip.officialFareEtb, perSeat: tr('per_seat'), alignment: CrossAxisAlignment.start, style: const TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w800,
                                 height: 1.15,
                                 color: AppTheme.brandTeal,
-                              ),
-                            ),
+                              ),),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,

@@ -221,6 +221,7 @@ void main() {
     });
 
     testWidgets('AssignedTripsScreen and TripManifestScreen show singular Delayed badge', (tester) async {
+      useTallWindow(tester);
       for (final lang in AppConfig.supportedLanguages) {
         final ctrl = LanguageController(lang);
         final trip = _sampleTrip(status: 'Approved', totalDelayMinutes: 30);
