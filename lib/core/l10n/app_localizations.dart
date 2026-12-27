@@ -115,6 +115,8 @@ class AppLocalizations {
     if (error.isNetworkError) return tr('network_error_message');
     return switch (error.code) {
       'INVALID_CREDENTIALS' => tr('error_invalid_credentials'),
+      'WRONG_CURRENT_PIN' => tr('error_wrong_current_pin'),
+      'PIN_UNCHANGED' => tr('error_pin_unchanged'),
       'ACCOUNT_LOCKED' => tr('error_account_locked'),
       'ACCOUNT_DISABLED' => tr('error_account_disabled'),
       'DRIVER_INACTIVE' => tr('error_driver_inactive'),
@@ -209,7 +211,6 @@ class AppLocalizations {
       'pin_label': 'Driver PIN / Password',
       'pin_hint': 'Enter 6-digit PIN',
       'keep_shift': 'Keep shift active',
-      'reset_operator': 'Reset via Operator',
       'sign_in_btn': 'Sign In to Shift',
       'nid_notice_title': 'Operator NID Onboarding Only',
       'nid_notice_body':
@@ -548,6 +549,68 @@ class AppLocalizations {
       'trips_history': 'History',
       'no_coming_trips': 'No coming trips.',
       'no_past_trips': 'No past trips.',
+      'error_wrong_current_pin':
+          'The current PIN is not correct.',
+      'error_pin_unchanged':
+          'The new PIN must be different from the current PIN.',
+      'earnings_title':
+          'Earnings',
+      'earnings_open_btn':
+          'See earnings by day, week and month',
+      'earnings_received':
+          'Received from the station',
+      'period_today':
+          'Today',
+      'period_week':
+          'This week',
+      'period_month':
+          'This month',
+      'earnings_payments':
+          'Payments',
+      'earnings_none':
+          'No payments in this period.',
+      'help_title':
+          'Help',
+      'help_announce_q':
+          'How do I announce a trip?',
+      'help_announce_a':
+          'Press + Announce. Choose the route, date, time and vehicle, then publish. You can add a return trip. Trips can be up to 60 days ahead.',
+      'help_delay_q':
+          'How do I report a delay or cancel?',
+      'help_delay_a':
+          'Open the trip in Trips, then press Report Delay or Cancel Trip. You can do this until the trip departs. Booked passengers are told by SMS.',
+      'help_offline_q':
+          'What if I have no internet?',
+      'help_offline_a':
+          'The app shows the last saved data. To announce, delay or cancel without internet, dial *842# from your registered phone.',
+      'help_ussd_q':
+          'How do I use *842#?',
+      'help_ussd_a':
+          'Choose a language, then 4 for the driver menu. Type the number of your choice. 0 goes back, 00 returns to the menu and 99 shows more.',
+      'help_money_q':
+          'When do I get my money?',
+      'help_money_a':
+          'Your station pays you and records each payment. See each trip in Settle and all payments in Earnings.',
+      'help_pin_q':
+          'I forgot my PIN',
+      'help_pin_a':
+          'Go to your Station Operator with your National ID and driving licence. They will reset your PIN. After 5 wrong PINs, sign-in is locked for 15 minutes.',
+      'change_pin_title':
+          'Change PIN',
+      'current_pin_label':
+          'Current PIN',
+      'new_pin_label':
+          'New PIN (6 digits)',
+      'repeat_pin_label':
+          'New PIN again',
+      'pin_must_be_six':
+          'The new PIN must be 6 digits.',
+      'pin_no_match':
+          'The two new PINs are not the same.',
+      'pin_changed':
+          'Your PIN was changed.',
+      'pin_rules':
+          'Choose a PIN that others cannot guess, and do not share it. 5 wrong PINs lock your account for 15 minutes.',
     },
     'AM': {
       'cancel_reason_driver_unavailable':
@@ -611,7 +674,6 @@ class AppLocalizations {
       'pin_label': 'የአሽከርካሪ ፒን / የይለፍ ቃል',
       'pin_hint': 'ባለ 6 አሃዝ ፒን ያስገቡ',
       'keep_shift': 'ፈረቃዬን ክፍት አድርግ',
-      'reset_operator': 'በኦፕሬተር ቀይር',
       'sign_in_btn': 'ወደ ፈረቃ ግባ',
       'nid_notice_title': 'ምዝገባ በጣቢያ ኦፕሬተር ብቻ',
       'nid_notice_body':
@@ -938,6 +1000,68 @@ class AppLocalizations {
       'trips_history': 'ታሪክ',
       'no_coming_trips': 'ቀጣይ ጉዞ የለም።',
       'no_past_trips': 'ያለፈ ጉዞ የለም።',
+      'error_wrong_current_pin':
+          'የአሁኑ ፒን ትክክል አይደለም።',
+      'error_pin_unchanged':
+          'አዲሱ ፒን ከአሁኑ ፒን የተለየ መሆን አለበት።',
+      'earnings_title':
+          'ገቢ',
+      'earnings_open_btn':
+          'ገቢን በቀን፣ በሳምንት እና በወር ይመልከቱ',
+      'earnings_received':
+          'ከጣቢያው የተቀበሉት',
+      'period_today':
+          'ዛሬ',
+      'period_week':
+          'በዚህ ሳምንት',
+      'period_month':
+          'በዚህ ወር',
+      'earnings_payments':
+          'ክፍያዎች',
+      'earnings_none':
+          'በዚህ ጊዜ ውስጥ ክፍያ የለም።',
+      'help_title':
+          'እገዛ',
+      'help_announce_q':
+          'ጉዞ እንዴት አሳውቃለሁ?',
+      'help_announce_a':
+          '+ አሳውቅ የሚለውን ይጫኑ። መስመር፣ ቀን፣ ሰዓት እና ተሽከርካሪ ይምረጡና ያሳውቁ። የመልስ ጉዞም መጨመር ይችላሉ። እስከ 60 ቀን ድረስ አስቀድመው ማሳወቅ ይችላሉ።',
+      'help_delay_q':
+          'መዘግየት ወይም መሰረዝ እንዴት አሳውቃለሁ?',
+      'help_delay_a':
+          'ጉዞዎች ውስጥ ጉዞውን ይክፈቱ፣ ከዚያ መዘግየት አሳውቅ ወይም ጉዞ ሰርዝ ይጫኑ። ጉዞው እስኪነሳ ድረስ ይህን ማድረግ ይችላሉ። የያዙ ተሳፋሪዎች በSMS ይነገራቸዋል።',
+      'help_offline_q':
+          'ኢንተርኔት ከሌለኝስ?',
+      'help_offline_a':
+          'መተግበሪያው መጨረሻ የተቀመጠውን መረጃ ያሳያል። ያለ ኢንተርኔት ለማሳወቅ፣ ለማዘግየት ወይም ለመሰረዝ ከተመዘገበው ስልክዎ *842# ይደውሉ።',
+      'help_ussd_q':
+          '*842# እንዴት እጠቀማለሁ?',
+      'help_ussd_a':
+          'ቋንቋ ይምረጡ፣ ከዚያ ለአሽከርካሪ ምናሌ 4 ይጫኑ። የምርጫዎን ቁጥር ይጻፉ። 0 ወደ ኋላ ይመልሳል፣ 00 ወደ ምናሌ ይመልሳል፣ 99 ተጨማሪ ያሳያል።',
+      'help_money_q':
+          'ገንዘቤን መቼ አገኛለሁ?',
+      'help_money_a':
+          'ጣቢያዎ ይከፍልዎታል፣ እያንዳንዱንም ክፍያ ይመዘግባል። እያንዳንዱን ጉዞ በ“ክፍያ”፣ ሁሉንም ክፍያዎች በ“ገቢ” ውስጥ ይመልከቱ።',
+      'help_pin_q':
+          'ፒኔን ረሳሁት',
+      'help_pin_a':
+          'በብሔራዊ መታወቂያዎ እና በመንጃ ፈቃድዎ ወደ ጣቢያ ኦፕሬተር ይሂዱ። ፒንዎን ይቀይሩልዎታል። ከ5 የተሳሳቱ ፒኖች በኋላ መግባት ለ15 ደቂቃ ይቆለፋል።',
+      'change_pin_title':
+          'ፒን ቀይር',
+      'current_pin_label':
+          'የአሁኑ ፒን',
+      'new_pin_label':
+          'አዲስ ፒን (6 አሃዝ)',
+      'repeat_pin_label':
+          'አዲሱን ፒን ይድገሙ',
+      'pin_must_be_six':
+          'አዲሱ ፒን 6 አሃዝ መሆን አለበት።',
+      'pin_no_match':
+          'ሁለቱ አዲስ ፒኖች አንድ አይደሉም።',
+      'pin_changed':
+          'ፒንዎ ተቀይሯል።',
+      'pin_rules':
+          'ሌሎች የማይገምቱት ፒን ይምረጡ፣ ለማንም አይንገሩ። 5 የተሳሳቱ ፒኖች መለያዎን ለ15 ደቂቃ ይቆልፋሉ።',
     },
     'AO': {
       'cancel_reason_driver_unavailable':
@@ -1001,7 +1125,6 @@ class AppLocalizations {
       'pin_label': 'PIN / Jecha Darbii',
       'pin_hint': 'PIN dijiitii 6 galchi',
       'keep_shift': 'Turtii banaa godhi',
-      'reset_operator': 'Karaa Opareetaraa Haaromsi',
       'sign_in_btn': 'Gara Hojiitti Seeni',
       'nid_notice_title': 'Galmeen Opareetaraan Qofa',
       'nid_notice_body':
@@ -1343,6 +1466,68 @@ class AppLocalizations {
       'trips_history': 'Seenaa',
       'no_coming_trips': 'Imalli dhufu hin jiru.',
       'no_past_trips': 'Imalli darbe hin jiru.',
+      'error_wrong_current_pin':
+          'PIN ammaa sirrii miti.',
+      'error_pin_unchanged':
+          'PIN haaraan PIN ammaa irraa adda ta\'uu qaba.',
+      'earnings_title':
+          'Galii',
+      'earnings_open_btn':
+          'Galii guyyaan, torbanii fi ji\'aan ilaali',
+      'earnings_received':
+          'Buufata irraa kan argame',
+      'period_today':
+          'Har\'a',
+      'period_week':
+          'Torban kana',
+      'period_month':
+          'Ji\'a kana',
+      'earnings_payments':
+          'Kaffaltiiwwan',
+      'earnings_none':
+          'Yeroo kana keessatti kaffaltiin hin jiru.',
+      'help_title':
+          'Gargaarsa',
+      'help_announce_q':
+          'Imala akkamittin beeksisa?',
+      'help_announce_a':
+          '+ Beeksisi tuqaa. Sarara, guyyaa, sa\'aatii fi konkolaataa filadhaa, achiis beeksisaa. Imala deebii dabaluu dandeessu. Hanga guyyoota 60 dursitanii beeksisuu dandeessu.',
+      'help_delay_q':
+          'Turtii ykn haquu akkamittin gabaasa?',
+      'help_delay_a':
+          'Imala keessatti imala sana banaa, achiis Turtii Gabaasi ykn Imala Haqi tuqaa. Hanga imalli ka\'utti kana gochuu dandeessu. Imaltoonni qabatan SMS\'n beeksifamu.',
+      'help_offline_q':
+          'Yoo interneetii hin qabaanne hoo?',
+      'help_offline_a':
+          'Appiin odeeffannoo dhuma olkaa\'ame agarsiisa. Interneetii malee beeksisuuf, tursuuf ykn haquuf bilbila galmaa\'e irraa *842# bilbilaa.',
+      'help_ussd_q':
+          '*842# akkamittin fayyadama?',
+      'help_ussd_a':
+          'Afaan filadhaa, achiis baafata konkolaachisaaf 4 tuqaa. Lakkoofsa filannoo keessanii barreessaa. 0 duubatti deebisa, 00 gara baafataatti deebisa, 99 dabalata agarsiisa.',
+      'help_money_q':
+          'Maallaqa koo yoom argadha?',
+      'help_money_a':
+          'Buufanni keessan isiniif kaffala, kaffaltii hundas galmeessa. Imala tokkoon tokkoon Kaffaltii keessatti, kaffaltii hunda Galii keessatti ilaalaa.',
+      'help_pin_q':
+          'PIN koo irraanfadheera',
+      'help_pin_a':
+          'Waraqaa Eenyummaa Biyyaalessaa fi hayyama konkolaachisummaa qabadhaatii gara Opareetara Buufataa dhaqaa. PIN keessan isiniif haaromsu. PIN dogoggoraa 5 booda seenuun daqiiqaa 15f ni cufama.',
+      'change_pin_title':
+          'PIN Jijjiiri',
+      'current_pin_label':
+          'PIN ammaa',
+      'new_pin_label':
+          'PIN haaraa (dijiitii 6)',
+      'repeat_pin_label':
+          'PIN haaraa irra deebi\'i',
+      'pin_must_be_six':
+          'PIN haaraan dijiitii 6 ta\'uu qaba.',
+      'pin_no_match':
+          'PINoonni haaraan lamaan wal hin fakkaatan.',
+      'pin_changed':
+          'PIN keessan jijjiirameera.',
+      'pin_rules':
+          'PIN namni biraa tilmaamuu hin dandeenye filadhaa, eenyuttuu hin himinaa. PIN dogoggoraa 5 herrega keessan daqiiqaa 15f cufa.',
     },
   };
 }

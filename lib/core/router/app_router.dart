@@ -10,6 +10,9 @@ class AppRoutes {
   static const String profile = '/profile';
   static const String ussdSimulator = '/ussd';
   static const String alerts = '/alerts';
+  static const String earnings = '/earnings';
+  static const String help = '/help';
+  static const String changePin = '/profile/change-pin';
 }
 
 /// Typed navigation helpers and modal sheet/dialog builders.

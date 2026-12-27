@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/highland.dart';
 import '../../../shared/widgets/language_switcher.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/safar_brand.dart';
+import '../../help/screens/help_screen.dart';
 import '../services/auth_service.dart';
 import '../widgets/dawn_drive.dart';
 
@@ -561,9 +563,17 @@ class _LoginScreenState extends State<LoginScreen> {
                         minimumSize: const Size(0, 40),
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                       ),
-                      onPressed: _showOperatorHelpDialog,
+                      key: const Key('login_forgot_pin_btn'),
+                      onPressed: () => AppRouter.push<void>(
+                        context,
+                        HelpScreen(
+                          languageController: widget.languageController,
+                          openTopic: HelpTopic.pin,
+                        ),
+                        routeName: AppRoutes.help,
+                      ),
                       child: Text(
-                        tr('reset_operator'),
+                        tr('help_pin_q'),
                         style: const TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,

@@ -20,6 +20,7 @@ import 'features/auth/services/auth_service.dart';
 import 'features/dashboard/screens/driver_home_screen.dart';
 import 'features/dashboard/services/dashboard_service.dart';
 import 'features/earnings/screens/checkout_summary_screen.dart';
+import 'features/earnings/screens/earnings_screen.dart';
 import 'features/earnings/services/earnings_service.dart';
 import 'features/profile/screens/profile_screen.dart';
 import 'features/trips/models/trip_model.dart';
@@ -779,6 +780,17 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
     );
   }
 
+  void _openEarnings() {
+    AppRouter.push<void>(
+      context,
+      EarningsScreen(
+        earningsService: _earningsService,
+        languageController: widget.languageController,
+      ),
+      routeName: AppRoutes.earnings,
+    );
+  }
+
   void _openProfile() {
     AppRouter.push<void>(
       context,
@@ -788,6 +800,7 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
         languageController: widget.languageController,
         onSignedOut: widget.onSignedOut,
         onOpenUssdSimulator: _openUssdSimulator,
+        onOpenEarnings: _openEarnings,
       ),
       routeName: AppRoutes.profile,
     );
@@ -837,6 +850,7 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
       CheckoutSummaryScreen(
         earningsService: _earningsService,
         languageController: widget.languageController,
+        onOpenEarnings: _openEarnings,
         refreshSignal: _tabRefreshSignals[2],
         isOffline: _isOffline,
         isOfflineListenable: _isOfflineNotifier,

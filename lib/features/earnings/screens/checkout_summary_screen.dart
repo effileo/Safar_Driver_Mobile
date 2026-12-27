@@ -19,6 +19,7 @@ import '../widgets/climb_scene.dart';
 class CheckoutSummaryScreen extends StatefulWidget {
   final EarningsService? earningsService;
   final LanguageController? languageController;
+  final VoidCallback? onOpenEarnings;
   final SettlementsResponse? initialData;
 
   /// Bumped by the shell on reconnect so the screen reloads live data (FR-17).
@@ -37,6 +38,7 @@ class CheckoutSummaryScreen extends StatefulWidget {
     super.key,
     this.earningsService,
     this.languageController,
+    this.onOpenEarnings,
     this.initialData,
     this.refreshSignal = 0,
     this.isOffline = false,
@@ -457,6 +459,16 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen>
             ),
           ),
           const SizedBox(height: 12),
+        ],
+        if (widget.onOpenEarnings != null) ...[
+          PrimaryButton(
+            key: const Key('settle_open_earnings_btn'),
+            label: _tr('earnings_open_btn'),
+            variant: PrimaryButtonVariant.outlined,
+            icon: Icons.insights_outlined,
+            onPressed: widget.onOpenEarnings,
+          ),
+          const SizedBox(height: 14),
         ],
         if (list.length > 1) ...[
           SingleChildScrollView(

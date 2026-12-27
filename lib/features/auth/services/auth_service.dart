@@ -209,6 +209,19 @@ class AuthService {
     }
   }
 
+  Future<void> changePin({
+    required String currentPin,
+    required String newPin,
+  }) =>
+      apiClient.post(
+        '/api/auth/driver/change-pin',
+        body: <String, dynamic>{
+          'currentPin': currentPin,
+          'newPin': newPin,
+          'channel': 'Mobile',
+        },
+      );
+
   Future<void> signOut() async {
     apiClient.setToken(null);
     await localCache.clearSession();

@@ -1,6 +1,23 @@
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/local_cache.dart';
 
+/// One payment the station made to the driver.
+class DriverPayment {
+  final String id;
+  final double amountEtb;
+  final DateTime paidAt;
+  final String route;
+  final String stationName;
+
+  const DriverPayment({
+    required this.id,
+    required this.amountEtb,
+    required this.paidAt,
+    required this.route,
+    required this.stationName,
+  });
+}
+
 class TripSettlementModel {
   final String tripId;
   final String origin;
@@ -25,6 +42,7 @@ class TripSettlementModel {
   final String settlementStatus;
   final String? settlementId;
   final String? verifiedByOperatorName;
+  final List<DriverPayment> payments;
 
   const TripSettlementModel({
     required this.tripId,
@@ -50,6 +68,7 @@ class TripSettlementModel {
     required this.settlementStatus,
     this.settlementId,
     this.verifiedByOperatorName,
+    this.payments = const <DriverPayment>[],
   });
 
   factory TripSettlementModel.fromJson(Map<String, dynamic> json) {
@@ -63,12 +82,35 @@ class TripSettlementModel {
     final rawOutstanding = (json['outstandingEtb'] as num?)?.toDouble() ??
         (netDriverPayoutEtb - settledTotalEtb);
     final outstandingEtb = rawOutstanding < 0 ? 0.0 : rawOutstanding;
+    final origin = (json['origin'] as String?) ?? '';
+    final destination = (json['destination'] as String?) ?? '';
+    // Data saved before the server listed every payment only has the latest one.
+    final paymentsRaw = (json['payments'] as List<dynamic>?) ??
+        <dynamic>[
+          if (settlementObj != null)
+            <String, dynamic>{
+              'id': settlementObj['id'],
+              'amountEtb': settlementObj['settledAmountEtb'],
+              'paidAt': settlementObj['settledAt'],
+            },
+        ];
+    final payments = <DriverPayment>[
+      for (final raw in paymentsRaw.whereType<Map<String, dynamic>>())
+        if (DateTime.tryParse((raw['paidAt'] as String?) ?? '') case final paidAt?)
+          DriverPayment(
+            id: (raw['id'] as String?) ?? '',
+            amountEtb: (raw['amountEtb'] as num?)?.toDouble() ?? 0,
+            paidAt: paidAt,
+            route: '$origin → $destination',
+            stationName: (json['stationName'] as String?) ?? '',
+          ),
+    ];
     final unpaidRaw = (json['unpaidPassengers'] as num?)?.toInt() ?? 0;
 
     return TripSettlementModel(
       tripId: (json['tripId'] as String?) ?? '',
-      origin: (json['origin'] as String?) ?? '',
-      destination: (json['destination'] as String?) ?? '',
+      origin: origin,
+      destination: destination,
       routeLabel: (json['routeLabel'] as String?) ?? '',
       stationName: (json['stationName'] as String?) ?? '',
       plateNo: (json['plateNo'] as String?) ?? '',
@@ -89,6 +131,7 @@ class TripSettlementModel {
       settlementStatus: (json['settlementStatus'] as String?) ?? 'PENDING',
       settlementId: settlementObj?['id'] as String?,
       verifiedByOperatorName: settlementObj?['verifiedByOperatorName'] as String?,
+      payments: payments,
     );
   }
 }
@@ -113,6 +156,11 @@ class SettlementsResponse {
     this.isFromCache = false,
     this.cachedAt,
   });
+
+  /// Every payment of every trip, newest first.
+  List<DriverPayment> get payments =>
+      <DriverPayment>[for (final trip in settlements) ...trip.payments]
+        ..sort((a, b) => b.paidAt.compareTo(a.paidAt));
 
   factory SettlementsResponse.fromJson(
     Map<String, dynamic> json, {

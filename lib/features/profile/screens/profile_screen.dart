@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/models/driver_model.dart';
 import '../../../shared/widgets/highland.dart';
@@ -11,6 +12,8 @@ import '../../../shared/widgets/language_switcher.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../auth/services/auth_service.dart';
+import '../../help/screens/help_screen.dart';
+import 'change_pin_screen.dart';
 
 /// Driver account details, persistent language switcher, and sign-out screen.
 class ProfileScreen extends StatelessWidget {
@@ -19,6 +22,7 @@ class ProfileScreen extends StatelessWidget {
   final LanguageController languageController;
   final VoidCallback onSignedOut;
   final VoidCallback? onOpenUssdSimulator;
+  final VoidCallback? onOpenEarnings;
 
   const ProfileScreen({
     super.key,
@@ -27,6 +31,7 @@ class ProfileScreen extends StatelessWidget {
     required this.languageController,
     required this.onSignedOut,
     this.onOpenUssdSimulator,
+    this.onOpenEarnings,
   });
 
   void _paintNoonSceneForeground(Canvas canvas, Size size) {
@@ -196,6 +201,46 @@ class ProfileScreen extends StatelessWidget {
                   ],
                 ),
               ),
+              const SizedBox(height: 14),
+              Material(
+                color: AppTheme.surfaceWhite,
+                borderRadius: BorderRadius.circular(22),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: [
+                    if (onOpenEarnings != null)
+                      _LinkRow(
+                        key: const Key('profile_earnings_btn'),
+                        icon: Icons.payments_outlined,
+                        label: tr('earnings_title'),
+                        onTap: onOpenEarnings!,
+                      ),
+                    _LinkRow(
+                      key: const Key('profile_change_pin_btn'),
+                      icon: Icons.lock_outline,
+                      label: tr('change_pin_title'),
+                      onTap: () => AppRouter.push<void>(
+                        context,
+                        ChangePinScreen(
+                          authService: authService,
+                          languageController: languageController,
+                        ),
+                        routeName: AppRoutes.changePin,
+                      ),
+                    ),
+                    _LinkRow(
+                      key: const Key('profile_help_btn'),
+                      icon: Icons.help_outline,
+                      label: tr('help_title'),
+                      onTap: () => AppRouter.push<void>(
+                        context,
+                        HelpScreen(languageController: languageController),
+                        routeName: AppRoutes.help,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               if (onOpenUssdSimulator != null) ...[
                 const SizedBox(height: 16),
                 PrimaryButton(
@@ -226,6 +271,34 @@ class ProfileScreen extends StatelessWidget {
       },
     );
   }
+}
+
+class _LinkRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _LinkRow({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+        leading: Icon(icon, color: AppTheme.brandTeal),
+        title: Text(
+          label,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: AppTheme.textPrimary,
+          ),
+        ),
+        trailing: const Icon(Icons.chevron_right, color: AppTheme.textMuted),
+        onTap: onTap,
+      );
 }
 
 class _InfoRow extends StatelessWidget {
