@@ -12,6 +12,7 @@ import '../../../shared/widgets/status_badge.dart';
 import '../../trips/models/trip_model.dart';
 import '../services/dashboard_service.dart';
 import '../widgets/busy_hills.dart';
+import '../widgets/demand_queue.dart';
 import '../widgets/demand_scene.dart';
 
 /// Demand Split, Empty Demand, Announce Trip Sheet & Trip Published flow
@@ -1735,6 +1736,18 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
               _buildEmptyDemandCard(corridors)
             else
               _buildDemandSummary(selectedCorridor, effectiveReturnDir!),
+            if (hasDemand) ...[
+              const SizedBox(height: 16),
+              DemandQueueCard(
+                key: const Key('demand_queue_card'),
+                outbound: selectedCorridor.outbound,
+                returnDirection: effectiveReturnDir!,
+                outboundDay: _formatDemandDayChip(_selectedDate),
+                returnDay: _formatDemandDayChip(_returnDate),
+                seatCapacity: profile?.primaryVehicle?.seatCapacity ?? 0,
+                tr: _tr,
+              ),
+            ],
             const SizedBox(height: 16),
             PrimaryButton(
               key: const Key('open_announce_trip_btn'),

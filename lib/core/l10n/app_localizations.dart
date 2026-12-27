@@ -549,6 +549,18 @@ class AppLocalizations {
       'trips_history': 'History',
       'no_coming_trips': 'No coming trips.',
       'no_past_trips': 'No past trips.',
+      'queue_title':
+          'Queue: people who need a seat',
+      'queue_people':
+          '{people} in the queue',
+      'queue_empty':
+          'No one in the queue',
+      'queue_fits':
+          'They would take {people} of your {seats} seats.',
+      'queue_more_than_full':
+          'Fills your minibus ({seats} seats), and {left} more still need a seat.',
+      'queue_booked':
+          '{people} already have a seat.',
       'error_wrong_current_pin':
           'The current PIN is not correct.',
       'error_pin_unchanged':
@@ -1000,6 +1012,18 @@ class AppLocalizations {
       'trips_history': 'ታሪክ',
       'no_coming_trips': 'ቀጣይ ጉዞ የለም።',
       'no_past_trips': 'ያለፈ ጉዞ የለም።',
+      'queue_title':
+          'ወረፋ፦ መቀመጫ የሚፈልጉ ሰዎች',
+      'queue_people':
+          '{people} ሰዎች በወረፋ ላይ',
+      'queue_empty':
+          'በወረፋ ላይ ሰው የለም',
+      'queue_fits':
+          'ከ{seats} መቀመጫዎችዎ {people} ይይዛሉ።',
+      'queue_more_than_full':
+          'ተሽከርካሪዎን ይሞላል ({seats} መቀመጫዎች)፣ ሌሎች {left} ሰዎች አሁንም መቀመጫ ይፈልጋሉ።',
+      'queue_booked':
+          '{people} ሰዎች መቀመጫ ይዘዋል።',
       'error_wrong_current_pin':
           'የአሁኑ ፒን ትክክል አይደለም።',
       'error_pin_unchanged':
@@ -1466,6 +1490,18 @@ class AppLocalizations {
       'trips_history': 'Seenaa',
       'no_coming_trips': 'Imalli dhufu hin jiru.',
       'no_past_trips': 'Imalli darbe hin jiru.',
+      'queue_title':
+          'Hiriira: namoota teessoo barbaadan',
+      'queue_people':
+          'Namoota {people} hiriira irra',
+      'queue_empty':
+          'Namni hiriira irra jiru hin jiru',
+      'queue_fits':
+          'Teessoo keessan {seats} keessaa {people} qabatu.',
+      'queue_more_than_full':
+          'Konkolaataa keessan ni guuta (teessoo {seats}), namoonni {left} dabalataa ammas teessoo barbaadu.',
+      'queue_booked':
+          'Namoonni {people} duraan teessoo qabu.',
       'error_wrong_current_pin':
           'PIN ammaa sirrii miti.',
       'error_pin_unchanged':
