@@ -4,70 +4,81 @@ import 'package:safar_driver_mobile/core/l10n/app_localizations.dart';
 import 'package:safar_driver_mobile/core/storage/local_cache.dart';
 import 'package:safar_driver_mobile/core/theme/app_theme.dart';
 import 'package:safar_driver_mobile/features/earnings/screens/checkout_summary_screen.dart';
+import 'package:safar_driver_mobile/features/earnings/services/earnings_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fixtures/sample_data.dart';
 
 void main() {
-  testWidgets(
-    'ledger and receipt show no fee row and payout equals gross',
-    (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(900, 1400);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets('shows the total, the 15% tax and what the driver receives',
+      (tester) async {
+    tester.view.physicalSize = const Size(900, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light,
-          home: Scaffold(
-            body: CheckoutSummaryScreen(
-              initialData: sampleSettlementsResponse(),
-            ),
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: CheckoutSummaryScreen(
+            initialData: sampleSettlementsResponse(),
           ),
         ),
-      );
-      await tester.pumpAndSettle();
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      final feePattern = RegExp(r'station\s*&\s*mol|fee|10%', caseSensitive: false);
+    void expectIn(Finder parent, String text) => expect(
+          find.descendant(of: parent, matching: find.text(text)),
+          findsOneWidget,
+          reason: text,
+        );
 
-      // Ledger card and hero card: no fee row, payout equals gross, walk-in cash shown once.
-      expect(find.textContaining(feePattern), findsNothing);
-      expect(find.text('-2,470.00 ETB'), findsNothing);
-      expect(find.text('22,230.00 ETB'), findsNothing);
-      expect(find.text('2,730.00 ETB'), findsNothing);
-      // Scene, hero card and ledger.
-      expect(find.text('24,700.00 ETB'), findsNWidgets(3));
-      expect(find.text('5,200.00 ETB'), findsOneWidget);
+    final total = find.byKey(const Key('payout_total_row'));
+    final tax = find.byKey(const Key('payout_tax_row'));
+    final receive = find.byKey(const Key('payout_receive_amount'));
+    expectIn(total, '24,700.00 ETB');
+    expectIn(tax, 'Tax (15%)');
+    expectIn(tax, '−3,705.00 ETB');
+    expectIn(receive, '20,995.00 ETB');
+    expect(tester.getTopLeft(total).dy, lessThan(tester.getTopLeft(tax).dy));
+    expect(tester.getTopLeft(tax).dy, lessThan(tester.getTopLeft(receive).dy));
+    expect(find.text('After 15% tax'), findsOneWidget);
+    // The first transfer step is about what passengers paid, before tax.
+    expect(find.text('Passengers paid 24,700 ETB'), findsOneWidget);
 
-      // Open receipt summary dialog.
-      await tester.tap(find.byKey(const Key('download_receipt_btn')));
-      await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('download_receipt_btn')));
+    await tester.pumpAndSettle();
+    final dialog = find.byType(AlertDialog);
+    for (final text in [
+      '24,700.00 ETB',
+      'Tax (15%)',
+      '−3,705.00 ETB',
+      'You receive',
+      '20,995.00 ETB',
+    ]) {
+      expectIn(dialog, text);
+    }
+  });
 
-      final dialog = find.byType(AlertDialog);
-      expect(dialog, findsOneWidget);
-      expect(
-        find.descendant(of: dialog, matching: find.textContaining(feePattern)),
-        findsNothing,
-      );
-      expect(
-        find.descendant(of: dialog, matching: find.text('-2,470.00 ETB')),
-        findsNothing,
-      );
-      expect(
-        find.descendant(of: dialog, matching: find.text('22,230.00 ETB')),
-        findsNothing,
-      );
-      expect(
-        find.descendant(of: dialog, matching: find.text('2,730.00 ETB')),
-        findsNothing,
-      );
-      expect(
-        find.descendant(of: dialog, matching: find.text('24,700.00 ETB')),
-        findsNWidgets(2),
-      );
-    },
-  );
+  testWidgets('data saved before the tax was sent shows no tax row',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CheckoutSummaryScreen(
+            initialData: SettlementsResponse.fromJson({
+              'settlements': [
+                {'tripId': 't', 'grossFaresEtb': 650, 'netDriverPayoutEtb': 650},
+              ],
+            }),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('payout_tax_row')), findsNothing);
+  });
 
   test('station_mol_fee_label is removed from all supported languages', () {
     for (final lang in const ['EN', 'AM', 'AO']) {

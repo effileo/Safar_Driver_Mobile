@@ -173,7 +173,7 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen>
     final datePart = item.plannedDeparture != null
         ? EthiopianTime.formatShortDate(item.plannedDeparture!, lang: _lang)
         : _tr(StatusBadge.statusKey(item.tripStatus));
-    return '${item.routeLabel} · $datePart · ${_etbCompactFormat.format(item.netDriverPayoutEtb)} ETB';
+    return '${item.routeLabel} · $datePart · ${_formatRoadAmount(item.netDriverPayoutEtb)} ETB';
   }
 
   @override
@@ -306,10 +306,14 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen>
                 label: _tr('gross_fares_label'),
                 value: '${_etbFormat.format(item.grossFaresEtb)} ETB',
               ),
+              if (item.taxEtb > 0) ...[
+                const SizedBox(height: 6),
+                _LedgerRow(label: _taxLabel(item), value: _taxValue(item)),
+              ],
               const SizedBox(height: 6),
               const Divider(height: 18),
               _LedgerRow(
-                label: _tr('net_driver_payout'),
+                label: _tr('you_receive_label'),
                 value: '${_etbFormat.format(item.netDriverPayoutEtb)} ETB',
                 isBold: true,
                 valueColor: AppTheme.primaryTeal,
@@ -429,6 +433,15 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen>
                   ),
                 ),
               ),
+              if (selected.taxEtb > 0)
+                Text(
+                  _withPercent('after_tax_note', selected),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.sunText,
+                  ),
+                ),
             ],
           ],
         ),
@@ -604,6 +617,14 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen>
     return _etbFormat.format(value);
   }
 
+  String _withPercent(String key, TripSettlementModel item) => _tr(key)
+      .replaceAll('{percent}', NumberFormat('0.##').format(item.taxPercent));
+
+  String _taxLabel(TripSettlementModel item) => _withPercent('tax_label', item);
+
+  String _taxValue(TripSettlementModel item) =>
+      '−${_etbFormat.format(item.taxEtb)} ETB';
+
   Widget _buildSummaryStrip() {
     return Column(
       key: const Key('settlements_summary_bar'),
@@ -749,7 +770,32 @@ class _CheckoutSummaryScreenState extends State<CheckoutSummaryScreen>
             ),
           ),
           const SizedBox(height: 12),
+          if (item.taxEtb > 0) ...[
+            _LedgerRow(
+              key: const Key('payout_total_row'),
+              label: _tr('passengers_paid_label'),
+              value: '${_etbFormat.format(item.grossFaresEtb)} ETB',
+            ),
+            const SizedBox(height: 8),
+            _LedgerRow(
+              key: const Key('payout_tax_row'),
+              label: _taxLabel(item),
+              value: _taxValue(item),
+              valueColor: AppTheme.coralText,
+            ),
+            const _DashedDivider(verticalPadding: 12),
+            Text(
+              _tr('you_receive_label'),
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 2),
+          ],
           FittedBox(
+            key: const Key('payout_receive_amount'),
             fit: BoxFit.scaleDown,
             alignment: AlignmentDirectional.centerStart,
             child: Text(

@@ -23,6 +23,7 @@ class TransferSteps extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasMoney = trip.netDriverPayoutEtb > 0;
+    final paidByPassengers = trip.netDriverPayoutEtb + trip.taxEtb;
     final settled = trip.settlementStatus.trim().toUpperCase() == 'SETTLED';
     final sentAmount = settled && trip.settledTotalEtb <= 0
         ? trip.netDriverPayoutEtb
@@ -55,7 +56,7 @@ class TransferSteps extends StatelessWidget {
             done: hasMoney,
             title: hasMoney
                 ? tr('transfer_held')
-                    .replaceAll('{amount}', formatAmount(trip.netDriverPayoutEtb))
+                    .replaceAll('{amount}', formatAmount(paidByPassengers))
                 : tr('transfer_no_money'),
             detail: hasMoney && !fullySent ? tr('transfer_held_detail') : null,
           ),

@@ -111,7 +111,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('24,700 ETB sent to your account'), findsOneWidget);
+    expect(find.text('20,995 ETB sent to your account'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('download_receipt_btn')));
     await tester.pumpAndSettle();

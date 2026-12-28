@@ -334,6 +334,10 @@ class AppLocalizations {
           'Not sent yet',
       'no_settlements_yet':
           'No trip payments yet.',
+      'passengers_paid_label': 'Passengers paid',
+      'tax_label': 'Tax ({percent}%)',
+      'you_receive_label': 'You receive',
+      'after_tax_note': 'After {percent}% tax',
       'gross_fares_label':
           'Total',
       'mobile_money_label':
@@ -381,7 +385,7 @@ class AppLocalizations {
           'View Payment Summary',
       'done_btn': 'Done',
       'total_net_payout_label':
-          'PAID BY PASSENGERS',
+          'YOU RECEIVE AFTER TAX',
       'loading_settlements_msg':
           'Loading trip payments...',
       'loading_vehicle_msg': 'Loading vehicle & APR compliance...',
@@ -892,6 +896,10 @@ class AppLocalizations {
           'ገና አልተላከም',
       'no_settlements_yet':
           'እስካሁን የጉዞ ክፍያ የለም።',
+      'passengers_paid_label': 'ተሳፋሪዎች የከፈሉት',
+      'tax_label': 'ግብር ({percent}%)',
+      'you_receive_label': 'እርስዎ የሚቀበሉት',
+      'after_tax_note': 'ከ{percent}% ግብር በኋላ',
       'gross_fares_label':
           'ጠቅላላ',
       'mobile_money_label':
@@ -939,7 +947,7 @@ class AppLocalizations {
           'የክፍያ ማጠቃለያ እይ',
       'done_btn': 'ዝጋ',
       'total_net_payout_label':
-          'ተሳፋሪዎች የከፈሉት',
+          'ከግብር በኋላ የሚቀበሉት',
       'loading_settlements_msg':
           'የጉዞ ክፍያዎችን በመጫን ላይ...',
       'loading_vehicle_msg': 'የተሽከርካሪ እና APR ሁኔታ በመጫን ላይ...',
@@ -1444,6 +1452,10 @@ class AppLocalizations {
           'Hin ergamne',
       'no_settlements_yet':
           'Kaffaltiin imalaa hin jiru.',
+      'passengers_paid_label': 'Kan imaltoonni kaffalan',
+      'tax_label': 'Gibira ({percent}%)',
+      'you_receive_label': 'Kan isin fudhattan',
+      'after_tax_note': 'Gibira {percent}% booda',
       'gross_fares_label':
           'Waliigala',
       'mobile_money_label':
@@ -1491,7 +1503,7 @@ class AppLocalizations {
           'Cuunfaa Kaffaltii Ilaali',
       'done_btn': 'Cufi',
       'total_net_payout_label':
-          'KAN IMALTOONNI KAFFALAN',
+          'GIBIRA BOODA KAN FUDHATTAN',
       'loading_settlements_msg':
           'Kaffaltii imalaa fe\'aa jira...',
       'loading_vehicle_msg': 'Haala konkolaataa & APR fe\'aa jira...',

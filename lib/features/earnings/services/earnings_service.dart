@@ -35,6 +35,10 @@ class TripSettlementModel {
   final double mobileMoneyEtb;
   final int walkInCashPax;
   final double walkInCashEtb;
+  final double taxPercent;
+  final double taxEtb;
+
+  /// What the driver receives: the fares after tax.
   final double netDriverPayoutEtb;
   final double cashHandoverEtb;
   final double settledTotalEtb;
@@ -64,6 +68,8 @@ class TripSettlementModel {
     required this.mobileMoneyEtb,
     required this.walkInCashPax,
     required this.walkInCashEtb,
+    this.taxPercent = 0,
+    this.taxEtb = 0,
     required this.netDriverPayoutEtb,
     required this.cashHandoverEtb,
     this.settledTotalEtb = 0,
@@ -128,6 +134,9 @@ class TripSettlementModel {
       mobileMoneyEtb: (json['mobileMoneyEtb'] as num?)?.toDouble() ?? 0,
       walkInCashPax: (json['walkInCashPax'] as num?)?.toInt() ?? 0,
       walkInCashEtb: (json['walkInCashEtb'] as num?)?.toDouble() ?? 0,
+      // Both are 0 in data saved before the server sent the tax.
+      taxPercent: (json['taxPercent'] as num?)?.toDouble() ?? 0,
+      taxEtb: (json['taxEtb'] as num?)?.toDouble() ?? 0,
       netDriverPayoutEtb: netDriverPayoutEtb,
       cashHandoverEtb: (json['cashHandoverEtb'] as num?)?.toDouble() ?? 0,
       settledTotalEtb: settledTotalEtb,
