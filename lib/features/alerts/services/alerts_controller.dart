@@ -77,10 +77,15 @@ class AlertsController extends ChangeNotifier {
   ///
   /// Concurrent calls share the active refresh; failed refreshes preserve the
   /// existing list without surfacing an error.
-  Future<void> refresh() {
+  ///
+  /// With [afterCurrent], a running refresh is followed by a new one, because it
+  /// may have read the alerts before they changed.
+  Future<void> refresh({bool afterCurrent = false}) {
     if (_disposed) return Future<void>.value();
     final existing = _inFlightRefresh;
-    if (existing != null) return existing;
+    if (existing != null) {
+      return afterCurrent ? existing.then((_) => refresh()) : existing;
+    }
 
     late final Future<void> future;
     future = _doRefresh().whenComplete(() {

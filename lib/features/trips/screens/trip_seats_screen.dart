@@ -435,8 +435,14 @@ class _TripSeatsScreenState extends State<TripSeatsScreen>
     _SeatBreakdown breakdown,
     String Function(String) tr,
   ) {
-    final rowPlans = seatRowPlans(breakdown.capacity);
+    final registered = _trip.capacity == breakdown.capacity ? _trip.seatRows : null;
+    final rowPlans = seatRowPlans(breakdown.capacity, registered: registered);
     final isMinibus = breakdown.capacity <= 18;
+    final widestRow = rowPlans.fold<int>(
+      isMinibus ? 4 : 5,
+      (most, row) =>
+          math.max(most, row.seatNumbers.length + (row.hasDriver ? 1 : 0)),
+    );
 
     return Center(
       child: ConstrainedBox(
@@ -482,13 +488,12 @@ class _TripSeatsScreenState extends State<TripSeatsScreen>
                             const SizedBox(height: 10),
                             LayoutBuilder(
                               builder: (context, constraints) {
-                                final maxPerRow = isMinibus ? 4 : 5;
                                 const minGap = 4.0;
                                 final seatSize = ((constraints.maxWidth -
-                                            (maxPerRow - 1) * minGap) /
-                                        maxPerRow)
+                                            (widestRow - 1) * minGap) /
+                                        widestRow)
                                     .floorToDouble()
-                                    .clamp(44.0, isMinibus ? 52.0 : 48.0);
+                                    .clamp(widestRow > 5 ? 34.0 : 44.0, isMinibus ? 52.0 : 48.0);
                                 final seatHeight = math.max(46.0, seatSize);
 
                                 return Column(
@@ -583,7 +588,11 @@ class _TripSeatsScreenState extends State<TripSeatsScreen>
       final rightSeats = plan.seatNumbers.skip(plan.leftCount).toList();
       final gap = math.min(
         smallGap,
-        math.max(2.0, (maxWidth - 4 * seatWidth) / 4),
+        math.max(
+          2.0,
+          (maxWidth - plan.seatNumbers.length * seatWidth) /
+              math.max(1, plan.seatNumbers.length),
+        ),
       );
       return Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,

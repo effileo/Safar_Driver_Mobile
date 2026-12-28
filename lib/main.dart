@@ -7,6 +7,7 @@ import 'core/config/app_config.dart';
 import 'core/l10n/app_localizations.dart';
 import 'core/l10n/oromo_material_localizations.dart';
 import 'core/network/api_client.dart';
+import 'core/network/live_updates.dart';
 import 'core/router/app_router.dart';
 import 'core/storage/local_cache.dart';
 import 'core/theme/app_theme.dart';
@@ -400,6 +401,7 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
   late final VehicleService _vehicleService;
   late final AlertsService _alertsService;
   late final AlertsController _alertsController;
+  late final LiveUpdates _liveUpdates;
 
   @override
   void initState() {
@@ -432,6 +434,10 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
       localCache: widget.localCache,
     );
     _alertsController = AlertsController(alertsService: _alertsService);
+    _liveUpdates = LiveUpdates(
+      apiClient: widget.apiClient,
+      onChange: _handleLiveChange,
+    );
 
     WidgetsBinding.instance.addObserver(this);
     final lifecycle = WidgetsBinding.instance.lifecycleState;
@@ -440,6 +446,10 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
     unawaited(_alertsController.refresh());
     if (_isInForeground) {
       _startForegroundRefreshTimer();
+    }
+    if (!_isOffline &&
+        (_isInForeground || lifecycle == AppLifecycleState.inactive)) {
+      _liveUpdates.start();
     }
 
     if (widget.forceOffline == null) {
@@ -496,6 +506,7 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
     if (!_isServerUnreachable) return;
     _isServerUnreachable = false;
     _isServerUnreachableNotifier.value = false;
+    if (_isInForeground && !_isOffline) _liveUpdates.start();
     unawaited(_alertsController.refresh());
     _tickLiveRefresh();
   }
@@ -507,6 +518,11 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
     if (wasOffline == offline) return;
     _isOfflineNotifier.value = offline;
     setState(() => _isOffline = offline);
+    if (offline) {
+      _liveUpdates.stop();
+    } else if (_isInForeground) {
+      _liveUpdates.start();
+    }
     // Coming from offline and now online: resync live data.
     if (wasOffline && !offline) {
       _runReconnectSync();
@@ -545,6 +561,12 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
     }
   }
 
+  void _handleLiveChange() {
+    if (!mounted || _isOffline) return;
+    unawaited(_alertsController.refresh(afterCurrent: true));
+    _tickLiveRefresh();
+  }
+
   void _startForegroundRefreshTimer() {
     _alertsTimer?.cancel();
     _alertsTimer = Timer.periodic(
@@ -568,6 +590,7 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
       final cameFromBackground = !_isInForeground;
       _isInForeground = true;
       _startForegroundRefreshTimer();
+      if (!_isOffline) _liveUpdates.start();
       if (cameFromBackground && !_isOffline) {
         unawaited(_alertsController.refresh());
         _tickLiveRefresh();
@@ -575,6 +598,8 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
     } else {
       _isInForeground = false;
       _stopForegroundRefreshTimer();
+      // An inactive window is still visible, such as beside another window.
+      if (state != AppLifecycleState.inactive) _liveUpdates.stop();
     }
   }
 
@@ -672,6 +697,7 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _stopForegroundRefreshTimer();
+    _liveUpdates.stop();
     _alertsController.dispose();
     widget.apiClient.onServerReachabilityChanged =
         _previousOnServerReachabilityChanged;

@@ -3,10 +3,12 @@ import 'package:flutter/widgets.dart';
 
 /// Listens to the shell's [liveTickListenable] and triggers [refreshSilently]
 /// only while the screen is mounted, active, on top of the navigation stack,
-/// and neither loading nor already silently refreshing.
+/// and not loading. A tick during a silent refresh starts another one after it,
+/// because the running one may have read the data before it changed.
 mixin LiveRefreshMixin<T extends StatefulWidget> on State<T> {
   ValueListenable<int>? _attachedLiveTick;
   bool _isSilentRefreshing = false;
+  bool _refreshAgain = false;
 
   /// Tick counter owned by the shell; `null` disables automatic live refreshes.
   ValueListenable<int>? get liveTickListenable;
@@ -57,9 +59,11 @@ mixin LiveRefreshMixin<T extends StatefulWidget> on State<T> {
   }
 
   void _onLiveTick() {
-    if (!mounted || !isActiveTab || isLoadingData || _isSilentRefreshing) {
+    if (_isSilentRefreshing) {
+      _refreshAgain = true;
       return;
     }
+    if (!mounted || !isActiveTab || isLoadingData) return;
     final isCurrent = ModalRoute.of(context)?.isCurrent ?? true;
     if (!isCurrent) return;
 
@@ -74,6 +78,10 @@ mixin LiveRefreshMixin<T extends StatefulWidget> on State<T> {
       // Silent refreshes never surface unhandled errors to the UI.
     } finally {
       _isSilentRefreshing = false;
+      if (_refreshAgain) {
+        _refreshAgain = false;
+        _onLiveTick();
+      }
     }
   }
 }

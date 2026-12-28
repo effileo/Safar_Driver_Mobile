@@ -119,6 +119,15 @@ class ApiClient {
     return data;
   }
 
+  /// Opens a long answer that the server keeps writing to. The caller reads and
+  /// cancels the stream, and handles every status itself.
+  Future<http.StreamedResponse> openStream(String path) {
+    final request = http.Request('GET', _buildUri(path));
+    request.headers.addAll(_buildHeaders());
+    request.headers['Accept'] = 'text/event-stream';
+    return _client.send(request);
+  }
+
   Future<Map<String, dynamic>> post(
     String path, {
     Map<String, dynamic>? body,

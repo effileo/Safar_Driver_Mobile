@@ -590,8 +590,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
         SnackBar(
           backgroundColor: AppTheme.dangerFg,
           content: Text(
-            profile.complianceMessages.isNotEmpty
-                ? profile.complianceMessages.first
+            profile.localizedComplianceMessages(_tr).isNotEmpty
+                ? profile.localizedComplianceMessages(_tr).first
                 : _tr('compliance_blocked'),
           ),
         ),
@@ -2259,6 +2259,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
   }
 
   Widget _buildEmptyDemandCard(List<CorridorDemand> corridors) {
+    final hasNoRoute = corridors.isEmpty && (_profile?.hasNoRoute ?? false);
     return _SoftCard(
       key: const Key('empty_demand_card'),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
@@ -2275,7 +2276,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
           ),
           const SizedBox(height: 12),
           Text(
-            _tr('empty_demand_title'),
+            _tr(hasNoRoute ? 'no_route_title' : 'empty_demand_title'),
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 16,
@@ -2285,7 +2286,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
           ),
           const SizedBox(height: 6),
           Text(
-            _tr('empty_demand_body'),
+            _tr(hasNoRoute ? 'error_route_not_assigned' : 'empty_demand_body'),
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
           ),

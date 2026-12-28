@@ -11,6 +11,7 @@ import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/saved_data_notice.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../trips/models/trip_model.dart';
+import '../../trips/models/vehicle_layout.dart';
 import '../models/vehicle_model.dart';
 import '../services/vehicle_service.dart';
 import '../widgets/check_stamp.dart';
@@ -597,7 +598,7 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen>
               ),
             ),
             const SizedBox(height: 8),
-            if (profile.complianceMessages.isEmpty)
+            if (profile.localizedComplianceMessages(tr).isEmpty)
               Text(
                 tr('blocked_default_msg'),
                 style: const TextStyle(
@@ -608,7 +609,7 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen>
                 ),
               )
             else
-              ...profile.complianceMessages.map(
+              ...profile.localizedComplianceMessages(tr).map(
                 (msg) => Padding(
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Text(
@@ -739,6 +740,8 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen>
     final isRejected = decision == 'Rejected';
     final capacity = vehicle?.seatCapacity ?? 0;
     final trimmedStation = profile.stationName.trim();
+    final typeKey = vehicleTypeLabelKey(vehicle?.vehicleType);
+    final routeLabel = profile.assignedRouteLabel;
 
     final (String badgeLabel, StatusTone badgeTone) = isBlocked
         ? (tr('blocked_status'), StatusTone.danger)
@@ -775,11 +778,24 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen>
               ),
             ],
           ),
+          if (typeKey != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              tr(typeKey),
+              key: const Key('vehicle_type_text'),
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.textSecondary,
+              ),
+            ),
+          ],
           if (capacity > 0) ...[
             const SizedBox(height: 14),
             Center(
               child: SeatPlan(
                 seatCapacity: capacity,
+                registeredRows: vehicle?.seatRows,
                 semanticLabel:
                     tr('seat_plan_label').replaceAll('{count}', '$capacity'),
               ),
@@ -814,6 +830,30 @@ class _VehicleStatusScreenState extends State<VehicleStatusScreen>
                 fontWeight: FontWeight.w400,
                 color: AppTheme.textMuted,
               ),
+            ),
+          ],
+          if (routeLabel != null) ...[
+            const SizedBox(height: 10),
+            Row(
+              key: const Key('registered_route_row'),
+              children: [
+                const Icon(
+                  Icons.route_rounded,
+                  size: 18,
+                  color: AppTheme.brandTeal,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '${tr('registered_route_label')}: $routeLabel',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ],

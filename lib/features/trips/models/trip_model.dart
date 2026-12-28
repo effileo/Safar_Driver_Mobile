@@ -1,6 +1,7 @@
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/utils/ethiopian_time.dart';
 import '../../../shared/models/driver_model.dart';
+import 'vehicle_layout.dart';
 
 class DriverTripModel {
   final String id;
@@ -18,6 +19,9 @@ class DriverTripModel {
   final int bookedSeats;
   final int lockedSeats;
   final int capacity;
+
+  /// Registered seat rows of the minibus; null when not registered.
+  final List<VehicleSeatRow>? seatRows;
   final double officialFareEtb;
   final String status;
   final bool isFlagged;
@@ -42,6 +46,7 @@ class DriverTripModel {
     required this.bookedSeats,
     this.lockedSeats = 0,
     required this.capacity,
+    this.seatRows,
     this.officialFareEtb = 0,
     required this.status,
     this.isFlagged = false,
@@ -93,6 +98,10 @@ class DriverTripModel {
       bookedSeats: (json['bookedSeats'] as num?)?.toInt() ?? 0,
       lockedSeats: (json['lockedSeats'] as num?)?.toInt() ?? 0,
       capacity: (json['capacity'] as num?)?.toInt() ?? 0,
+      seatRows: VehicleSeatRow.listFromJson(
+        json['seatRows'],
+        (json['capacity'] as num?)?.toInt() ?? 0,
+      ),
       officialFareEtb: (json['officialFareEtb'] as num?)?.toDouble() ?? 0,
       status: (json['status'] as String?) ?? 'Announced',
       isFlagged: (json['isFlagged'] as bool?) ?? false,
@@ -254,6 +263,10 @@ class DriverVehicleSummary {
   final String id;
   final String plateNo;
   final int seatCapacity;
+
+  /// Type and seat rows from the registration; null when not registered.
+  final String? vehicleType;
+  final List<VehicleSeatRow>? seatRows;
   final DateTime permitExpiry;
   final bool isPermitValid;
   final String complianceStatus;
@@ -265,6 +278,8 @@ class DriverVehicleSummary {
     required this.id,
     required this.plateNo,
     required this.seatCapacity,
+    this.vehicleType,
+    this.seatRows,
     required this.permitExpiry,
     required this.isPermitValid,
     required this.complianceStatus,
@@ -280,6 +295,11 @@ class DriverVehicleSummary {
       id: (json['id'] as String?) ?? '',
       plateNo: (json['plateNo'] as String?) ?? '',
       seatCapacity: (json['seatCapacity'] as num?)?.toInt() ?? 0,
+      vehicleType: json['vehicleType'] as String?,
+      seatRows: VehicleSeatRow.listFromJson(
+        json['seatRows'],
+        (json['seatCapacity'] as num?)?.toInt() ?? 0,
+      ),
       permitExpiry: expiryStr != null
           ? (DateTime.tryParse(expiryStr) ?? DateTime.now())
           : DateTime.now(),
@@ -299,7 +319,15 @@ class DriverComplianceProfile {
   final List<DriverVehicleSummary> vehicles;
   final bool canAnnounceTrip;
   final String aprStatus;
+  /// Problems as written by the server, except a missing route.
   final List<String> complianceMessages;
+
+  /// Cities of the one route the driver is registered on, such as
+  /// `Addis Ababa ↔ Hawassa`; null when none is registered.
+  final String? assignedRouteLabel;
+
+  /// The server says that this driver has no registered route.
+  final bool hasNoRoute;
   final bool isFromCache;
   final DateTime? cachedAt;
 
@@ -311,6 +339,8 @@ class DriverComplianceProfile {
     required this.canAnnounceTrip,
     required this.aprStatus,
     required this.complianceMessages,
+    this.assignedRouteLabel,
+    this.hasNoRoute = false,
     this.isFromCache = false,
     this.cachedAt,
   });
@@ -319,6 +349,11 @@ class DriverComplianceProfile {
 
   String displayOperatorName(String Function(String) tr) =>
       operatorName.isNotEmpty ? operatorName : tr('station_operator_suffix');
+
+  List<String> localizedComplianceMessages(String Function(String) tr) => [
+        if (hasNoRoute) tr('error_route_not_assigned'),
+        ...complianceMessages,
+      ];
 
   factory DriverComplianceProfile.fromJson(
     Map<String, dynamic> json, {
@@ -329,7 +364,9 @@ class DriverComplianceProfile {
     final stationJson = operatorJson?['assignedStation'] as Map<String, dynamic>?;
     final vehiclesRaw = (json['vehicles'] as List<dynamic>?) ?? const <dynamic>[];
     final complianceJson = (json['compliance'] as Map<String, dynamic>?) ?? const <String, dynamic>{};
-    final errorsRaw = (complianceJson['complianceErrors'] as List<dynamic>?) ?? const <dynamic>[];
+    final errors = ((complianceJson['complianceErrors'] as List<dynamic>?) ?? const <dynamic>[])
+        .whereType<Map<String, dynamic>>();
+    final routeJson = json['assignedRoute'] as Map<String, dynamic>?;
 
     return DriverComplianceProfile(
       driver: DriverModel.fromJson(
@@ -343,11 +380,15 @@ class DriverComplianceProfile {
           .toList(),
       canAnnounceTrip: (complianceJson['canAnnounceTrip'] as bool?) ?? false,
       aprStatus: (complianceJson['aprStatus'] as String?) ?? 'BLOCKED',
-      complianceMessages: errorsRaw
-          .whereType<Map<String, dynamic>>()
+      complianceMessages: errors
+          .where((e) => e['code'] != 'ROUTE_NOT_ASSIGNED')
           .map((e) => (e['message'] as String?) ?? '')
           .where((m) => m.isNotEmpty)
           .toList(),
+      assignedRouteLabel: routeJson == null
+          ? null
+          : '${routeJson['origin']} ↔ ${routeJson['destination']}',
+      hasNoRoute: errors.any((e) => e['code'] == 'ROUTE_NOT_ASSIGNED'),
       isFromCache: isFromCache,
       cachedAt: cachedAt,
     );
@@ -464,6 +505,10 @@ class TripManifestResponse {
       bookedSeats: (tripJson['confirmedSeats'] as num?)?.toInt() ?? items.length,
       lockedSeats: (tripJson['lockedSeats'] as num?)?.toInt() ?? 0,
       capacity: (tripJson['capacity'] as num?)?.toInt() ?? 0,
+      seatRows: VehicleSeatRow.listFromJson(
+        tripJson['seatRows'],
+        (tripJson['capacity'] as num?)?.toInt() ?? 0,
+      ),
       officialFareEtb: (tripJson['officialFareEtb'] as num?)?.toDouble() ?? 0,
       status: (tripJson['status'] as String?) ?? 'Announced',
       isFlagged: (tripJson['isFlagged'] as bool?) ?? false,
