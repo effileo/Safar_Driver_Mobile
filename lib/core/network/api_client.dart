@@ -1,9 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
-
 import 'package:http/http.dart' as http;
 import '../config/app_config.dart';
+import 'socket_error.dart';
 
 /// Structured error returned by the Safar backend or network transport layer.
 class ApiException implements Exception {
@@ -208,14 +207,6 @@ class ApiClient {
         message: _networkErrorMessage,
         isNetworkError: true,
       );
-    } on SocketException {
-      onServerReachabilityChanged?.call(false);
-      throw const ApiException(
-        statusCode: 0,
-        code: 'NETWORK_OFFLINE',
-        message: _networkErrorMessage,
-        isNetworkError: true,
-      );
     } on http.ClientException {
       onServerReachabilityChanged?.call(false);
       throw const ApiException(
@@ -224,6 +215,17 @@ class ApiClient {
         message: _networkErrorMessage,
         isNetworkError: true,
       );
+    } catch (error) {
+      if (isSocketException(error)) {
+        onServerReachabilityChanged?.call(false);
+        throw const ApiException(
+          statusCode: 0,
+          code: 'NETWORK_OFFLINE',
+          message: _networkErrorMessage,
+          isNetworkError: true,
+        );
+      }
+      rethrow;
     }
   }
 
