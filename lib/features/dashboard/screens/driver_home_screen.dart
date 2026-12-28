@@ -12,10 +12,13 @@ import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/saved_data_notice.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../trips/models/trip_model.dart';
+import '../models/queue_request.dart';
 import '../services/dashboard_service.dart';
 import '../widgets/busy_hills.dart';
 import '../widgets/demand_queue.dart';
 import '../widgets/demand_scene.dart';
+import '../widgets/queue_request_sheet.dart';
+import '../widgets/queue_requests_card.dart';
 
 /// Demand Split, Empty Demand, Announce Trip Sheet & Trip Published flow
 /// matching Figma Driver / 03, 04, 05, and 11.
@@ -134,6 +137,11 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
   int _loadToken = 0;
   int _routeSelectionToken = 0;
   bool _isAnnounceSheetOpen = false;
+
+  /// Null until loaded, and on servers without queue requests.
+  List<QueueRequest>? _queueRequests;
+  String? _cancellingQueueRequestId;
+  int _queueLoadToken = 0;
 
   @override
   void initState() {
@@ -413,6 +421,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
           _staleDueToUnreachable = false;
         }
       });
+      if (!demand.isFromCache) await _loadQueueRequests();
     } on ApiException catch (e) {
       if (!mounted || token != _loadToken) return;
       setState(() {
@@ -482,6 +491,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
           _staleDueToUnreachable = false;
         }
       });
+      if (!demand.isFromCache) await _loadQueueRequests();
     } catch (_) {
       // Silent refresh preserves existing screen state without showing errors.
     }
@@ -572,8 +582,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     );
   }
 
-  Future<void> _openAnnounceSheet(CorridorDemand corridor) async {
-    if (_isOffline || _isShowingSavedData) return;
+  /// Vehicles this driver may take on a trip now; otherwise says why not.
+  List<DriverVehicleSummary>? _eligibleVehiclesOrExplain() {
     final profile = _profile;
     if (profile != null && !profile.canAnnounceTrip) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -586,7 +596,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
           ),
         ),
       );
-      return;
+      return null;
     }
 
     final service = widget.dashboardService;
@@ -603,7 +613,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
           ),
         ),
       );
-      return;
+      return null;
     }
 
     final permitValidVehicles =
@@ -615,7 +625,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
           content: Text(_tr('announce_no_valid_permit_vehicle')),
         ),
       );
-      return;
+      return null;
     }
 
     final eligibleVehicles =
@@ -627,8 +637,159 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
           content: Text(_tr('announce_unknown_capacity')),
         ),
       );
+      return null;
+    }
+
+    return eligibleVehicles;
+  }
+
+  /// Coming requests, soonest first; cancelled ones need no attention.
+  List<QueueRequest> get _comingQueueRequests {
+    final now = _now().toUtc();
+    return [
+      for (final r in _queueRequests ?? const <QueueRequest>[])
+        if (r.status != QueueRequestStatus.cancelled &&
+            r.plannedDeparture.toUtc().isAfter(now))
+          r,
+    ]..sort((a, b) => a.plannedDeparture.compareTo(b.plannedDeparture));
+  }
+
+  bool _hasAskedForQueue(DirectionDemand direction, DateTime day) =>
+      _comingQueueRequests.any(
+        (r) =>
+            r.status == QueueRequestStatus.pending &&
+            r.routeId == direction.routeId &&
+            EthiopianTime.formatDate(r.plannedDeparture) == _formatApiDate(day),
+      );
+
+  /// Null when the server has no queue requests, or the queue's day is over.
+  VoidCallback? _takeQueueAction(DirectionDemand direction, DateTime day) {
+    final today = EthiopianTime.todayEthiopianDate(now: _now());
+    if (_queueRequests == null ||
+        (direction.routeId?.trim().isEmpty ?? true) ||
+        DateTime.utc(day.year, day.month, day.day).isBefore(today)) {
+      return null;
+    }
+    return () => _openQueueSheet(direction, day);
+  }
+
+  Future<void> _openQueueSheet(DirectionDemand direction, DateTime day) async {
+    if (_isOffline || _isShowingSavedData || _isAnnounceSheetOpen) return;
+    final vehicles = _eligibleVehiclesOrExplain();
+    final service = widget.dashboardService;
+    final profile = _profile;
+    final routeId = direction.routeId;
+    if (vehicles == null ||
+        service == null ||
+        profile == null ||
+        routeId == null) {
       return;
     }
+
+    _isAnnounceSheetOpen = true;
+    try {
+      final sent = await showModalBottomSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: AppTheme.canvasBg,
+        clipBehavior: Clip.antiAlias,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        builder: (_) => QueueRequestSheet(
+          direction: direction,
+          day: day,
+          dayLabel: _formatDemandDayChip(day),
+          vehicles: vehicles,
+          licenseExpiry: profile.driver.licenseExpiry,
+          now: _now,
+          lang: _lang,
+          tr: _tr,
+          isOfflineListenable: widget.isOfflineListenable,
+          onSubmit: (vehicleId, departure) => service.requestQueue(
+            routeId: routeId,
+            vehicleId: vehicleId,
+            plannedDeparture: departure,
+          ),
+        ),
+      );
+      if (!mounted) return;
+      if (sent == true) _showMessage(_tr('queue_sent'));
+      // Also after closing early: the request may have been saved by then.
+      await _loadQueueRequests();
+    } finally {
+      _isAnnounceSheetOpen = false;
+    }
+  }
+
+  Future<void> _cancelQueueRequest(QueueRequest request) async {
+    final service = widget.dashboardService;
+    if (service == null || _isOffline || _cancellingQueueRequestId != null) {
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(_tr('queue_cancel_confirm')),
+        content: Text(
+          '${request.origin} → ${request.destination} · '
+          '${EthiopianTime.formatDeparture(request.plannedDeparture, now: _now(), lang: _lang)}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(_tr('queue_keep_btn')),
+          ),
+          TextButton(
+            key: const Key('queue_cancel_confirm_btn'),
+            style: TextButton.styleFrom(foregroundColor: AppTheme.dangerFg),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(_tr('queue_cancel_btn')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _cancellingQueueRequestId = request.id);
+    try {
+      await service.cancelQueueRequest(request.id);
+    } on ApiException catch (e) {
+      if (mounted) _showMessage(AppLocalizations.formatApiError(e, _tr));
+    } finally {
+      if (mounted) setState(() => _cancellingQueueRequestId = null);
+    }
+    await _loadQueueRequests();
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(behavior: SnackBarBehavior.floating, content: Text(message)),
+      );
+  }
+
+  /// Keeps the last known list on failure: demand stays usable without it.
+  Future<void> _loadQueueRequests() async {
+    final service = widget.dashboardService;
+    if (service == null || !mounted) return;
+    final token = ++_queueLoadToken;
+    try {
+      final requests = await service.fetchQueueRequests();
+      if (!mounted || token != _queueLoadToken) return;
+      setState(() => _queueRequests = requests);
+    } on ApiException {
+      // The next refresh tries again.
+    }
+  }
+
+  Future<void> _openAnnounceSheet(CorridorDemand corridor) async {
+    if (_isOffline || _isShowingSavedData) return;
+    final eligibleVehicles = _eligibleVehiclesOrExplain();
+    final service = widget.dashboardService;
+    final profile = _profile;
+    if (eligibleVehicles == null || service == null || profile == null) return;
 
     var isOutbound = true;
     var selectedVehicle = eligibleVehicles.first;
@@ -1747,6 +1908,25 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                 outboundDay: _formatDemandDayChip(_selectedDate),
                 returnDay: _formatDemandDayChip(_returnDate),
                 seatCapacity: profile?.primaryVehicle?.seatCapacity ?? 0,
+                lang: _lang,
+                tr: _tr,
+                onTakeOutbound:
+                    _takeQueueAction(selectedCorridor.outbound, _selectedDate),
+                onTakeReturn: _takeQueueAction(effectiveReturnDir, _returnDate),
+                askedOutbound:
+                    _hasAskedForQueue(selectedCorridor.outbound, _selectedDate),
+                askedReturn: _hasAskedForQueue(effectiveReturnDir, _returnDate),
+                actionsDisabled: actionsDisabled,
+              ),
+            ],
+            if (_comingQueueRequests.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              QueueRequestsCard(
+                key: const Key('queue_requests_card'),
+                requests: _comingQueueRequests,
+                cancellingId: _cancellingQueueRequestId,
+                onCancel: actionsDisabled ? null : _cancelQueueRequest,
+                now: _now(),
                 lang: _lang,
                 tr: _tr,
               ),

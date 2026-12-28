@@ -10,6 +10,7 @@ import 'core/network/api_client.dart';
 import 'core/router/app_router.dart';
 import 'core/storage/local_cache.dart';
 import 'core/theme/app_theme.dart';
+import 'core/utils/ethiopian_time.dart';
 import 'features/alerts/models/driver_alert.dart';
 import 'features/alerts/screens/alerts_screen.dart';
 import 'features/alerts/services/alerts_controller.dart';
@@ -704,18 +705,16 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
         _selectTab(2);
         return;
       case DriverAlertType.demandHigh:
-        // A pending refresh would only load the old day again.
-        _dirtyTabs.remove(0);
-        _selectTab(0);
-        final day = DateTime.tryParse(alert.date ?? '');
-        if (day != null) {
-          _demandFocus.value = DemandFocus(
-            day: day,
-            origin: alert.origin,
-            destination: alert.destination,
-          );
-        }
+        _openDemand(alert, DateTime.tryParse(alert.date ?? ''));
         return;
+      case DriverAlertType.queueRejected:
+        final departure = alert.plannedDeparture;
+        _openDemand(
+          alert,
+          departure == null ? null : EthiopianTime.toEthiopianWall(departure),
+        );
+        return;
+      case DriverAlertType.queueApproved:
       case DriverAlertType.tripApproved:
       case DriverAlertType.tripRejected:
         final tripId = alert.tripId;
@@ -742,6 +741,18 @@ class _DriverShellState extends State<DriverShell> with WidgetsBindingObserver {
         }
         return;
     }
+  }
+
+  void _openDemand(DriverAlert alert, DateTime? day) {
+    // A pending refresh would only load the old day again.
+    _dirtyTabs.remove(0);
+    _selectTab(0);
+    if (day == null) return;
+    _demandFocus.value = DemandFocus(
+      day: DateTime(day.year, day.month, day.day),
+      origin: alert.origin,
+      destination: alert.destination,
+    );
   }
 
   DriverTripModel? _findTripById(List<DriverTripModel> trips, String tripId) {

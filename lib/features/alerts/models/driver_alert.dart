@@ -1,6 +1,8 @@
 enum DriverAlertType {
   tripApproved,
   tripRejected,
+  queueApproved,
+  queueRejected,
   settlementPaid,
   demandHigh;
 
@@ -11,6 +13,10 @@ enum DriverAlertType {
         return DriverAlertType.tripApproved;
       case 'TRIP_REJECTED':
         return DriverAlertType.tripRejected;
+      case 'QUEUE_APPROVED':
+        return DriverAlertType.queueApproved;
+      case 'QUEUE_REJECTED':
+        return DriverAlertType.queueRejected;
       case 'SETTLEMENT_PAID':
         return DriverAlertType.settlementPaid;
       case 'DEMAND_HIGH':
@@ -140,6 +146,8 @@ class DriverAlert {
     switch (type) {
       case DriverAlertType.tripApproved:
       case DriverAlertType.tripRejected:
+      case DriverAlertType.queueApproved:
+      case DriverAlertType.queueRejected:
         break;
       case DriverAlertType.settlementPaid:
         if (amountEtb == null || amountEtb < 0) return null;

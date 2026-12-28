@@ -1,6 +1,7 @@
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/local_cache.dart';
 import '../../trips/models/trip_model.dart';
+import '../models/queue_request.dart';
 
 /// The announced trip, and its return when the driver added one.
 class AnnounceResult {
@@ -87,6 +88,42 @@ class DashboardService {
       rethrow;
     }
   }
+
+  /// The driver's queue requests, newest first, or null when this server does
+  /// not offer them yet.
+  Future<List<QueueRequest>?> fetchQueueRequests() async {
+    try {
+      final data = await apiClient.get('/api/queue-requests');
+      final raw = data['requests'];
+      if (raw is! List) return null;
+      return raw
+          .whereType<Map<String, dynamic>>()
+          .map(QueueRequest.tryFromJson)
+          .nonNulls
+          .toList();
+    } on ApiException catch (e) {
+      if (e.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
+  Future<void> requestQueue({
+    required String routeId,
+    required String vehicleId,
+    required DateTime plannedDeparture,
+  }) =>
+      apiClient.post(
+        '/api/queue-requests',
+        body: <String, dynamic>{
+          'routeId': routeId,
+          'vehicleId': vehicleId,
+          'plannedDeparture': plannedDeparture.toUtc().toIso8601String(),
+          'channel': 'Mobile',
+        },
+      );
+
+  Future<void> cancelQueueRequest(String id) =>
+      apiClient.post('/api/queue-requests/${Uri.encodeComponent(id)}/cancel');
 
   /// Announces one trip, or going and return together when [returnDeparture]
   /// is given: the server then saves both or neither.

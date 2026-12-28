@@ -108,25 +108,25 @@ class _AlertsScreenState extends State<AlertsScreen> {
     String lang,
     String Function(String) tr,
   ) {
+    String tripText(String key) => tr(key)
+        .replaceAll('{route}', alert.route)
+        .replaceAll(
+          '{date}',
+          EthiopianTime.formatShortDate(
+            alert.plannedDeparture ?? alert.at,
+            now: now,
+            lang: lang,
+          ),
+        );
     switch (alert.type) {
       case DriverAlertType.tripApproved:
-        final dateText = EthiopianTime.formatShortDate(
-          alert.plannedDeparture ?? alert.at,
-          now: now,
-          lang: lang,
-        );
-        return tr('alert_approved')
-            .replaceAll('{route}', alert.route)
-            .replaceAll('{date}', dateText);
+        return tripText('alert_approved');
       case DriverAlertType.tripRejected:
-        final dateText = EthiopianTime.formatShortDate(
-          alert.plannedDeparture ?? alert.at,
-          now: now,
-          lang: lang,
-        );
-        return tr('alert_rejected')
-            .replaceAll('{route}', alert.route)
-            .replaceAll('{date}', dateText);
+        return tripText('alert_rejected');
+      case DriverAlertType.queueApproved:
+        return tripText('alert_queue_approved');
+      case DriverAlertType.queueRejected:
+        return tripText('alert_queue_rejected');
       case DriverAlertType.settlementPaid:
         return tr('alert_paid')
             .replaceAll('{amount}', _formatAmount(alert.amountEtb ?? 0))
@@ -143,12 +143,14 @@ class _AlertsScreenState extends State<AlertsScreen> {
   ({IconData icon, Color fg, Color bg}) _visualForType(DriverAlertType type) {
     switch (type) {
       case DriverAlertType.tripApproved:
+      case DriverAlertType.queueApproved:
         return (
           icon: Icons.check_circle_outline_rounded,
           fg: AppTheme.successFg,
           bg: AppTheme.successBg,
         );
       case DriverAlertType.tripRejected:
+      case DriverAlertType.queueRejected:
         return (
           icon: Icons.cancel_outlined,
           fg: AppTheme.dangerFg,
@@ -302,7 +304,8 @@ class _AlertsScreenState extends State<AlertsScreen> {
       lang: lang,
     );
     final bodyText = _formatAlertBody(alert, now, lang, tr);
-    final showReason = alert.type == DriverAlertType.tripRejected &&
+    final showReason = (alert.type == DriverAlertType.tripRejected ||
+            alert.type == DriverAlertType.queueRejected) &&
         alert.reason != null &&
         alert.reason!.isNotEmpty;
     final showApprovalCode = alert.type == DriverAlertType.tripApproved &&

@@ -144,6 +144,12 @@ class AppLocalizations {
       'TRIP_OVERLAP' => tr('error_trip_overlap'),
       'RETURN_TOO_EARLY' => tr('error_return_too_early'),
       'RETURN_ROUTE_NOT_FOUND' => tr('error_return_route_not_found'),
+      'QUEUE_EMPTY' => tr('error_queue_empty'),
+      'QUEUE_REQUEST_OVERLAP' => tr('error_queue_overlap'),
+      'QUEUE_REQUEST_CLOSED' ||
+      'QUEUE_REQUEST_EXPIRED' ||
+      'QUEUE_REQUEST_NOT_FOUND' =>
+        tr('error_queue_closed'),
       _ => tr('error_generic'),
     };
   }
@@ -594,6 +600,38 @@ class AppLocalizations {
       'trips_history': 'History',
       'no_coming_trips': 'No coming trips.',
       'no_past_trips': 'No past trips.',
+      'queue_ask_btn':
+          'Ask to take this queue',
+      'queue_ask_note':
+          'The station operator must approve first. Your trip is announced, and passengers can book, only after that.',
+      'queue_send_btn':
+          'Send request',
+      'queue_sent':
+          'Request sent. Waiting for the station operator.',
+      'queue_already_asked':
+          'You asked for this queue. Waiting for the operator.',
+      'queue_my_requests':
+          'My queue requests',
+      'queue_status_pending':
+          'Waiting for operator',
+      'queue_status_expired':
+          'No answer in time',
+      'queue_cancel_btn':
+          'Cancel request',
+      'queue_cancel_confirm':
+          'Cancel this request?',
+      'queue_keep_btn':
+          'Keep request',
+      'alert_queue_approved':
+          'Your request for the queue {route} on {date} was approved. The trip is announced.',
+      'alert_queue_rejected':
+          'Your request for the queue {route} on {date} was rejected.',
+      'error_queue_empty':
+          'Nobody is waiting on this route that day any more. You can announce a normal trip.',
+      'error_queue_overlap':
+          'You already asked for another queue at that time.',
+      'error_queue_closed':
+          'This request was already answered, cancelled or is too late.',
       'queue_title':
           'Queue: people who need a seat',
       'queue_people':
@@ -1103,6 +1141,38 @@ class AppLocalizations {
       'trips_history': 'ታሪክ',
       'no_coming_trips': 'ቀጣይ ጉዞ የለም።',
       'no_past_trips': 'ያለፈ ጉዞ የለም።',
+      'queue_ask_btn':
+          'ይህን ወረፋ ለመውሰድ ጠይቅ',
+      'queue_ask_note':
+          'መጀመሪያ የጣቢያ ኦፕሬተር ማጽደቅ አለበት። ጉዞዎ የሚታወቀውና ተሳፋሪዎች መቀመጫ የሚይዙት ከዚያ በኋላ ብቻ ነው።',
+      'queue_send_btn':
+          'ጥያቄ ላክ',
+      'queue_sent':
+          'ጥያቄዎ ተልኳል። የጣቢያ ኦፕሬተርን በመጠበቅ ላይ።',
+      'queue_already_asked':
+          'ይህን ወረፋ ጠይቀዋል። ኦፕሬተሩን በመጠበቅ ላይ።',
+      'queue_my_requests':
+          'የወረፋ ጥያቄዎቼ',
+      'queue_status_pending':
+          'ኦፕሬተርን በመጠበቅ ላይ',
+      'queue_status_expired':
+          'በጊዜው መልስ አልተሰጠም',
+      'queue_cancel_btn':
+          'ጥያቄውን ሰርዝ',
+      'queue_cancel_confirm':
+          'ይህ ጥያቄ ይሰረዝ?',
+      'queue_keep_btn':
+          'ጥያቄውን አቆይ',
+      'alert_queue_approved':
+          'የ{date} የ{route} ወረፋ ጥያቄዎ ጸድቋል። ጉዞው ታውቋል።',
+      'alert_queue_rejected':
+          'የ{date} የ{route} ወረፋ ጥያቄዎ ውድቅ ተደርጓል።',
+      'error_queue_empty':
+          'በዚያ ቀን በዚህ መስመር የሚጠብቅ ሰው ከእንግዲህ የለም። መደበኛ ጉዞ ማሳወቅ ይችላሉ።',
+      'error_queue_overlap':
+          'በዚያ ሰዓት ሌላ ወረፋ አስቀድመው ጠይቀዋል።',
+      'error_queue_closed':
+          'ይህ ጥያቄ አስቀድሞ ተመልሷል፣ ተሰርዟል ወይም ጊዜው አልፏል።',
       'queue_title':
           'ወረፋ፦ መቀመጫ የሚፈልጉ ሰዎች',
       'queue_people':
@@ -1626,6 +1696,38 @@ class AppLocalizations {
       'trips_history': 'Seenaa',
       'no_coming_trips': 'Imalli dhufu hin jiru.',
       'no_past_trips': 'Imalli darbe hin jiru.',
+      'queue_ask_btn':
+          'Hiriira kana gaafadhu',
+      'queue_ask_note':
+          'Dura opareetarri buufataa mirkaneessuu qaba. Imalli keessan kan beeksifamu, imaltoonnis teessoo kan qabatan, sana booda qofa.',
+      'queue_send_btn':
+          'Gaaffii ergi',
+      'queue_sent':
+          'Gaaffiin ergameera. Opareetara buufataa eegaa jira.',
+      'queue_already_asked':
+          'Hiriira kana gaafattaniittu. Opareetara eegaa jira.',
+      'queue_my_requests':
+          'Gaaffiiwwan hiriiraa koo',
+      'queue_status_pending':
+          'Opareetara eegaa jira',
+      'queue_status_expired':
+          'Yeroon deebiin hin kennamne',
+      'queue_cancel_btn':
+          'Gaaffii haqi',
+      'queue_cancel_confirm':
+          'Gaaffiin kun haqamuu?',
+      'queue_keep_btn':
+          'Gaaffii tursiisi',
+      'alert_queue_approved':
+          'Gaaffiin hiriira {route} kan {date} mirkanaa\'eera. Imalichi beeksifameera.',
+      'alert_queue_rejected':
+          'Gaaffiin hiriira {route} kan {date} kuffifameera.',
+      'error_queue_empty':
+          'Guyyaa sana sarara kana irratti namni eeggatu kana booda hin jiru. Imala idilee beeksisuu dandeessu.',
+      'error_queue_overlap':
+          'Sa\'aatii sanaaf hiriira biraa duraan gaafattaniittu.',
+      'error_queue_closed':
+          'Gaaffiin kun duraan deebi\'eera, haqameera yookiin yeroon isaa darbeera.',
       'queue_title':
           'Hiriira: namoota teessoo barbaadan',
       'queue_people':

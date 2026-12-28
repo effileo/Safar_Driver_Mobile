@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/time_window.dart';
 import '../../../shared/widgets/highland.dart';
+import '../../../shared/widgets/primary_button.dart';
 import '../../trips/models/trip_model.dart';
 
 /// People who still need a seat, standing in line behind a minibus, for each
@@ -18,6 +19,15 @@ class DemandQueueCard extends StatelessWidget {
   final String lang;
   final String Function(String) tr;
 
+  /// Asks the station for a queue; null hides the buttons of that direction.
+  final VoidCallback? onTakeOutbound;
+  final VoidCallback? onTakeReturn;
+
+  /// Whether this driver already waits for an answer about that queue.
+  final bool askedOutbound;
+  final bool askedReturn;
+  final bool actionsDisabled;
+
   const DemandQueueCard({
     super.key,
     required this.outbound,
@@ -27,6 +37,11 @@ class DemandQueueCard extends StatelessWidget {
     required this.seatCapacity,
     required this.lang,
     required this.tr,
+    this.onTakeOutbound,
+    this.onTakeReturn,
+    this.askedOutbound = false,
+    this.askedReturn = false,
+    this.actionsDisabled = false,
   });
 
   @override
@@ -49,15 +64,33 @@ class DemandQueueCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          _lane('outbound', outbound, outboundDay),
+          _lane(
+            'outbound',
+            outbound,
+            outboundDay,
+            onTakeOutbound,
+            askedOutbound,
+          ),
           const Divider(height: 32),
-          _lane('return', returnDirection, returnDay),
+          _lane(
+            'return',
+            returnDirection,
+            returnDay,
+            onTakeReturn,
+            askedReturn,
+          ),
         ],
       ),
     );
   }
 
-  Widget _lane(String id, DirectionDemand direction, String day) {
+  Widget _lane(
+    String id,
+    DirectionDemand direction,
+    String day,
+    VoidCallback? onTake,
+    bool asked,
+  ) {
     final people = direction.requestedSeats;
     final extra = people - seatCapacity;
     final notes = <String>[
@@ -135,6 +168,25 @@ class DemandQueueCard extends StatelessWidget {
               height: 1.35,
               color: AppTheme.textMuted,
             ),
+          ),
+        ],
+        if (people > 0 && asked) ...[
+          const SizedBox(height: 12),
+          Text(
+            tr('queue_already_asked'),
+            key: Key('queue_asked_$id'),
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.warningFg,
+            ),
+          ),
+        ] else if (people > 0 && onTake != null) ...[
+          const SizedBox(height: 12),
+          PrimaryButton(
+            key: Key('queue_take_$id'),
+            label: tr('queue_ask_btn'),
+            onPressed: actionsDisabled ? null : onTake,
           ),
         ],
       ],
